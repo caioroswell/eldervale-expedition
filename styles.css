@@ -5590,3 +5590,29 @@ body:not([data-mode="day"]) .bottom-nav .nav-btn.active {
 .contract-cache-txt {
   color: #B4C8D8;
 }
+
+/* Unified Nordic Forged SVG Item Icons */
+.ev-item-svg {
+  width: 1.35em;
+  height: 1.35em;
+  display: inline-block;
+  vertical-align: -0.22em;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.65));
+  flex-shrink: 0;
+}
+.item-ic .ev-item-svg,
+.pd-item-ic .ev-item-svg,
+.stash-tile-ic .ev-item-svg,
+.node-icon .ev-item-svg {
+  width: 28px;
+  height: 28px;
+  vertical-align: middle;
+}
+.pd-slot .ev-item-svg {
+  width: 28px;
+  height: 28px;
+}
+.tool-slot-ic .ev-item-svg {
+  width: 24px;
+  height: 24px;
+}

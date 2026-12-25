@@ -86,6 +86,12 @@ window.Eldervale = window.Eldervale || {};
       .replace(/"/g, '&quot;');
   }
 
+  function itemIcon(id) {
+    if (DH.Icons && DH.Icons.html) return DH.Icons.html(id);
+    const it = DH.Data.ITEMS && DH.Data.ITEMS[id];
+    return (it && it.icon) || '📦';
+  }
+
   function pctStr(val) {
     return `${(val * 100).toFixed(1)}%`;
   }
@@ -1769,7 +1775,7 @@ window.Eldervale = window.Eldervale || {};
             <button class="stash-tile ${isSel ? 'selected' : ''} ${isMw ? 'is-mw' : ''} ${canCraft ? 'is-craftable' : ''} ${!unlocked ? 'is-locked' : ''}"
                     data-action="select-recipe" data-id="${r.id}" title="${esc(out.name)} (Art Lv.${r.req})">
               ${topBadge ? `<span class="stash-tile-tier ${isMw ? 'mw' : ''}">${topBadge}</span>` : ''}
-              <span class="stash-tile-ic">${out.icon}</span>
+              <span class="stash-tile-ic">${itemIcon(out.id)}</span>
               <span class="stash-tile-qty">${botBadge}</span>
             </button>
           `;
@@ -2069,7 +2075,7 @@ window.Eldervale = window.Eldervale || {};
           return `
             <button class="stash-tile ${isSel ? 'selected' : ''} ${mw ? 'is-mw' : ''}" data-action="select-stash-item" data-id="${id}" title="${esc(it.name)} (×${qty})">
               ${topBadge ? `<span class="stash-tile-tier ${mw ? 'mw' : ''}">${topBadge}</span>` : ''}
-              <span class="stash-tile-ic">${it.icon}</span>
+              <span class="stash-tile-ic">${itemIcon(id)}</span>
               <span class="stash-tile-qty">${qty > 999 ? Math.floor(qty / 1000) + 'k' : qty}</span>
             </button>
           `;
@@ -2180,7 +2186,7 @@ window.Eldervale = window.Eldervale || {};
 
       return `
         <button class="pd-slot filled ${isMw ? 'masterwork' : ''} ${m.cls} ${isSelected ? 'selected' : ''}" data-action="select-slot" data-slot="${m.key}" title="${esc(it.name)}">
-          <span class="pd-item-ic">${it.icon}</span>
+          <span class="pd-item-ic">${itemIcon(id)}</span>
           <span class="pd-tier">${badgeTxt}</span>
         </button>
       `;
@@ -2221,7 +2227,7 @@ window.Eldervale = window.Eldervale || {};
         : `+${Math.round(stats.yieldBonus * 100)}% yld`;
       return `
         <button class="tool-slot ${it ? 'filled' : ''} ${stats.isMasterwork ? 'masterwork' : ''} ${isSelected ? 'selected' : ''}" data-action="select-slot" data-slot="tool:${ts.key}" title="${it ? esc(it.name) : 'Empty ' + ts.name}">
-          <span class="tool-slot-ic">${ts.icon}</span>
+          <span class="tool-slot-ic">${it ? itemIcon(id) : ts.icon}</span>
           <span class="tool-slot-name">${ts.name}</span>
           <span class="tool-slot-meta">${it ? `${stats.isMasterwork ? '★' : ''}T${it.tier} • +${spdPct}%` : 'Empty'}</span>
           ${it ? `<span class="card-sub" style="font-size:8px">${secTxt}</span>` : ''}
@@ -2294,7 +2300,7 @@ window.Eldervale = window.Eldervale || {};
       return `
         <div class="item-row" style="border-color:var(--accent-glow)">
           <div class="item-left">
-            <div class="item-ic">${it.icon}</div>
+            <div class="item-ic">${itemIcon(id)}</div>
             <div style="min-width:0">
               <div class="item-title">${stats.isMasterwork ? '★ ' : ''}${it.name} <span class="badge">T${it.tier}</span></div>
               <div class="item-meta">${ts ? ts.activity : 'Tool'} • Req ${isArt ? 'Art' : 'Gath'} Lv.${it.req || 1}</div>
@@ -2350,7 +2356,7 @@ window.Eldervale = window.Eldervale || {};
     return `
       <div class="item-row" style="border-color:var(--accent-glow)">
         <div class="item-left">
-          <div class="item-ic">${it.icon}</div>
+          <div class="item-ic">${itemIcon(id)}</div>
           <div style="min-width:0">
             <div class="item-title">${es.isMasterwork ? '★ ' : ''}${it.name}${slotKey === 'ammo' ? ` ×${inv[id] || 0}` : ` <span class="badge">T${it.tier}</span>${qualBadge}`}</div>
             <div class="item-meta">${slotKey === 'ammo' ? it.guide : `Pwr ${es.power} • Arm ${es.armour}${es.hpBonus ? ' • +' + es.hpBonus + ' HP' : ''}`}</div>
@@ -2442,7 +2448,7 @@ window.Eldervale = window.Eldervale || {};
             return `
               <div class="item-row" style="${isMatch ? 'border-color:var(--accent-glow)' : ''}">
                 <div class="item-left">
-                  <div class="item-ic">${it.icon}</div>
+                  <div class="item-ic">${itemIcon(id)}</div>
                   <div style="min-width:0">
                     <div class="item-title">${ts.isMasterwork ? '★ ' : ''}${it.name}${qty > 1 ? ' ×' + qty : ''} <span class="badge">TOOL T${it.tier}</span></div>
                     <div class="item-meta">Req ${isArt ? 'Art' : 'Gath'} Lv.${it.req || 1} • Always-active Toolbelt</div>
@@ -2461,7 +2467,7 @@ window.Eldervale = window.Eldervale || {};
           return `
             <div class="item-row" style="${isMatch ? 'border-color:var(--accent-glow)' : ''}">
               <div class="item-left">
-                <div class="item-ic">${it.icon}</div>
+                <div class="item-ic">${itemIcon(id)}</div>
                 <div style="min-width:0">
                   <div class="item-title">${es.isMasterwork ? '★ ' : ''}${it.name}${qty > 1 ? ' ×' + qty : ''} <span class="badge">${it.slot.toUpperCase()}${it.tier ? ' T' + it.tier : ''}</span>${(it.slot !== 'ammo' && es.artQual > 0) ? ` <span class="badge badge-clear">+${Math.round(es.artQual * 100)}%</span>` : ''}</div>
                   <div class="item-meta">${it.slot === 'ammo' ? it.guide : `Req Cbt Lv.${it.req || 1} • Pwr ${es.power} • Arm ${es.armour}${it.handed ? ` • ${it.handed.toUpperCase()}` : ''}`}</div>
@@ -2686,7 +2692,7 @@ window.Eldervale = window.Eldervale || {};
           return `
             <button class="stash-tile ${isSel ? 'selected' : ''} ${mw ? 'is-mw' : ''}" data-action="select-sell-item" data-id="${id}" title="${esc(it.name)} (×${qty})">
               ${topBadge ? `<span class="stash-tile-tier ${mw ? 'mw' : ''}">${topBadge}</span>` : ''}
-              <span class="stash-tile-ic">${it.icon}</span>
+              <span class="stash-tile-ic">${itemIcon(id)}</span>
               <span class="stash-tile-qty">${qty > 999 ? Math.floor(qty / 1000) + 'k' : qty}</span>
             </button>
           `;
@@ -3557,7 +3563,7 @@ window.Eldervale = window.Eldervale || {};
         return `<button class="node-btn" data-action="pickup-loot" data-uid="${l.uid}"><span class="node-icon">🪙</span><div><div class="node-title">${formatMoney(l.amount)}</div><div class="node-sub">Spend or stash coins</div></div></button>`;
       }
       const it = DH.Data.ITEMS[l.itemId];
-      return `<button class="node-btn ${it && it.category === 'dungeon_mat' ? 'key-loot' : ''}" data-action="pickup-loot" data-uid="${l.uid}"><span class="node-icon">${it ? it.icon : '📦'}</span><div><div class="node-title">${l.qty > 1 ? l.qty + '× ' : ''}${it ? esc(it.name) : l.itemId}</div><div class="node-sub">${it && it.category === 'dungeon_mat' ? 'Rare Craft Mat!' : 'Loot'}</div></div></button>`;
+      return `<button class="node-btn ${it && it.category === 'dungeon_mat' ? 'key-loot' : ''}" data-action="pickup-loot" data-uid="${l.uid}"><span class="node-icon">${it ? itemIcon(l.itemId) : '📦'}</span><div><div class="node-title">${l.qty > 1 ? l.qty + '× ' : ''}${it ? esc(it.name) : l.itemId}</div><div class="node-sub">${it && it.category === 'dungeon_mat' ? 'Rare Craft Mat!' : 'Loot'}</div></div></button>`;
     }).join('');
 
     return `
@@ -3965,7 +3971,7 @@ window.Eldervale = window.Eldervale || {};
           return `
             <button class="stash-tile ${isSel ? 'selected' : ''} ${mw ? 'is-mw' : ''}" data-action="select-bag-item" data-id="${id}" title="${esc(it.name)} (×${qty})">
               ${topBadge ? `<span class="stash-tile-tier ${mw ? 'mw' : ''}">${topBadge}</span>` : ''}
-              <span class="stash-tile-ic">${it.icon}</span>
+              <span class="stash-tile-ic">${itemIcon(id)}</span>
               <span class="stash-tile-qty">${qty > 999 ? Math.floor(qty / 1000) + 'k' : qty}</span>
             </button>
           `;
