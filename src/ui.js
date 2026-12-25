@@ -166,6 +166,8 @@ window.Eldervale = window.Eldervale || {};
       : '';
 
     if (!run) {
+      const heroName = (state.hero && state.hero.name) ? esc(state.hero.name) : 'Eldervale Expedition';
+      const heroCrest = (state.hero && state.hero.crest) || '🔥';
       const cXp = state.combat.xp;
       const cCur = DH.Data.combatXpForLevel(combatLvl);
       const cNext = DH.Data.combatXpForLevel(combatLvl + 1);
@@ -174,9 +176,9 @@ window.Eldervale = window.Eldervale || {};
       el.hud.innerHTML = `
         <div class="hud-row">
           <div class="brand-pill">
-            <div class="brand-icon">🔥</div>
+            <div class="brand-icon">${heroCrest}</div>
             <div class="brand-text-wrap">
-              <div class="brand-title">Eldervale Expedition</div>
+              <div class="brand-title">${heroName}</div>
               <div class="brand-sub">Cbt ${combatLvl} • Plr ${playerLvl} • Exp ${dgLvl}</div>
             </div>
           </div>
@@ -3367,6 +3369,99 @@ window.Eldervale = window.Eldervale || {};
     `);
   }
 
+  const HERO_CRESTS = [
+    { icon: '🛡️', label: 'Knight' },
+    { icon: '🏹', label: 'Ranger' },
+    { icon: '🔮', label: 'Mage' },
+    { icon: '🪓', label: 'Warden' },
+    { icon: '🧪', label: 'Alchemist' },
+    { icon: '🗡️', label: 'Rogue' },
+  ];
+
+  const HERO_CLASSES = [
+    {
+      id: 'vanguard',
+      icon: '⚔️',
+      name: 'Vanguard',
+      role: 'Melee Fighter',
+      stats: '+2 STR • +1 CON',
+      gear: 'Copper Greatsword & Cuirass',
+    },
+    {
+      id: 'pathfinder',
+      icon: '🏹',
+      name: 'Pathfinder',
+      role: 'Ranged Scout',
+      stats: '+2 PER • +1 ATK',
+      gear: 'Ashwood Longbow, Tunic & 60 Arrows',
+    },
+    {
+      id: 'arcanist',
+      icon: '🪄',
+      name: 'Arcanist',
+      role: 'Arcane Caster',
+      stats: '+2 INT • +1 ATK',
+      gear: 'Linen Staff, Vestments & 60 Runes',
+    },
+  ];
+
+  let heroDraft = { name: '', crest: '🛡️', classId: 'vanguard' };
+
+  function renderHeroCreation() {
+    const crestBtns = HERO_CRESTS.map((c) => `
+      <button type="button" class="hero-crest-btn ${heroDraft.crest === c.icon ? 'active' : ''}" data-action="hero-pick-crest" data-crest="${c.icon}" title="${c.label}">
+        <span class="hero-crest-ic">${c.icon}</span>
+        <span class="hero-crest-lbl">${c.label}</span>
+      </button>
+    `).join('');
+
+    const classCards = HERO_CLASSES.map((cl) => `
+      <button type="button" class="hero-class-card ${heroDraft.classId === cl.id ? 'active' : ''}" data-action="hero-pick-class" data-class="${cl.id}">
+        <span class="hero-class-ic">${cl.icon}</span>
+        <div class="hero-class-body">
+          <div class="hero-class-head">
+            <span class="hero-class-name">${cl.name}</span>
+            <span class="badge">${cl.stats}</span>
+          </div>
+          <div class="card-sub">${cl.role} • ${cl.gear}</div>
+        </div>
+      </button>
+    `).join('');
+
+    return `
+      <div class="hero-create-wrap">
+        <div class="card card-themed hero-create-card">
+          <div class="hero-create-banner">
+            <div class="hero-banner-crest">${heroDraft.crest}</div>
+            <div>
+              <div class="card-title" style="font-size:17px">Create Your Hero</div>
+              <div class="card-sub">Forge your identity before entering Eldervale</div>
+            </div>
+          </div>
+
+          <div class="hero-field">
+            <label class="hero-label" for="hero-name-input">Hero Name</label>
+            <input id="hero-name-input" class="hero-input" type="text" maxlength="18" placeholder="Enter your name (e.g. Kaelen)…" value="${esc(heroDraft.name)}" autocomplete="off" />
+          </div>
+
+          <div class="hero-field">
+            <div class="hero-label">Choose Crest</div>
+            <div class="hero-crest-grid">${crestBtns}</div>
+          </div>
+
+          <div class="hero-field">
+            <div class="hero-label">Starting Path</div>
+            <div class="hero-class-list">${classCards}</div>
+          </div>
+
+          <button type="button" class="btn btn-primary btn-block hero-start-btn" data-action="hero-confirm-create">
+            ⚔️ Begin Expedition
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
   function renderSettingsInner() {
     const state = DH.State.get();
     const cfg = state.settings || { themeMode: 'night', soundVolume: 60, musicVolume: 40, muted: false, showSplats: true };
@@ -3375,8 +3470,27 @@ window.Eldervale = window.Eldervale || {};
     const completedCount = DH.State.getCompletedFloorCount();
     const inRun = !!state.run;
     const autoEatPct = Math.round((typeof state.autoEatThreshold === 'number' ? state.autoEatThreshold : 0.35) * 100);
+    const curHero = state.hero || { name: 'Eldervale Hero', crest: '🔥' };
 
     return `
+      <div class="card">
+        <div class="card-header" style="margin-bottom:6px">
+          <div class="card-title">👤 Hero Profile</div>
+          <span class="chip">${curHero.crest || '🔥'} ${esc(curHero.name || 'Adventurer')}</span>
+        </div>
+        <div class="hero-edit-row">
+          <input id="settings-hero-name" class="hero-input" type="text" maxlength="18" value="${esc(curHero.name || '')}" placeholder="Hero name…" />
+          <button class="btn btn-xs btn-primary" data-action="hero-save-profile">Save</button>
+        </div>
+        <div class="hero-crest-grid is-compact" style="margin-top:6px">
+          ${HERO_CRESTS.map((c) => `
+            <button type="button" class="hero-crest-btn ${(curHero.crest || '🔥') === c.icon ? 'active' : ''}" data-action="hero-set-crest" data-crest="${c.icon}" title="${c.label}">
+              <span class="hero-crest-ic">${c.icon}</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+
       <div class="card">
         <div class="card-header" style="margin-bottom:6px">
           <div class="card-title">🌓 Display & Interface</div>
@@ -3499,6 +3613,20 @@ window.Eldervale = window.Eldervale || {};
     const theme = state.run ? DH.Data.getThemeForFloor(state.run.floor) : DH.Data.getThemeForFloor(state.setup.floor);
     document.body.setAttribute('data-theme', theme.id);
     document.body.setAttribute('data-mode', (state.settings && state.settings.themeMode) || 'night');
+
+    // First-launch Create Your Hero flow (brand-new saves only)
+    if (!state.hero || !state.hero.created) {
+      el.hud.innerHTML = '';
+      el.hud.classList.add('hidden');
+      el.nav.innerHTML = '';
+      el.nav.classList.add('hidden');
+      el.dock.classList.add('hidden');
+      el.main.classList.remove('is-split');
+      el.main.innerHTML = renderHeroCreation();
+      return;
+    }
+    el.hud.classList.remove('hidden');
+    el.nav.classList.remove('hidden');
 
     const viewKey = state.run
       ? `run:${state.ui.runTab}:${state.run.currentKey}`
@@ -3756,6 +3884,54 @@ window.Eldervale = window.Eldervale || {};
       case 'open-settings':
         openSettingsSheet();
         break;
+      case 'hero-pick-crest': {
+        const inp = document.getElementById('hero-name-input');
+        if (inp) heroDraft.name = inp.value;
+        heroDraft.crest = target.dataset.crest || '🛡️';
+        render();
+        break;
+      }
+      case 'hero-pick-class': {
+        const inp = document.getElementById('hero-name-input');
+        if (inp) heroDraft.name = inp.value;
+        heroDraft.classId = target.dataset.class || 'vanguard';
+        render();
+        break;
+      }
+      case 'hero-confirm-create': {
+        const inp = document.getElementById('hero-name-input');
+        const nameVal = (inp ? inp.value : heroDraft.name).trim();
+        heroDraft.name = nameVal;
+        const hero = DH.State.createHero({
+          name: nameVal || 'Adventurer',
+          crest: heroDraft.crest,
+          classId: heroDraft.classId,
+        });
+        if (DH.Audio) DH.Audio.play('levelUp');
+        toast(`⚔️ Welcome to Eldervale, ${hero.name}!`, 'gold');
+        render();
+        break;
+      }
+      case 'hero-save-profile': {
+        const inp = document.getElementById('settings-hero-name');
+        const nameVal = inp ? inp.value.trim() : '';
+        if (!nameVal) {
+          toast('Enter a Hero Name first.', 'danger');
+          break;
+        }
+        DH.State.updateHeroProfile({ name: nameVal });
+        toast(`👤 Hero renamed to ${nameVal}!`, 'success');
+        render();
+        openSettingsSheet();
+        break;
+      }
+      case 'hero-set-crest': {
+        const inp = document.getElementById('settings-hero-name');
+        DH.State.updateHeroProfile({ name: inp ? inp.value.trim() : undefined, crest: target.dataset.crest });
+        render();
+        openSettingsSheet();
+        break;
+      }
       case 'set-theme-mode':
         if (!state.settings) state.settings = { themeMode: 'night', soundVolume: 60, musicVolume: 40, muted: false, showSplats: true };
         state.settings.themeMode = target.dataset.mode === 'day' ? 'day' : 'night';
@@ -4264,6 +4440,8 @@ window.Eldervale = window.Eldervale || {};
       case 'hard-reset':
         if (confirm('Reset ALL progress?')) {
           DH.State.hardReset();
+          closeSheet();
+          heroDraft = { name: '', crest: '🛡️', classId: 'vanguard' };
           toast('Progress reset.', 'info');
           render();
         }

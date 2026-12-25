@@ -3,7 +3,7 @@
 // Online: fetches fresh updates & refreshes cache.
 // Offline: serves the full game straight from local cache (zero Wi-Fi needed).
 // ============================================================================
-const CACHE_NAME = 'eldervale-cache-v2';
+const CACHE_NAME = 'eldervale-cache-v3';
 
 const PRECACHE_ASSETS = [
   './',

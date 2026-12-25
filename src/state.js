@@ -100,6 +100,14 @@ window.Eldervale = window.Eldervale || {};
       createdAt: Date.now(),
       lastSavedAt: Date.now(),
 
+      // Hero Identity (populated on first launch via Create Your Hero)
+      hero: {
+        name: '',
+        crest: '🛡️',
+        classId: 'vanguard',
+        created: false,
+      },
+
       // Persistent Currencies
       gold: ec.startingGold,
       tokens: ec.startingTokens,
@@ -830,10 +838,23 @@ window.Eldervale = window.Eldervale || {};
           })
         : [null, null, null];
 
+      const hasExistingProgress = Boolean(
+        (parsed.combat && parsed.combat.xp > 0) ||
+        (parsed.records && (parsed.records.floorsCleared > 0 || parsed.records.totalKills > 0)) ||
+        (parsed.hero && parsed.hero.created)
+      );
+      const migratedHero = {
+        name: (parsed.hero && typeof parsed.hero.name === 'string') ? parsed.hero.name : (hasExistingProgress ? 'Eldervale Hero' : ''),
+        crest: (parsed.hero && parsed.hero.crest) || (hasExistingProgress ? '🔥' : '🛡️'),
+        classId: (parsed.hero && parsed.hero.classId) || 'vanguard',
+        created: hasExistingProgress,
+      };
+
       state = {
         ...fresh,
         ...parsed,
         version: 3,
+        hero: migratedHero,
         combat: { ...fresh.combat, ...(parsed.combat || {}) },
         stats: { ...fresh.stats, ...(parsed.stats || {}) },
         skills: { ...fresh.skills, ...(parsed.skills || {}) },
@@ -908,6 +929,55 @@ window.Eldervale = window.Eldervale || {};
     }
   }
 
+  function createHero({ name, crest, classId }) {
+    const cleanName = String(name || '').trim().slice(0, 18) || 'Adventurer';
+    const validCrest = crest || '🛡️';
+    const cid = ['vanguard', 'pathfinder', 'arcanist'].includes(classId) ? classId : 'vanguard';
+    const isFresh = !state.hero?.created && (state.combat.xp || 0) === 0 && (state.records.floorsCleared || 0) === 0;
+
+    state.hero = { name: cleanName, crest: validCrest, classId: cid, created: true };
+
+    if (isFresh) {
+      if (cid === 'vanguard') {
+        state.equipment.weapon = 'melee_wep_t1';
+        state.equipment.body = 'melee_arm_t1';
+        state.equipment.ammo = 'law_rune';
+        state.stats.str += 2;
+        state.stats.con += 1;
+        state.ringActiveClass = 'berserker';
+      } else if (cid === 'pathfinder') {
+        state.equipment.weapon = 'ranged_wep_t1';
+        state.equipment.body = 'ranged_arm_t1';
+        state.equipment.ammo = 'arrows_t1';
+        state.bank.arrows_t1 = (state.bank.arrows_t1 || 0) + 60;
+        state.stats.per += 2;
+        state.stats.atk += 1;
+        state.ringActiveClass = 'sniper';
+      } else if (cid === 'arcanist') {
+        state.equipment.weapon = 'magic_wep_t1';
+        state.equipment.body = 'magic_arm_t1';
+        state.equipment.ammo = 'runes_t1';
+        state.bank.runes_t1 = (state.bank.runes_t1 || 0) + 60;
+        state.stats.int += 2;
+        state.stats.atk += 1;
+        state.ringActiveClass = 'blazer';
+      }
+    }
+
+    save();
+    return state.hero;
+  }
+
+  function updateHeroProfile({ name, crest }) {
+    if (!state.hero) state.hero = { name: 'Adventurer', crest: '🛡️', classId: 'vanguard', created: true };
+    const cleanName = String(name || '').trim().slice(0, 18);
+    if (cleanName) state.hero.name = cleanName;
+    if (crest) state.hero.crest = crest;
+    state.hero.created = true;
+    save();
+    return state.hero;
+  }
+
   function hardReset() {
     localStorage.removeItem(SAVE_KEY);
     state = createInitialState();
@@ -977,6 +1047,8 @@ window.Eldervale = window.Eldervale || {};
     getRingUpgradeCost,
     save,
     load,
+    createHero,
+    updateHeroProfile,
     hardReset,
     exportSave,
     importSave,
