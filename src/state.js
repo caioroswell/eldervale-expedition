@@ -136,8 +136,8 @@ window.Eldervale = window.Eldervale || {};
 
       // Persistent Town Bank (store gear, food, potions, materials & dungeon reagents)
       bank: {
-        food_t1: 8,
-        heal_pot_1: 3,
+        food_t1: 6,
+        heal_pot_1: 5,
         pot_mana: 2,
         ore_t1: 6,
         log_t1: 4,
@@ -146,10 +146,9 @@ window.Eldervale = window.Eldervale || {};
         law_rune: 12,
       },
 
-      // Supplies pre-loaded from Bank to bring into the next Dungeon run
+      // Supplies pre-loaded from Bank to bring into the next Dungeon run (1 free slot + 3 unlockable at Orin, max 25/slot)
       dungeonPack: {
-        food_t1: 4,
-        heal_pot_1: 2,
+        heal_pot_1: 5,
       },
 
       // Crafted Masterwork tracking (+15% stats on itemId) & STR craft power bonus
@@ -328,13 +327,19 @@ window.Eldervale = window.Eldervale || {};
 
   function getEffectiveStats() {
     const g = getGearStatsSummary();
+    const fb = state.run && state.run.buffs && state.run.buffs.foodBuff && state.run.buffs.foodBuff.until > Date.now()
+      ? state.run.buffs.foodBuff
+      : null;
+    const fStat = fb ? (fb.stat || 0) : 0;
+    const fCon = fb ? (fb.conExtra || 0) : 0;
     return {
-      atk: (state.stats.atk || 0) + g.atk,
-      str: (state.stats.str || 0) + g.str,
-      con: (state.stats.con || 0) + g.con,
-      int: (state.stats.int || 0) + g.int,
-      per: (state.stats.per || 0) + g.per,
+      atk: (state.stats.atk || 0) + g.atk + fStat,
+      str: (state.stats.str || 0) + g.str + fStat,
+      con: (state.stats.con || 0) + g.con + fStat + fCon,
+      int: (state.stats.int || 0) + g.int + fStat,
+      per: (state.stats.per || 0) + g.per + fStat,
       gear: g,
+      foodBuff: fb,
     };
   }
 
@@ -656,6 +661,37 @@ window.Eldervale = window.Eldervale || {};
   }
 
   // --- Floors, Prestige & Ring ---
+  const PACK_STACK_LIMIT = 25;
+
+  function getMaxPackSlots() {
+    const r = state.rewards || {};
+    return 1 + (r.pack_slot_2 ? 1 : 0) + (r.pack_slot_3 ? 1 : 0) + (r.pack_slot_4 ? 1 : 0);
+  }
+
+  function getPackStackLimit() {
+    return PACK_STACK_LIMIT;
+  }
+
+  function enforcePackLimits() {
+    if (!state.dungeonPack || typeof state.dungeonPack !== 'object') {
+      state.dungeonPack = {};
+      return;
+    }
+    const maxSlots = getMaxPackSlots();
+    const limit = getPackStackLimit();
+    const ids = Object.keys(state.dungeonPack).filter((id) => (state.dungeonPack[id] || 0) > 0 && DH.Data.ITEMS[id]);
+    ids.forEach((id, idx) => {
+      const qty = state.dungeonPack[id] || 0;
+      if (idx >= maxSlots) {
+        addBankItem(id, qty);
+        delete state.dungeonPack[id];
+      } else if (qty > limit) {
+        addBankItem(id, qty - limit);
+        state.dungeonPack[id] = limit;
+      }
+    });
+  }
+
   function isLoadoutUnlocked(idx) {
     return !!state.rewards[`loadout_slot_${idx + 1}`];
   }
@@ -905,6 +941,7 @@ window.Eldervale = window.Eldervale || {};
         state.blessingTiers[state.altarBlessing] = 1;
       }
       enforceHandedRules(state.equipment, (id) => { state.bank[id] = (state.bank[id] || 0) + 1; });
+      enforcePackLimits();
       if (state.run && state.run.equipment && state.run.bag) {
         enforceHandedRules(state.run.equipment, (id) => { state.run.bag[id] = (state.run.bag[id] || 0) + 1; });
       }
@@ -1030,6 +1067,9 @@ window.Eldervale = window.Eldervale || {};
     allocateStat,
     addBankItem,
     removeBankItem,
+    getMaxPackSlots,
+    getPackStackLimit,
+    enforcePackLimits,
     isLoadoutUnlocked,
     isComplexityUnlocked,
     isFloorUnlocked,

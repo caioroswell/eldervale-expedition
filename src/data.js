@@ -486,7 +486,7 @@ window.Eldervale = window.Eldervale || {};
     } else if (item.category === 'food') {
       set.add('consumable');
       set.add('food');
-      set.add('healing');
+      set.add('buff');
     } else if (item.category === 'potion') {
       set.add('consumable');
       set.add('potion');
@@ -1153,8 +1153,15 @@ window.Eldervale = window.Eldervale || {};
       guide: `T${t.tier} Cook/Alch Tool (+${spdPct}% Cook/Brew speed, +${artPct}% Save Materials chance).`,
     });
 
-    regItem({ id: `raw_fish_t${t.tier}`, name: `Raw ${t.fish}`, icon: '🐟', category: 'material', tier: t.tier, req: t.req, price: Math.round(t.value * 0.25), guide: `Cook via Artisan to restore ${t.heal}+ HP.` });
-    regItem({ id: `food_t${t.tier}`, name: t.fish, icon: '🍖', category: 'food', tier: t.tier, req: 1, heal: t.heal, price: Math.round(t.value * 0.45), guide: `Restores ${t.heal} base HP (boosted by CON & Medic Relic).` });
+    const fishStat = 3 + (t.tier - 1) * 3;
+    const fishDur = 180 + (t.tier - 1) * 20;
+    regItem({ id: `raw_fish_t${t.tier}`, name: `Raw ${t.fish}`, icon: '🐟', category: 'material', tier: t.tier, req: t.req, price: Math.round(t.value * 0.25), guide: `Cook at Camp Kitchen for a +${fishStat} All Stats meal buff.` });
+    regItem({
+      id: `food_t${t.tier}`, name: t.fish, icon: '🍖', category: 'food', tier: t.tier, req: 1,
+      foodBuff: { stat: fishStat, conExtra: 0, duration: fishDur },
+      price: Math.round(t.value * 0.45),
+      guide: `Meal Buff: +${fishStat} to ALL Stats for ${fishDur}s (scales with CON). Does not heal HP.`,
+    });
     regItem({ id: `ore_t${t.tier}`, name: `${t.metal} Ore`, icon: '🪨', category: 'material', tier: t.tier, req: t.req, tags: ['metal'], price: Math.round(t.value * 0.35), guide: `Smelt & smith into Tier ${t.tier} melee gear & tools.` });
     regItem({ id: `log_t${t.tier}`, name: `${t.wood} Logs`, icon: '🪵', category: 'material', tier: t.tier, req: t.req, tags: ['wood'], price: Math.round(t.value * 0.35), guide: `Craft into Tier ${t.tier} bows, leather, staves & rods.` });
     regItem({ id: `herb_t${t.tier}`, name: t.herb, icon: '🌿', category: 'material', tier: t.tier, req: t.req, price: Math.round(t.value * 0.4), guide: `Brew at Camp Apothecary into potions.` });
@@ -1163,9 +1170,16 @@ window.Eldervale = window.Eldervale || {};
     const mealNames = ['Sunroot Stew', 'Frostberry Tart', 'Roasted Squash', 'Truffle Broth', 'Spiced Moonmelon', 'Braised Shadowyam', 'Starfruit Feast', 'Aether Ambrosia'];
     const cName = cropNames[t.tier - 1] || `T${t.tier} Crop`;
     const mName = mealNames[t.tier - 1] || `T${t.tier} Meal`;
-    const mealHeal = Math.round(t.heal * 1.12);
-    regItem({ id: `crop_t${t.tier}`, name: cName, icon: '🥕', category: 'material', tier: t.tier, req: t.req, price: Math.round(t.value * 0.30), guide: `Farmed at Camp Garden. Cook at Camp Kitchen into ${mName} (${mealHeal}+ HP).` });
-    regItem({ id: `meal_t${t.tier}`, name: mName, icon: '🍲', category: 'food', tier: t.tier, req: 1, heal: mealHeal, price: Math.round(t.value * 0.50), guide: `Hearty farmed meal restoring ${mealHeal} base HP (+CON & Medic Relic).` });
+    const mealStat = 4 + (t.tier - 1) * 3;
+    const mealCon = 2 + (t.tier - 1) * 2;
+    const mealDur = 210 + (t.tier - 1) * 25;
+    regItem({ id: `crop_t${t.tier}`, name: cName, icon: '🥕', category: 'material', tier: t.tier, req: t.req, price: Math.round(t.value * 0.30), guide: `Farmed at Camp Garden. Cook at Camp Kitchen into ${mName} (+${mealStat} All Stats).` });
+    regItem({
+      id: `meal_t${t.tier}`, name: mName, icon: '🍲', category: 'food', tier: t.tier, req: 1,
+      foodBuff: { stat: mealStat, conExtra: mealCon, duration: mealDur },
+      price: Math.round(t.value * 0.50),
+      guide: `Hearty Meal Buff: +${mealStat} All Stats & +${mealCon} extra CON for ${mealDur}s (+CON duration).`,
+    });
 
     const herbGrowSec = 60 + (t.tier - 1) * 18;
     const treeGrowSec = 90 + (t.tier - 1) * 25;
@@ -1261,19 +1275,21 @@ window.Eldervale = window.Eldervale || {};
   ];
 
   // --- Camp Farm Plot Upgrades (4 Corner Patches + 1 Center Tree + Perimeter Stations) ---
-  const GARDEN_PLOT_COSTS = [0, 150, 500, 1500];
-  const GARDEN_TREE_COST = 250;
+  const GARDEN_PLOT_COSTS = [0, 2000, 8000, 25000];
+  const GARDEN_PLOT_REQS = [1, 10, 25, 45];
+  const GARDEN_TREE_COST = 5000;
+  const GARDEN_TREE_REQ = 15;
   const GARDEN_WELL_TIERS = [
-    { tier: 0, name: 'Dry Well',         speedCut: 0,    cost: 0,    desc: 'Base growth time.' },
-    { tier: 1, name: 'Stone Well',       speedCut: 0.10, cost: 200,  desc: '-10% growth time across all patches.' },
-    { tier: 2, name: 'Copper Pump Well', speedCut: 0.20, cost: 750,  desc: '-20% growth time across all patches.' },
-    { tier: 3, name: 'Arcane Aqueduct',  speedCut: 0.30, cost: 2200, desc: '-30% growth time across all patches.' },
+    { tier: 0, name: 'Dry Well',         speedCut: 0,    cost: 0,     req: 1,  desc: 'Base growth time.' },
+    { tier: 1, name: 'Stone Well',       speedCut: 0.10, cost: 3000,  req: 12, desc: '-10% growth time across all patches.' },
+    { tier: 2, name: 'Copper Pump Well', speedCut: 0.20, cost: 12000, req: 30, desc: '-20% growth time across all patches.' },
+    { tier: 3, name: 'Arcane Aqueduct',  speedCut: 0.30, cost: 35000, req: 55, desc: '-30% growth time across all patches.' },
   ];
   const GARDEN_SCARECROW_TIERS = [
-    { tier: 0, name: 'No Scarecrow',      yieldBonus: 0,    cost: 0,    desc: 'Unprotected crops.' },
-    { tier: 1, name: 'Straw Scarecrow',   yieldBonus: 0.08, cost: 180,  desc: 'Protects crops & +8% harvest yield.' },
-    { tier: 2, name: 'Ironwood Guardian', yieldBonus: 0.16, cost: 650,  desc: 'Full blight guard & +16% harvest yield.' },
-    { tier: 3, name: 'Rune Ward Totem',   yieldBonus: 0.25, cost: 1900, desc: 'Arcane protection & +25% harvest yield.' },
+    { tier: 0, name: 'No Scarecrow',      yieldBonus: 0,    cost: 0,     req: 1,  desc: 'Unprotected crops.' },
+    { tier: 1, name: 'Straw Scarecrow',   yieldBonus: 0.08, cost: 2500,  req: 10, desc: 'Protects crops & +8% harvest yield.' },
+    { tier: 2, name: 'Ironwood Guardian', yieldBonus: 0.16, cost: 10000, req: 28, desc: 'Full blight guard & +16% harvest yield.' },
+    { tier: 3, name: 'Rune Ward Totem',   yieldBonus: 0.25, cost: 30000, req: 50, desc: 'Arcane protection & +25% harvest yield.' },
   ];
   const COMPOST_DEFS = [
     { id: 'compost_1', name: 'Compost',      icon: '🪣', yieldBonus: 0.25, matQty: 2, desc: '+25% harvest yield on planted patch.' },
@@ -1348,10 +1364,13 @@ window.Eldervale = window.Eldervale || {};
 
   // --- Quartermaster Orin Rewards (Token costs scaled to match 20% floor XP curve!) ---
   const MARMAROS_REWARDS = [
+    { id: 'pack_slot_2',     name: 'Dungeon Pack Slot II',  icon: '🎒', cost: 150,    reqDg: 1,  desc: 'Unlocks a 2nd Dungeon Pack slot in Stash (max 25 items per slot).' },
     { id: 'loadout_slot_1',  name: 'Loadout Preset I',      icon: '📋', cost: 200,    reqDg: 1,  desc: 'Unlocks Loadout Preset Slot 1 in Stash to save & 1-tap swap a full 11-slot gear set + Relic class.' },
     { id: 'charming_imp',    name: 'Coin Sprite',           icon: '🧚', cost: 400,    reqDg: 1,  desc: 'Auto-loots Dungeon Coins & +15% Coin/Gold drops.' },
+    { id: 'pack_slot_3',     name: 'Dungeon Pack Slot III', icon: '🎒', cost: 600,    reqDg: 5,  desc: 'Unlocks a 3rd Dungeon Pack slot in Stash (max 25 items per slot).' },
     { id: 'gatestone_pouch', name: 'Waystone Satchel',      icon: '🌀', cost: 900,    reqDg: 10, desc: 'Start every floor with +15 free Teleport Runes & free Waystone.' },
     { id: 'loadout_slot_2',  name: 'Loadout Preset II',     icon: '📋', cost: 1200,   reqDg: 10, desc: 'Unlocks Loadout Preset Slot 2 (great for a 2nd style like Ranged or Magic!).' },
+    { id: 'pack_slot_4',     name: 'Dungeon Pack Slot IV',  icon: '🎒', cost: 1800,   reqDg: 12, desc: 'Unlocks a 4th Dungeon Pack slot in Stash (max 25 items per slot).' },
     { id: 'scroll_cleansing', name: "Artisan's Codex",      icon: '📜', cost: 2200,   reqDg: 20, desc: '+15% extra chance to preserve materials when crafting.' },
     { id: 'loadout_slot_3',  name: 'Loadout Preset III',    icon: '📋', cost: 3500,   reqDg: 20, desc: 'Unlocks Loadout Preset Slot 3 so you can swap freely across Melee, Ranged & Magic!' },
     { id: 'chaotic_relic',   name: 'Fury Talisman',         icon: '⚡', cost: 16000,  reqDg: 45, desc: '+15% global combat damage & +15% faster auto-attack speed.' },
@@ -1412,7 +1431,9 @@ window.Eldervale = window.Eldervale || {};
     PRAYERS,
     ALTAR_BLESSINGS,
     GARDEN_PLOT_COSTS,
+    GARDEN_PLOT_REQS,
     GARDEN_TREE_COST,
+    GARDEN_TREE_REQ,
     GARDEN_WELL_TIERS,
     GARDEN_SCARECROW_TIERS,
     COMPOST_DEFS,

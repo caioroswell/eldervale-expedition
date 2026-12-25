@@ -378,12 +378,12 @@ window.Eldervale = window.Eldervale || {};
     run.autoEatAt = now;
     const hasHeal = Object.keys(run.bag).some((id) => {
       const it = DH.Data.ITEMS[id];
-      return it && run.bag[id] > 0 && (it.category === 'food' || it.effect === 'heal');
+      return it && run.bag[id] > 0 && (it.effect === 'heal' || it.effect === 'rejuv');
     });
     if (!hasHeal) {
       if (!run.autoEatWarned) {
         run.autoEatWarned = true;
-        DH.UI.toast('🍖 Auto-Eat: no food or healing potions left in your bag!', 'danger');
+        DH.UI.toast('🧪 Auto-Heal: no healing potions left in your bag!', 'danger');
       }
       return false;
     }

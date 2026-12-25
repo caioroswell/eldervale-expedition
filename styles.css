@@ -1887,19 +1887,20 @@ body[data-mode="day"] .skill-ring-track {
 /* Toasts */
 .toast-layer {
   position: absolute;
-  bottom: 98px;
+  top: calc(56px + var(--safe-top));
+  bottom: auto;
   left: 12px;
   right: 12px;
   pointer-events: none;
   display: flex;
-  flex-direction: column-reverse;
+  flex-direction: column;
   gap: 5px;
   z-index: 50;
 }
 
 .toast {
-  background: rgba(15, 23, 42, 0.96);
-  border: 1px solid var(--accent-glow);
+  background: rgba(38, 33, 29, 0.96);
+  border: 1px solid #8C6239;
   border-left: 3px solid var(--accent);
   color: var(--text);
   padding: 8px 11px;
@@ -3714,6 +3715,246 @@ body[data-mode="day"] .nav-btn.active {
   color: #8C3B1A;
   background: rgba(184, 90, 40, 0.14);
   box-shadow: inset 0 2px 0 #A84D1E;
+}
+
+/* ============================================================================
+   STABLE 3-ZONE COMBAT SCREEN (100dvh Locked, Zero Layout Shift)
+   ============================================================================ */
+.main-content:has(.room-combat-shell) {
+  overflow: hidden;
+  padding: 6px 10px 6px;
+}
+
+.room-combat-shell {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+}
+
+/* Zone 1: Fixed-Height Top Notification & Loot Bar */
+.room-top-ticker {
+  flex: 0 0 auto;
+  height: 40px;
+  min-height: 40px;
+  max-height: 40px;
+  padding: 0 10px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #28221D 0%, #1E1A16 100%);
+  border: 1px solid var(--border-strong);
+  box-shadow: inset 0 1px 0 rgba(255, 235, 205, 0.08), 0 2px 6px rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.room-ticker-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.room-ticker-left .room-badges {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.room-ticker-left .badge {
+  white-space: nowrap;
+  font-size: 10.5px;
+  padding: 2px 6px;
+}
+
+.room-coords {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.room-ticker-right {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.room-ticker-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel-2);
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.room-ticker-pill.is-combat {
+  color: #F0C48D;
+  border-color: #8C6239;
+  background: rgba(184, 90, 40, 0.22);
+}
+
+.room-ticker-pill.is-danger {
+  color: #F5B8B5;
+  border-color: #C94A44;
+  background: rgba(143, 45, 42, 0.38);
+}
+
+.room-ticker-pill.is-safe {
+  color: #CFE2C1;
+  border-color: #5C804A;
+  background: rgba(74, 107, 59, 0.30);
+}
+
+.room-ticker-pill.is-node {
+  color: #E8BA6B;
+  border-color: #7D5B34;
+  background: rgba(212, 155, 75, 0.16);
+}
+
+.room-ticker-loot {
+  min-height: 28px;
+  padding: 3px 10px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.room-ticker-loot.is-beam {
+  box-shadow: 0 0 12px rgba(212, 155, 75, 0.55);
+}
+
+/* Zone 2: Flexible Center Combat Stage (ONLY this area scrolls if needed) */
+.room-center-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 1px;
+}
+
+.room-center-scroll > * {
+  flex-shrink: 0;
+}
+
+/* Zone 3: Fixed Bottom Combat & Action Dock (Never shifts!) */
+.room-bottom-dock {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 2px;
+}
+
+.room-bottom-dock .card {
+  padding: 8px 10px;
+}
+
+.room-wave-progress {
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  margin-bottom: 6px;
+}
+
+.room-wave-progress .bar-meta {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-dim);
+  margin-bottom: 4px;
+}
+
+.single-enemy-card {
+  padding: 12px 10px;
+}
+
+.room-vitals-combined {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px !important;
+}
+
+.room-vitals-combined .hud-bars {
+  gap: 10px;
+}
+
+.room-vitals-combined .bar-meta {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+
+.room-vitals-combined .bar-track {
+  height: 16px;
+  border-radius: 5px;
+  border: 1.5px solid #5C4B3B;
+  background: #120F0D;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.75);
+}
+
+.room-vitals-combined .bar-fill {
+  border-radius: 3px;
+  box-shadow: inset 0 2px 0 rgba(255, 245, 225, 0.32), inset 0 -2px 3px rgba(0, 0, 0, 0.30);
+}
+
+.room-vitals-combined .bar-hp {
+  background: linear-gradient(180deg, #DC4C46 0%, #A62B27 100%);
+}
+
+.room-vitals-combined .bar-mana {
+  background: linear-gradient(180deg, #5B9BD5 0%, #346696 100%);
+}
+
+.room-vitals-combined .bar-threshold {
+  width: 3px;
+  background: #F4C462;
+  box-shadow: 0 0 6px rgba(244, 196, 98, 0.85);
+}
+
+.room-vitals-divider {
+  height: 1px;
+  background: rgba(74, 63, 53, 0.65);
+  margin: 1px 0;
+}
+
+.room-bottom-dock .combat-status-bar {
+  padding: 5px 8px;
+}
+
+.room-bottom-dock .run-quick-grid {
+  gap: 5px;
+}
+
+.room-bottom-dock .run-quick-grid .util-btn {
+  min-height: 36px;
+  padding: 6px 6px;
+  font-size: 11.5px;
+}
+
+body[data-mode="day"] .room-top-ticker {
+  background: linear-gradient(180deg, #FCF8F0 0%, #F1E8D7 100%);
+  border-color: #B49B78;
+  box-shadow: 0 2px 6px rgba(45, 32, 18, 0.10);
 }
 
 /* Create Your Hero Screen & Settings Hero Profile */

@@ -608,23 +608,16 @@ window.Eldervale = window.Eldervale || {};
   function eatBestFood() {
     const run = DH.State.get().run;
     if (!run) return false;
-    // Prefer Healing Potions or highest-healing food!
+    // Healing uses Potions only (Food grants timed stat buffs instead of HP!)
     const healPots = Object.keys(run.bag)
-      .filter((id) => DH.Data.ITEMS[id] && DH.Data.ITEMS[id].effect === 'heal' && run.bag[id] > 0)
+      .filter((id) => DH.Data.ITEMS[id] && (DH.Data.ITEMS[id].effect === 'heal' || DH.Data.ITEMS[id].effect === 'rejuv') && run.bag[id] > 0)
       .map((id) => DH.Data.ITEMS[id])
-      .sort((a, b) => b.healFlat - a.healFlat);
-    const foods = Object.keys(run.bag)
-      .filter((id) => DH.Data.ITEMS[id] && DH.Data.ITEMS[id].category === 'food' && run.bag[id] > 0)
-      .map((id) => DH.Data.ITEMS[id])
-      .sort((a, b) => b.heal - a.heal);
+      .sort((a, b) => (b.healFlat || (b.healPct || 0) * 8) - (a.healFlat || (a.healPct || 0) * 8));
 
-    if (healPots.length > 0 && (foods.length === 0 || healPots[0].healFlat >= foods[0].heal)) {
+    if (healPots.length > 0) {
       return drinkPotion(healPots[0].id);
     }
-    if (foods.length > 0) {
-      return eatFood(foods[0].id);
-    }
-    DH.UI.toast('No food or healing potions in bag! Cook at Camp Kitchen, brew at Apothecary, or buy from Dungeon Peddler.', 'danger');
+    DH.UI.toast('No healing potions in bag! Brew at Camp Apothecary or buy from Merchant/Peddler.', 'danger');
     return false;
   }
 
@@ -635,11 +628,23 @@ window.Eldervale = window.Eldervale || {};
     if (!item || item.category !== 'food') return false;
     if (!removeBagItem(run, itemId, 1)) return false;
 
-    const conHeal = 1 + DH.State.getStatBonuses().foodHealBonus;
-    const medicBonus = 1 + DH.State.getRingBonus('medic') / 100;
-    const heal = Math.round(item.heal * conHeal * medicBonus);
-    run.hp = Math.min(run.maxHp, run.hp + heal);
-    DH.Combat.pushSplat(`+${heal} HP`, 'heal');
+    const b = DH.State.getStatBonuses();
+    const fb = item.foodBuff || { stat: 3, conExtra: 0, duration: 180 };
+    const durMult = 1 + (b.potionDurationBonus || 0);
+    const durSec = Math.round((fb.duration || 180) * durMult);
+    if (!run.buffs) run.buffs = {};
+    run.buffs.foodBuff = {
+      name: item.name,
+      icon: item.icon || '🍖',
+      stat: fb.stat || 3,
+      conExtra: fb.conExtra || 0,
+      until: Date.now() + durSec * 1000,
+    };
+    DH.Combat.getPlayerStats(run);
+    const extraTxt = fb.conExtra ? ` & +${fb.conExtra} CON` : '';
+    DH.Combat.pushSplat(`+${fb.stat} ALL STATS`, 'buff');
+    DH.UI.toast(`${item.icon} Well-Fed (${item.name}): +${fb.stat} ALL Stats${extraTxt} for ${durSec}s!`, 'success');
+    DH.State.save();
     return true;
   }
 
@@ -1054,10 +1059,29 @@ window.Eldervale = window.Eldervale || {};
   function packFromBank(itemId, qty = 1) {
     const state = DH.State.get();
     const avail = state.bank[itemId] || 0;
-    const move = Math.min(avail, qty);
+    if (avail <= 0 || qty <= 0) return;
+    if (!state.dungeonPack) state.dungeonPack = {};
+
+    const maxSlots = DH.State.getMaxPackSlots();
+    const stackLimit = DH.State.getPackStackLimit();
+    const curInPack = state.dungeonPack[itemId] || 0;
+    const usedSlots = Object.keys(state.dungeonPack).filter((id) => (state.dungeonPack[id] || 0) > 0 && DH.Data.ITEMS[id]).length;
+
+    if (curInPack <= 0 && usedSlots >= maxSlots) {
+      DH.UI.toast(`🎒 Pack full (${usedSlots}/${maxSlots} slots)! Unlock more slots at Quartermaster Orin.`, 'danger');
+      return;
+    }
+
+    const roomLeft = Math.max(0, stackLimit - curInPack);
+    if (roomLeft <= 0) {
+      DH.UI.toast(`🎒 Max ${stackLimit} items per Pack slot!`, 'danger');
+      return;
+    }
+
+    const move = Math.min(avail, qty, roomLeft);
     if (move <= 0) return;
     DH.State.removeBankItem(itemId, move);
-    state.dungeonPack[itemId] = (state.dungeonPack[itemId] || 0) + move;
+    state.dungeonPack[itemId] = curInPack + move;
     DH.State.save();
   }
 
@@ -1911,6 +1935,11 @@ window.Eldervale = window.Eldervale || {};
     const nextTier = (g.wellTier || 0) + 1;
     const def = DH.Data.GARDEN_WELL_TIERS[nextTier];
     if (!def) return false;
+    const gathLvl = DH.State.getSkillLevel('gathering');
+    if (gathLvl < (def.req || 1)) {
+      DH.UI.toast(`Requires Gathering Lv.${def.req} for ${def.name}!`, 'danger');
+      return false;
+    }
     if (state.gold < def.cost) {
       DH.UI.toast(`Need ${DH.UI.formatMoneyText(def.cost)} for ${def.name}!`, 'danger');
       return false;
@@ -1928,6 +1957,11 @@ window.Eldervale = window.Eldervale || {};
     const nextTier = (g.scarecrowTier || 0) + 1;
     const def = DH.Data.GARDEN_SCARECROW_TIERS[nextTier];
     if (!def) return false;
+    const gathLvl = DH.State.getSkillLevel('gathering');
+    if (gathLvl < (def.req || 1)) {
+      DH.UI.toast(`Requires Gathering Lv.${def.req} for ${def.name}!`, 'danger');
+      return false;
+    }
     if (state.gold < def.cost) {
       DH.UI.toast(`Need ${DH.UI.formatMoneyText(def.cost)} for ${def.name}!`, 'danger');
       return false;
@@ -1980,7 +2014,13 @@ window.Eldervale = window.Eldervale || {};
     const state = DH.State.get();
     const g = ensureGardenState();
     if (g.unlockedPlots >= 4) return false;
-    const cost = DH.Data.GARDEN_PLOT_COSTS[g.unlockedPlots] || 500;
+    const req = (DH.Data.GARDEN_PLOT_REQS && DH.Data.GARDEN_PLOT_REQS[g.unlockedPlots]) || 1;
+    const gathLvl = DH.State.getSkillLevel('gathering');
+    if (gathLvl < req) {
+      DH.UI.toast(`Requires Gathering Lv.${req} to unlock Plot ${g.unlockedPlots + 1}!`, 'danger');
+      return false;
+    }
+    const cost = DH.Data.GARDEN_PLOT_COSTS[g.unlockedPlots] || 2000;
     if (state.gold < cost) {
       DH.UI.toast(`Need ${DH.UI.formatMoneyText(cost)} to unlock Plot ${g.unlockedPlots + 1}!`, 'danger');
       return false;
@@ -1996,7 +2036,13 @@ window.Eldervale = window.Eldervale || {};
     const state = DH.State.get();
     const g = ensureGardenState();
     if (g.treeUnlocked) return false;
-    const cost = DH.Data.GARDEN_TREE_COST || 250;
+    const req = DH.Data.GARDEN_TREE_REQ || 15;
+    const gathLvl = DH.State.getSkillLevel('gathering');
+    if (gathLvl < req) {
+      DH.UI.toast(`Requires Gathering Lv.${req} to unlock the Tree Patch!`, 'danger');
+      return false;
+    }
+    const cost = DH.Data.GARDEN_TREE_COST || 5000;
     if (state.gold < cost) {
       DH.UI.toast(`Need ${DH.UI.formatMoneyText(cost)} to unlock the Tree Patch!`, 'danger');
       return false;
