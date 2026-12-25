@@ -180,17 +180,30 @@ Spillet kører et **Portrait-only mobil-layout** (`manifest.json` låst til `"po
   - `src/combat.js` — Kamp-tick, Auto-Eat, boss-mekanikker og loot-drops.
   - `src/dungeon.js` — Floor lifecycle, navigation, crafting, handel og farming.
   - `src/puzzles.js` — De 6 interaktive puslespil.
+  - `src/audio.js` — Offline Web Audio SFX-motor og procedurel baggrundsambience.
   - `src/ui.js` & `src/main.js` — Rendering, event-delegation og main game loop.
 
 ---
 
-## 7. Kendte begrænsninger / TODO
+## 7. Seneste større systemer & opdateringer
+
+- **UI-tema — Nordic Frost & Forged Steel:** Opdateret design med mørk skifer, forvitret eg, smedet stål/bronze-rammer, frost-CTA og `100dvh` låst Combat-skærm uden layout shift (`0px` shift).
+- **3×3 Auto-Skiftende Kamp-Stances:** Skifter automatisk efter våbentype (Melee: *Defence / Balanced / Strike*; Ranged: *Evade / Balanced / Quick Shot*; Magic: *Mana Shield / Balanced / Overcharge*).
+- **Dedikeret Teleporter-slot (🌀):** Eget paperdoll-slot med max `10/10` Teleport Charges (oplades med Law Runes i Basecamp Loadout); Home Teleport er gratis, og Waystone/Home TP ligger i Map-fanen.
+- **Mad vs. Potions & Økonomi:** Mad giver midlertidige stat-buffs, mens Healing Potions står for øjeblikkelig healing/Auto-Heal. Rå gulddrops i dungeons er fjernet; mønter tjenes ved salg af loot og kontrakter.
+- **Artisan Craft Quality & 8-Tier Unlocks:** Gear-tiers låses nu op ved Lv. `1, 10, 22, 36, 50, 65, 80, 95`. Crafting giver `+2,5%` stats pr. Artisan-level over tier-kravet (op til `+30%`), som stabler med Masterwork (`★ +15%`) og STR Bonus Power.
+- **Basecamp Farm Plot (Mønter + Materialer & Seed Recovery):** Opgraderinger kræver nu både mønter (`625g` total til max) og Stash-materialer (Herb Patch fra Gathering Lv. 5). Compost kan påføres både før plantning, midt i væksten og fra Compost Bin. Høst har `20%` base-chance (`+5%` pr. Scarecrow-tier, op til `35%`) for at redde `1×` frø.
+- **Campfire Contract Board & Guild Ranks (Rank 1–5):** 3 aktive kontrakter (*Harvest Delivery*, *Artisan Order*, *Expedition Bounty*) med mønter, Material/Seed Caches, Tokens, auto-restock og Guild Rank-perks (op til `+45%` mønter, `+1` Cache-item, 3m gratis refresh og `25%` chance for `★ ELITE 2×` kontrakter).
+- **Hero Creation, Audio & Feedback:** First-launch *Create Your Hero* (klasse, navn, våbenskjold), offline Web Audio SFX/ambience (`src/audio.js`) og 1-klik **Send Feedback / Report Bug** i Settings.
+
+---
+
+## 8. Kendte begrænsninger / TODO
 
 Følgende elementer findes delvist i koden eller mangler endnu:
 
 - **Monolith Prayers fjernet fra UI, men stadig i motoren:** `PRAYERS` (`Ward of Iron`, `Monolith Fury`, `Soul Leech`) og deres mana-dræn/effekter findes stadig i `src/data.js` og `src/combat.js`, selvom UI-knapperne er fjernet fra Monolith og Dungeon-fanen. *TODO: Beslut om Prayers skal genindføres senere eller ryddes helt ud af `combat.js`.*
 - **Companion / Party-system (`PARTY_ROSTER`) er låst til Solo:** `data.js` definerer 4 companions (*Bram, Kira, Lyra, Vance*), og `state.js` tjekker stadig `run.partySize >= 5`, men `startFloor()` og `load()` tvinger p.t. `partySize = 1` (solo). *TODO: Implementer Companion-rekruttering eller fjern død party-kode.*
-- **Lyd- og musikmotor:** Settings har sliders for `Sound Volume`, `Music Volume` og `Mute`, som gemmes i `state.settings`, men der mangler endnu en egentlig Web Audio / lydeffekt-afspiller koblet på kamp og crafting.
 - **Summoning Obelisk / Familiars (`C6`):** `combat.js` understøtter `run.familiar` (`bloodrager` / `titan`) og `C6` nævner *Summoning Obelisk*, men tjek om familiar-summoning i Home/Obelisk-UI er fuldt koblet op i alle flows.
-- **Test-funktion i `dungeon.js`:** `grantTestStash()` ligger stadig i `src/dungeon.js` som udvikler-hjælper.
-- **Offline hosting / Deling:** Spillet kører lokalt via `serve-lan.ps1` (`localhost:8765` / LAN IP) med offline PWA Service Worker (`sw.js`), men er endnu ikke deployed til en offentlig URL (f.eks. GitHub Pages eller Firebase Hosting) så det kan deles eksternt.
+- **Test-funktion i `dungeon.js`:** `grantTestStash()` ligger stadig i `src/dungeon.js` som udvikler-hjælper (`🧪 Test Kit` i Settings).
+- **Live Hosting:** Publiceret som offentlig PWA på GitHub Pages (`https://caioroswell.github.io/eldervale-expedition/`, repo `caioroswell/eldervale-expedition`) med offline Service Worker (`sw.js`, `eldervale-cache-v5`).

@@ -445,16 +445,16 @@ window.Eldervale = window.Eldervale || {};
   }
   const KEY_BY_ID = Object.fromEntries(KEYS_48.map((k) => [k.id, k]));
 
-  // --- 8 Impactful Original Tiers of Eldervale Progression (Lv.1 -> Lv.99) ---
+  // --- 8 Impactful Original Tiers of Eldervale Progression (Lv.1 -> Lv.95) ---
   const TIERS = [
     { tier: 1, req: 1,  metal: 'Copper',     wood: 'Ashwood',   cloth: 'Linen',       fish: 'Cave Perch',    herb: 'Silverleaf',  heal: 40,  value: 40,   rareReq: null },
-    { tier: 2, req: 12, metal: 'Iron',       wood: 'Frostpine', cloth: 'Woolweave',   fish: 'Glacier Trout', herb: 'Frostmint',   heal: 68,  value: 95,   rareReq: 'frost_shard' },
-    { tier: 3, req: 25, metal: 'Steel',      wood: 'Redoak',    cloth: 'Duskcloth',   fish: 'Cavern Eel',    herb: 'Emberroot',   heal: 108, value: 185,  rareReq: 'frost_shard' },
-    { tier: 4, req: 40, metal: 'Cobalt',     wood: 'Ironbark',  cloth: 'Shadowsilk',  fish: 'Deep Flounder', herb: 'Gloompetal',  heal: 165, value: 330,  rareReq: 'dungeon_core' },
-    { tier: 5, req: 55, metal: 'Mythril',    wood: 'Crimsonwood', cloth: 'Spellweave',  fish: 'Abyssal Pike',  herb: 'Starbloom',   heal: 240, value: 580,  rareReq: 'dungeon_core' },
-    { tier: 6, req: 70, metal: 'Orichalcum', wood: 'Gloomwood',   cloth: 'Astralweave', fish: 'Magma Carp',    herb: 'Nightshade',  heal: 345, value: 980,  rareReq: 'occult_essence' },
-    { tier: 7, req: 85, metal: 'Starsteel',  wood: 'Ancientwood', cloth: 'Celestia',    fish: 'Phantom Ray',   herb: 'Sunspire',    heal: 490, value: 1750, rareReq: 'warped_crystal' },
-    { tier: 8, req: 99, metal: 'Aetherium',  wood: 'Worldtree', cloth: 'Voidweave',   fish: 'Leviathan Fin', herb: 'Aetherbloom', heal: 680, value: 3000, rareReq: 'warped_crystal' },
+    { tier: 2, req: 10, metal: 'Iron',       wood: 'Frostpine', cloth: 'Woolweave',   fish: 'Glacier Trout', herb: 'Frostmint',   heal: 68,  value: 95,   rareReq: 'frost_shard' },
+    { tier: 3, req: 22, metal: 'Steel',      wood: 'Redoak',    cloth: 'Duskcloth',   fish: 'Cavern Eel',    herb: 'Emberroot',   heal: 108, value: 185,  rareReq: 'frost_shard' },
+    { tier: 4, req: 36, metal: 'Cobalt',     wood: 'Ironbark',  cloth: 'Shadowsilk',  fish: 'Deep Flounder', herb: 'Gloompetal',  heal: 165, value: 330,  rareReq: 'dungeon_core' },
+    { tier: 5, req: 50, metal: 'Mythril',    wood: 'Crimsonwood', cloth: 'Spellweave',  fish: 'Abyssal Pike',  herb: 'Starbloom',   heal: 240, value: 580,  rareReq: 'dungeon_core' },
+    { tier: 6, req: 65, metal: 'Orichalcum', wood: 'Gloomwood',   cloth: 'Astralweave', fish: 'Magma Carp',    herb: 'Nightshade',  heal: 345, value: 980,  rareReq: 'occult_essence' },
+    { tier: 7, req: 80, metal: 'Starsteel',  wood: 'Ancientwood', cloth: 'Celestia',    fish: 'Phantom Ray',   herb: 'Sunspire',    heal: 490, value: 1750, rareReq: 'warped_crystal' },
+    { tier: 8, req: 95, metal: 'Aetherium',  wood: 'Worldtree', cloth: 'Voidweave',   fish: 'Leviathan Fin', herb: 'Aetherbloom', heal: 680, value: 3000, rareReq: 'warped_crystal' },
   ];
 
   // --- Standardized Item Tag Registry & Helpers ---
@@ -1243,8 +1243,8 @@ window.Eldervale = window.Eldervale || {};
   ];
   for (const m of RARE_MATERIALS) regItem(m);
 
-  // Teleport Rune (Waystone utility ammo)
-  regItem({ id: 'law_rune', name: 'Teleport Rune', icon: '🌀', category: 'ammo', slot: 'ammo', ammoStyle: 'utility', stackable: true, price: 32, guide: 'Casts Personal Waystones (1st drop free, then 3 Teleport Runes).' });
+  // Teleport Rune (charges your Teleporter equipment slot up to 10 Teleport Charges before entering a dungeon)
+  regItem({ id: 'law_rune', name: 'Teleport Rune', icon: '🌀', category: 'material', stackable: true, price: 32, guide: 'Charge your Teleporter slot in Loadout (1 Rune = 1 Teleport Charge, max 10).' });
 
   // Apothecary Healing Potions + Buff Potions (8-tier herb alignment!)
   const POTIONS = [
@@ -1275,26 +1275,45 @@ window.Eldervale = window.Eldervale || {};
   ];
 
   // --- Camp Farm Plot Upgrades (4 Corner Patches + 1 Center Tree + Perimeter Stations) ---
-  const GARDEN_PLOT_COSTS = [0, 2000, 8000, 25000];
-  const GARDEN_PLOT_REQS = [1, 10, 25, 45];
-  const GARDEN_TREE_COST = 5000;
+  const GARDEN_PLOT_COSTS = [0, 8000, 40000, 120000];
+  const GARDEN_PLOT_REQS = [1, 5, 25, 45];
+  const GARDEN_PLOT_MATS = [
+    [],
+    [{ id: 'log_t1', qty: 10 }, { id: 'herb_t1', qty: 5 }],
+    [{ id: 'log_t3', qty: 20 }, { id: 'frost_shard', qty: 2 }],
+    [{ id: 'log_t4', qty: 25 }, { id: 'dungeon_core', qty: 3 }],
+  ];
+  const GARDEN_TREE_COST = 20000;
   const GARDEN_TREE_REQ = 15;
+  const GARDEN_TREE_MATS = [
+    { id: 'log_t2', qty: 15 },
+    { id: 'ore_t2', qty: 10 },
+  ];
   const GARDEN_WELL_TIERS = [
-    { tier: 0, name: 'Dry Well',         speedCut: 0,    cost: 0,     req: 1,  desc: 'Base growth time.' },
-    { tier: 1, name: 'Stone Well',       speedCut: 0.10, cost: 3000,  req: 12, desc: '-10% growth time across all patches.' },
-    { tier: 2, name: 'Copper Pump Well', speedCut: 0.20, cost: 12000, req: 30, desc: '-20% growth time across all patches.' },
-    { tier: 3, name: 'Arcane Aqueduct',  speedCut: 0.30, cost: 35000, req: 55, desc: '-30% growth time across all patches.' },
+    { tier: 0, name: 'Dry Well',         speedCut: 0,    cost: 0,      req: 1,  mats: [], desc: 'Base growth time.' },
+    { tier: 1, name: 'Stone Well',       speedCut: 0.10, cost: 12000,  req: 12, mats: [{ id: 'ore_t1', qty: 15 }, { id: 'log_t1', qty: 10 }], desc: '-10% growth time across all patches.' },
+    { tier: 2, name: 'Copper Pump Well', speedCut: 0.20, cost: 60000,  req: 30, mats: [{ id: 'ore_t3', qty: 20 }, { id: 'frost_shard', qty: 2 }], desc: '-20% growth time across all patches.' },
+    { tier: 3, name: 'Arcane Aqueduct',  speedCut: 0.30, cost: 180000, req: 55, mats: [{ id: 'ore_t5', qty: 25 }, { id: 'occult_essence', qty: 3 }], desc: '-30% growth time across all patches.' },
   ];
   const GARDEN_SCARECROW_TIERS = [
-    { tier: 0, name: 'No Scarecrow',      yieldBonus: 0,    cost: 0,     req: 1,  desc: 'Unprotected crops.' },
-    { tier: 1, name: 'Straw Scarecrow',   yieldBonus: 0.08, cost: 2500,  req: 10, desc: 'Protects crops & +8% harvest yield.' },
-    { tier: 2, name: 'Ironwood Guardian', yieldBonus: 0.16, cost: 10000, req: 28, desc: 'Full blight guard & +16% harvest yield.' },
-    { tier: 3, name: 'Rune Ward Totem',   yieldBonus: 0.25, cost: 30000, req: 50, desc: 'Arcane protection & +25% harvest yield.' },
+    { tier: 0, name: 'No Scarecrow',      yieldBonus: 0,    seedReturnBonus: 0,    cost: 0,      req: 1,  mats: [], desc: 'Unprotected crops (20% base seed save).' },
+    { tier: 1, name: 'Straw Scarecrow',   yieldBonus: 0.08, seedReturnBonus: 0.05, cost: 10000,  req: 10, mats: [{ id: 'log_t1', qty: 12 }, { id: 'herb_t1', qty: 8 }], desc: 'Protects crops, +8% yield & 25% seed save.' },
+    { tier: 2, name: 'Ironwood Guardian', yieldBonus: 0.16, seedReturnBonus: 0.10, cost: 45000,  req: 28, mats: [{ id: 'log_t3', qty: 20 }, { id: 'ore_t3', qty: 15 }], desc: 'Full guard, +16% yield & 30% seed save.' },
+    { tier: 3, name: 'Rune Ward Totem',   yieldBonus: 0.25, seedReturnBonus: 0.15, cost: 130000, req: 50, mats: [{ id: 'log_t5', qty: 20 }, { id: 'dungeon_core', qty: 3 }], desc: 'Arcane ward, +25% yield & 35% seed save.' },
   ];
   const COMPOST_DEFS = [
     { id: 'compost_1', name: 'Compost',      icon: '🪣', yieldBonus: 0.25, matQty: 2, desc: '+25% harvest yield on planted patch.' },
     { id: 'compost_2', name: 'Rich Compost', icon: '🌿', yieldBonus: 0.50, matQty: 4, desc: '+50% harvest yield on planted patch.' },
     { id: 'compost_3', name: 'Arcane Mulch', icon: '✨', yieldBonus: 1.00, matQty: 6, desc: '+100% harvest yield (2×) on planted patch!' },
+  ];
+
+  // --- Campfire Contract Guild Ranks (Rank 1–5, leveled by completing contracts) ---
+  const GUILD_RANKS = [
+    { rank: 1, name: 'Initiate',      req: 0,  coinBonus: 0,    refreshMin: 5, extraCache: 0, eliteChance: 0,    perk: 'Base contract rewards' },
+    { rank: 2, name: 'Runner',        req: 5,  coinBonus: 0.10, refreshMin: 5, extraCache: 0, eliteChance: 0,    perk: '+10% Contract Coins' },
+    { rank: 3, name: 'Quartermaster', req: 15, coinBonus: 0.20, refreshMin: 3, extraCache: 0, eliteChance: 0,    perk: '+20% Coins • 3m Free Refresh' },
+    { rank: 4, name: 'Warden',        req: 30, coinBonus: 0.30, refreshMin: 3, extraCache: 1, eliteChance: 0,    perk: '+30% Coins • +1 Cache Item' },
+    { rank: 5, name: 'Guildmaster',   req: 50, coinBonus: 0.45, refreshMin: 3, extraCache: 1, eliteChance: 0.25, perk: '+45% Coins • +1 Cache • 25% ★ Elite (2×)' },
   ];
 
   // --- Town Market Catalog (Dynamic: stocks low-tier T1 + materials up to 2 tiers below highest unlocked!) ---
@@ -1366,9 +1385,9 @@ window.Eldervale = window.Eldervale || {};
   const MARMAROS_REWARDS = [
     { id: 'pack_slot_2',     name: 'Dungeon Pack Slot II',  icon: '🎒', cost: 150,    reqDg: 1,  desc: 'Unlocks a 2nd Dungeon Pack slot in Stash (max 25 items per slot).' },
     { id: 'loadout_slot_1',  name: 'Loadout Preset I',      icon: '📋', cost: 200,    reqDg: 1,  desc: 'Unlocks Loadout Preset Slot 1 in Stash to save & 1-tap swap a full 11-slot gear set + Relic class.' },
-    { id: 'charming_imp',    name: 'Coin Sprite',           icon: '🧚', cost: 400,    reqDg: 1,  desc: 'Auto-loots Dungeon Coins & +15% Coin/Gold drops.' },
+    { id: 'charming_imp',    name: 'Coin Sprite',           icon: '🧚', cost: 400,    reqDg: 1,  desc: '+15% extra Gold when selling items to the Merchant & Peddler.' },
     { id: 'pack_slot_3',     name: 'Dungeon Pack Slot III', icon: '🎒', cost: 600,    reqDg: 5,  desc: 'Unlocks a 3rd Dungeon Pack slot in Stash (max 25 items per slot).' },
-    { id: 'gatestone_pouch', name: 'Waystone Satchel',      icon: '🌀', cost: 900,    reqDg: 10, desc: 'Start every floor with +15 free Teleport Runes & free Waystone.' },
+    { id: 'gatestone_pouch', name: 'Waystone Satchel',      icon: '🌀', cost: 900,    reqDg: 10, desc: 'Auto-refills your Teleporter to 10/10 Charges on floor start & free Waystone drops.' },
     { id: 'loadout_slot_2',  name: 'Loadout Preset II',     icon: '📋', cost: 1200,   reqDg: 10, desc: 'Unlocks Loadout Preset Slot 2 (great for a 2nd style like Ranged or Magic!).' },
     { id: 'pack_slot_4',     name: 'Dungeon Pack Slot IV',  icon: '🎒', cost: 1800,   reqDg: 12, desc: 'Unlocks a 4th Dungeon Pack slot in Stash (max 25 items per slot).' },
     { id: 'scroll_cleansing', name: "Artisan's Codex",      icon: '📜', cost: 2200,   reqDg: 20, desc: '+15% extra chance to preserve materials when crafting.' },
@@ -1405,6 +1424,25 @@ window.Eldervale = window.Eldervale || {};
     { title: 'Doors, Keys & Waystones', body: 'Collect up to 48 shaped keys in your Key Pouch, unlock Guardian/Skill doors, solve 6 puzzle rooms, and drop Waystones to teleport cleanly!' },
   ];
 
+  // --- 3 Tactical Combat Stances per Weapon Style (auto-switches with equipped weapon!) ---
+  const STYLE_STANCES = {
+    melee: {
+      defence:  { id: 'defence',  icon: '🛡️', name: 'Defence',     desc: '+25% Armour & +8% DR, -15% Power' },
+      balanced: { id: 'balanced', icon: '⚖️', name: 'Balanced',    desc: 'Standard Melee Power & Defence' },
+      strike:   { id: 'strike',   icon: '⚔️', name: 'Strike',      desc: '+15% Power & +5% Crit, -15% Armour' },
+    },
+    ranged: {
+      defence:  { id: 'defence',  icon: '💨', name: 'Evade',       desc: '+14% Dodge & +15% Armour, -12% Power' },
+      balanced: { id: 'balanced', icon: '⚖️', name: 'Balanced',    desc: 'Standard Ranged Power & Evasion' },
+      strike:   { id: 'strike',   icon: '🏹', name: 'Quick Shot',  desc: '+18% Faster Shots & +6% Crit, -10% Armour' },
+    },
+    magic: {
+      defence:  { id: 'defence',  icon: '🔮', name: 'Mana Shield', desc: '+14% DR (costs 2 MP/hit), -12% Power' },
+      balanced: { id: 'balanced', icon: '⚖️', name: 'Balanced',    desc: 'Standard Spell Power & Defence' },
+      strike:   { id: 'strike',   icon: '⚡', name: 'Overcharge',  desc: '+24% Power & +8% Crit (costs 3 MP/cast)' },
+    },
+  };
+
   DH.Data = {
     XP_TABLE,
     levelForXp,
@@ -1412,6 +1450,7 @@ window.Eldervale = window.Eldervale || {};
     combatXpForLevel,
     combatLevelForXp,
     STAT_DEFS,
+    STYLE_STANCES,
     TOOL_SLOTS,
     SKILLS,
     THEMES,
@@ -1432,11 +1471,14 @@ window.Eldervale = window.Eldervale || {};
     ALTAR_BLESSINGS,
     GARDEN_PLOT_COSTS,
     GARDEN_PLOT_REQS,
+    GARDEN_PLOT_MATS,
     GARDEN_TREE_COST,
     GARDEN_TREE_REQ,
+    GARDEN_TREE_MATS,
     GARDEN_WELL_TIERS,
     GARDEN_SCARECROW_TIERS,
     COMPOST_DEFS,
+    GUILD_RANKS,
     MARKET_STOCK,
     getMerchantStock,
     RING_CLASSES,

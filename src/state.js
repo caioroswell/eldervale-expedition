@@ -151,9 +151,10 @@ window.Eldervale = window.Eldervale || {};
         heal_pot_1: 5,
       },
 
-      // Crafted Masterwork tracking (+15% stats on itemId) & STR craft power bonus
+      // Crafted Masterwork tracking (+15% stats on itemId), STR craft power bonus & Artisan Craft Quality (+2.5%/lvl over req, max +30%)
       masterwork: {},
       craftPowerBonus: {},
+      craftQuality: {},
 
       // Active Altar Blessing (from Monolith, tiered T1-T5)
       altarBlessing: null,
@@ -184,13 +185,14 @@ window.Eldervale = window.Eldervale || {};
       },
       rewards: {},
 
-      // Active Equipped Gear Loadout (11-slot RuneScape Paperdoll — Ring slot open for Utility Rings!)
+      // Active Equipped Gear Loadout (11-slot Paperdoll + dedicated Teleporter slot!)
       equipment: {
         ...createEmptyEquipment(),
         weapon: 'melee_wep_t1',
         body: 'melee_arm_t1',
-        ammo: 'law_rune',
+        ammo: null,
       },
+      teleportCharges: 5,
 
       // Always-Active 7-Slot Toolbelt (4 Gathering + 3 Artisan Tools)
       toolbelt: createDefaultToolbelt(),
@@ -207,8 +209,16 @@ window.Eldervale = window.Eldervale || {};
         treePlot: null,
       },
 
+      // Campfire Contract & Bounty Board (3 active contracts: harvest, artisan, bounty)
+      contracts: {
+        slots: { harvest: null, artisan: null, bounty: null },
+        nextFreeRefreshAt: 0,
+        completedCount: 0,
+      },
+
       // Auto-Eat Threshold (fraction of Max HP, e.g. 0.35 = auto-eat below 35% HP; 0 = off)
       autoEatThreshold: 0.35,
+      combatStance: 'balanced', // 'defence' | 'balanced' | 'strike'
 
       // Persistent User Settings (Display, Audio & UI Preferences)
       settings: {
@@ -660,6 +670,24 @@ window.Eldervale = window.Eldervale || {};
     return true;
   }
 
+  const TELEPORT_MAX_CHARGES = 10;
+
+  function getMaxTeleportCharges() {
+    return TELEPORT_MAX_CHARGES;
+  }
+
+  function chargeTeleporter(qty = 1) {
+    const cur = Math.max(0, Math.min(TELEPORT_MAX_CHARGES, Number(state.teleportCharges) || 0));
+    const room = TELEPORT_MAX_CHARGES - cur;
+    const avail = state.bank.law_rune || 0;
+    const move = Math.min(room, avail, Math.max(1, qty));
+    if (move <= 0) return 0;
+    removeBankItem('law_rune', move);
+    state.teleportCharges = cur + move;
+    save();
+    return move;
+  }
+
   // --- Floors, Prestige & Ring ---
   const PACK_STACK_LIMIT = 25;
 
@@ -898,10 +926,14 @@ window.Eldervale = window.Eldervale || {};
         dungeonPack: parsed.dungeonPack ? migrateItemMap(parsed.dungeonPack) : fresh.dungeonPack,
         masterwork: migrateBoolOrNumMap(parsed.masterwork, false),
         craftPowerBonus: migrateBoolOrNumMap(parsed.craftPowerBonus, true),
+        craftQuality: migrateBoolOrNumMap(parsed.craftQuality, true),
         blessingTiers: { ...fresh.blessingTiers, ...(parsed.blessingTiers || {}) },
         ringTiers: { ...fresh.ringTiers, ...(parsed.ringTiers || {}) },
         rewards: { ...fresh.rewards, ...(parsed.rewards || {}) },
         equipment: parsed.equipment ? migrateEquipmentObj(parsed.equipment) : null,
+        teleportCharges: typeof parsed.teleportCharges === 'number'
+          ? Math.max(0, Math.min(TELEPORT_MAX_CHARGES, parsed.teleportCharges))
+          : fresh.teleportCharges,
         toolbelt: migratedToolbelt,
         garden: {
           unlockedPlots: (parsed.garden && parsed.garden.unlockedPlots) || 1,
@@ -919,6 +951,15 @@ window.Eldervale = window.Eldervale || {};
             : [null, null, null, null],
           treePlot: (parsed.garden && parsed.garden.treePlot) || null,
         },
+        contracts: {
+          slots: {
+            harvest: (parsed.contracts && parsed.contracts.slots && parsed.contracts.slots.harvest) || null,
+            artisan: (parsed.contracts && parsed.contracts.slots && parsed.contracts.slots.artisan) || null,
+            bounty: (parsed.contracts && parsed.contracts.slots && parsed.contracts.slots.bounty) || null,
+          },
+          nextFreeRefreshAt: (parsed.contracts && parsed.contracts.nextFreeRefreshAt) || 0,
+          completedCount: (parsed.contracts && parsed.contracts.completedCount) || 0,
+        },
         autoEatThreshold: typeof parsed.autoEatThreshold === 'number' ? parsed.autoEatThreshold : fresh.autoEatThreshold,
         settings: { ...fresh.settings, ...(parsed.settings || {}) },
         loadouts: migratedLoadouts,
@@ -935,6 +976,15 @@ window.Eldervale = window.Eldervale || {};
       }
       if (!state.equipment) {
         state.equipment = createEmptyEquipment();
+      }
+      if (state.equipment.ammo === 'law_rune') {
+        state.equipment.ammo = null;
+      }
+      if (state.run && state.run.equipment && state.run.equipment.ammo === 'law_rune') {
+        state.run.equipment.ammo = null;
+      }
+      if (state.run && typeof state.run.teleportCharges !== 'number') {
+        state.run.teleportCharges = Math.max(0, Math.min(TELEPORT_MAX_CHARGES, state.teleportCharges || 5));
       }
       if (state.altarBlessing && (!state.blessingTiers || !state.blessingTiers[state.altarBlessing])) {
         if (!state.blessingTiers) state.blessingTiers = { valor: 0, ward: 0, fortune: 0, craft: 0 };
@@ -1033,6 +1083,28 @@ window.Eldervale = window.Eldervale || {};
     load();
   }
 
+  function getReadyContractsCount() {
+    if (!state || !state.contracts || !state.contracts.slots) return 0;
+    const bank = state.bank || {};
+    let ready = 0;
+    for (const key of ['harvest', 'artisan', 'bounty']) {
+      const c = state.contracts.slots[key];
+      if (!c) continue;
+      if (c.kind === 'deliver') {
+        if ((bank[c.reqItemId] || 0) >= c.reqQty) ready += 1;
+      } else if (c.kind === 'bounty') {
+        if ((c.progress || 0) >= c.target) ready += 1;
+      }
+    }
+    return ready;
+  }
+
+  function getArtisanCraftQuality(reqLvl) {
+    const artLvl = getSkillLevel('artisan');
+    const over = Math.max(0, artLvl - (reqLvl || 1));
+    return Math.min(0.30, Math.round(over * 25) / 1000);
+  }
+
   DH.State = {
     STAT_POINTS_PER_COMBAT_LEVEL,
     GEAR_SLOTS,
@@ -1045,6 +1117,7 @@ window.Eldervale = window.Eldervale || {};
     getActiveToolForDiscipline,
     getActiveArtisanToolForCategory,
     getCraftBonuses,
+    getArtisanCraftQuality,
     isTwoHanded,
     getSetSynergy,
     enforceHandedRules,
@@ -1070,6 +1143,8 @@ window.Eldervale = window.Eldervale || {};
     getMaxPackSlots,
     getPackStackLimit,
     enforcePackLimits,
+    getMaxTeleportCharges,
+    chargeTeleporter,
     isLoadoutUnlocked,
     isComplexityUnlocked,
     isFloorUnlocked,
@@ -1080,6 +1155,7 @@ window.Eldervale = window.Eldervale || {};
     getMerchantMaxMatTier,
     getDynamicMerchantStock,
     getGardenReadyCount,
+    getReadyContractsCount,
     getBlessingTier,
     getBlessingUpgradeCost,
     getBlessingBonus,

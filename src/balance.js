@@ -135,7 +135,7 @@ window.Eldervale = window.Eldervale || {};
       armourSoftCapDivisor: 360,
       armourDrFactor: 0.58,
       maxDmgReduction: 0.72,
-      manaPassiveRegenPerSec: 1.2,
+      manaPassiveRegenPerSec: 0.25,
 
       // Gear Overhaul Step 3
       setSynergyPerPiece: 0.04,   // +4% accuracy & damage per matching-style armour piece (Head/Body/Legs/Off-hand)

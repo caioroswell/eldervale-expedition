@@ -100,14 +100,6 @@ window.Eldervale = window.Eldervale || {};
     const loot = [];
     const perBonus = DH.State.getStatBonuses().rareDropBonus;
 
-    loot.push({
-      uid: `loot_${Math.random().toString(36).slice(2, 9)}`,
-      type: 'coins',
-      amount: randInt(22 + dungeonLevel * 7, 55 + dungeonLevel * 14) * (isBonus ? 2 : 1),
-      name: 'Rusty Coins',
-      icon: '🪙',
-    });
-
     // Rare Dungeon Crafting Material (needed at Artificer & Apothecary!)
     const bd = DH.Balance.drops;
     if (theme && theme.rareMat && Math.random() < (isBonus ? bd.roomRareMatBonusChance : bd.roomRareMatCritChance) + perBonus * 0.35) {

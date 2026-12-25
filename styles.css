@@ -3,39 +3,40 @@
    ============================================================================ */
 
 :root {
-  /* Dark Medieval Autumn Palette */
-  --bg-deep: #121110;
-  --bg-app: #1A1918;
-  --bg-panel: #26211D;
-  --bg-panel-2: #1D1916;
-  --bg-elevated: #322A24;
-  --border: #4A3F35;
-  --border-strong: #8C6239;
-  --text: #F0E6D2;
-  --text-dim: #C9BFA9;
-  --text-muted: #A89F91;
+  /* Nordic Frost & Forged Steel Palette */
+  --bg-deep: #0B1118;
+  --bg-app: #111A24;
+  --bg-panel: #222B34;
+  --bg-panel-2: #1A222B;
+  --bg-elevated: #2B3642;
+  --bg-oak: #33251B;
+  --border: #465463;
+  --border-strong: #876C4A;
+  --text: #F2ECE0;
+  --text-dim: #C4CFD9;
+  --text-muted: #8FA0B0;
 
-  /* Autumn Forge Accents */
-  --accent: #B85A28;
-  --accent-hover: #D16B34;
-  --accent-2: #D49B4B;
-  --accent-soft: rgba(184, 90, 40, 0.20);
-  --accent-glow: rgba(212, 155, 75, 0.45);
-  --theme-grad: linear-gradient(135deg, rgba(184, 90, 40, 0.22), rgba(74, 63, 53, 0.24));
+  /* Frost Cyan & Runic Gold Accents */
+  --accent: #4CB8DE;
+  --accent-hover: #6CD0F2;
+  --accent-2: #E0B262;
+  --accent-soft: rgba(76, 184, 222, 0.20);
+  --accent-glow: rgba(108, 208, 242, 0.48);
+  --theme-grad: linear-gradient(135deg, rgba(76, 184, 222, 0.22), rgba(34, 43, 52, 0.30));
 
   /* Semantic colors */
-  --hp: #B83A35;
-  --hp-bg: rgba(143, 45, 42, 0.25);
-  --adren: #D49B4B;
-  --adren-bg: rgba(212, 155, 75, 0.20);
-  --xp: #D49B4B;
-  --gold: #D49B4B;
-  --token: #D4846A;
-  --olive: #4A6B3B;
-  --crimson: #8F2D2A;
-  --danger: #C94A44;
-  --success: #6A9455;
-  --info: #D49B4B;
+  --hp: #C8443E;
+  --hp-bg: rgba(168, 50, 46, 0.25);
+  --adren: #E0B262;
+  --adren-bg: rgba(224, 178, 98, 0.20);
+  --xp: #4FC0E8;
+  --gold: #E5B869;
+  --token: #B983FF;
+  --olive: #3D7854;
+  --crimson: #9E3834;
+  --danger: #D1524B;
+  --success: #5DA368;
+  --info: #4CB8DE;
 
   --radius-sm: 4px;
   --radius: 6px;
@@ -48,53 +49,53 @@
   --font-display: 'Cinzel', Georgia, 'Times New Roman', serif;
 }
 
-/* 6 Eldervale Zone Atmospheric Tints (harmonized with Dark Medieval Autumn) */
+/* 6 Eldervale Zone Atmospheric Tints (harmonized with Nordic Frost & Steel) */
 body[data-theme="frozen"] {
-  --accent: #B85A28;
-  --accent-2: #D49B4B;
-  --accent-soft: rgba(184, 90, 40, 0.20);
-  --accent-glow: rgba(212, 155, 75, 0.45);
-  --theme-grad: linear-gradient(135deg, rgba(184, 90, 40, 0.20), rgba(54, 46, 40, 0.28));
+  --accent: #4CB8DE;
+  --accent-2: #8CE0FA;
+  --accent-soft: rgba(76, 184, 222, 0.20);
+  --accent-glow: rgba(108, 208, 242, 0.48);
+  --theme-grad: linear-gradient(135deg, rgba(76, 184, 222, 0.22), rgba(26, 42, 56, 0.34));
 }
 
 body[data-theme="abandoned1"] {
-  --accent: #C26728;
-  --accent-2: #E0A955;
-  --accent-soft: rgba(194, 103, 40, 0.20);
-  --accent-glow: rgba(224, 169, 85, 0.44);
-  --theme-grad: linear-gradient(135deg, rgba(194, 103, 40, 0.22), rgba(74, 52, 34, 0.28));
+  --accent: #52B6D6;
+  --accent-2: #E0B262;
+  --accent-soft: rgba(82, 182, 214, 0.20);
+  --accent-glow: rgba(224, 178, 98, 0.44);
+  --theme-grad: linear-gradient(135deg, rgba(168, 124, 62, 0.20), rgba(30, 40, 50, 0.32));
 }
 
 body[data-theme="furnished"] {
-  --accent: #A83E30;
-  --accent-2: #D49B4B;
-  --accent-soft: rgba(168, 62, 48, 0.22);
-  --accent-glow: rgba(212, 155, 75, 0.45);
-  --theme-grad: linear-gradient(135deg, rgba(143, 45, 42, 0.24), rgba(74, 45, 32, 0.28));
+  --accent: #56BAE0;
+  --accent-2: #E0B262;
+  --accent-soft: rgba(86, 186, 224, 0.20);
+  --accent-glow: rgba(224, 178, 98, 0.46);
+  --theme-grad: linear-gradient(135deg, rgba(148, 62, 58, 0.22), rgba(28, 38, 48, 0.34));
 }
 
 body[data-theme="abandoned2"] {
-  --accent: #688545;
-  --accent-2: #D49B4B;
-  --accent-soft: rgba(74, 107, 59, 0.24);
-  --accent-glow: rgba(138, 173, 98, 0.42);
-  --theme-grad: linear-gradient(135deg, rgba(74, 107, 59, 0.24), rgba(54, 46, 36, 0.28));
+  --accent: #5CC2A8;
+  --accent-2: #E0B262;
+  --accent-soft: rgba(92, 194, 168, 0.20);
+  --accent-glow: rgba(92, 194, 168, 0.44);
+  --theme-grad: linear-gradient(135deg, rgba(61, 120, 84, 0.24), rgba(26, 38, 46, 0.34));
 }
 
 body[data-theme="occult"] {
-  --accent: #A6523A;
-  --accent-2: #D49B4B;
-  --accent-soft: rgba(166, 82, 58, 0.22);
-  --accent-glow: rgba(212, 155, 75, 0.45);
-  --theme-grad: linear-gradient(135deg, rgba(128, 52, 68, 0.22), rgba(52, 38, 44, 0.30));
+  --accent: #9A7AF0;
+  --accent-2: #6CD0F2;
+  --accent-soft: rgba(154, 122, 240, 0.22);
+  --accent-glow: rgba(154, 122, 240, 0.46);
+  --theme-grad: linear-gradient(135deg, rgba(114, 72, 184, 0.24), rgba(24, 34, 48, 0.34));
 }
 
 body[data-theme="warped"] {
-  --accent: #B85A28;
-  --accent-2: #E0A955;
-  --accent-soft: rgba(184, 90, 40, 0.22);
-  --accent-glow: rgba(224, 169, 85, 0.48);
-  --theme-grad: linear-gradient(135deg, rgba(168, 72, 42, 0.24), rgba(62, 44, 38, 0.30));
+  --accent: #4CD4E8;
+  --accent-2: #C084FC;
+  --accent-soft: rgba(76, 212, 232, 0.22);
+  --accent-glow: rgba(108, 224, 248, 0.50);
+  --theme-grad: linear-gradient(135deg, rgba(56, 152, 184, 0.24), rgba(44, 34, 62, 0.34));
 }
 
 /* Day / Parchment Mode Overrides */
@@ -2019,7 +2020,8 @@ body[data-mode="day"] .skill-ring-track {
   z-index: 2;
 }
 
-.pd-head   { grid-column: 2; grid-row: 1; }
+.pd-head       { grid-column: 2; grid-row: 1; }
+.pd-teleporter { grid-column: 3; grid-row: 1; }
 .pd-cape   { grid-column: 1; grid-row: 2; }
 .pd-neck   { grid-column: 2; grid-row: 2; }
 .pd-ammo   { grid-column: 3; grid-row: 2; }
@@ -3136,23 +3138,23 @@ body[data-mode="day"] .run-quick-grid .util-btn.flee {
 }
 
 /* ============================================================================
-   DARK MEDIEVAL AUTUMN — Forged Iron, Weathered Dark Oak & Autumn Ember
+   NORDIC FROST & FORGED STEEL — Weathered Oak, Slate Stone & Glacial Ice
    ============================================================================ */
 
-/* Stone Slate Canvas with subtle matte masonry vignette */
+/* Deep Arctic Slate Canvas with subtle glacial atmospheric glow */
 #phone-stage {
   background:
-    radial-gradient(circle at 50% 10%, rgba(184, 90, 40, 0.10), transparent 52%),
-    radial-gradient(circle at 50% 95%, rgba(140, 98, 57, 0.08), transparent 48%),
-    #121110;
+    radial-gradient(circle at 50% 8%, rgba(76, 184, 222, 0.12), transparent 52%),
+    radial-gradient(circle at 50% 92%, rgba(135, 108, 74, 0.10), transparent 48%),
+    #0B1118;
 }
 
 .app-shell {
   background:
-    radial-gradient(ellipse at 50% 0%, rgba(140, 98, 57, 0.09), transparent 55%),
-    radial-gradient(ellipse at 50% 100%, rgba(0, 0, 0, 0.45), transparent 60%),
+    radial-gradient(ellipse at 50% 0%, rgba(76, 184, 222, 0.10), transparent 52%),
+    radial-gradient(ellipse at 50% 100%, rgba(0, 0, 0, 0.50), transparent 60%),
     var(--bg-app);
-  box-shadow: 0 0 0 1px var(--border), 0 24px 64px rgba(0, 0, 0, 0.78);
+  box-shadow: 0 0 0 1px var(--border), 0 24px 64px rgba(0, 0, 0, 0.82);
 }
 
 /* Typography & Tabular Numbers */
@@ -3174,103 +3176,104 @@ body[data-mode="day"] .run-quick-grid .util-btn.flee {
   font-variant-numeric: tabular-nums;
 }
 
-/* Top Sticky Dark Oak HUD Beam */
+/* Top Sticky Forged Steel & Oak HUD Beam */
 .top-hud {
-  background: linear-gradient(180deg, #27211C 0%, #1C1815 100%);
-  border-bottom: 1.5px solid #6E5034;
-  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.65), 0 4px 12px rgba(0, 0, 0, 0.45);
+  background: linear-gradient(180deg, #242E38 0%, #171F27 100%);
+  border-bottom: 1.5px solid #596B7C;
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.65), 0 4px 14px rgba(0, 0, 0, 0.50);
 }
 
 .brand-icon {
   border-radius: 6px;
-  background: linear-gradient(180deg, #3A2C21 0%, #1F1813 100%);
-  border: 1.5px solid #8C6239;
-  box-shadow: inset 0 1px 0 rgba(255, 235, 205, 0.16), 0 2px 6px rgba(0, 0, 0, 0.45);
+  background: linear-gradient(180deg, #3D2B1D 0%, #22170F 100%);
+  border: 1.5px solid #9E7C4E;
+  box-shadow: inset 0 1px 0 rgba(255, 235, 205, 0.20), 0 2px 6px rgba(0, 0, 0, 0.50);
 }
 
 .hud-gear-btn {
   border-radius: 5px;
-  background: linear-gradient(180deg, #2E2722 0%, #1C1815 100%);
-  border: 1px solid #5C4C3D;
+  background: linear-gradient(180deg, #2D3844 0%, #1C242C 100%);
+  border: 1px solid #5B6D7E;
   color: var(--text);
-  box-shadow: inset 0 1px 0 rgba(255, 235, 205, 0.10), 0 2px 5px rgba(0, 0, 0, 0.4);
+  box-shadow: inset 0 1px 0 rgba(220, 238, 255, 0.12), 0 2px 5px rgba(0, 0, 0, 0.45);
 }
 
 .hud-gear-btn:hover {
-  border-color: var(--border-strong);
+  border-color: #7AD4F0;
 }
 
-/* Chips & Badges (Hammered Iron Plaques) */
+/* Chips & Badges (Chiseled Steel & Bronze Plaques) */
 .chip {
   border-radius: 5px;
-  background: linear-gradient(180deg, #2A241F 0%, #1C1815 100%);
+  background: linear-gradient(180deg, #2A343E 0%, #1B232B 100%);
   border: 1px solid var(--border);
-  box-shadow: inset 0 1px 0 rgba(255, 235, 205, 0.08), 0 1px 3px rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 1px 0 rgba(220, 238, 255, 0.08), 0 1px 3px rgba(0, 0, 0, 0.40);
   color: var(--text);
 }
 
 .chip-gold {
-  color: #E8BA6B;
-  border-color: #7D5B34;
-  background: linear-gradient(180deg, #2F251B 0%, #1F1914 100%);
+  color: #F0C97A;
+  border-color: #8A6B3E;
+  background: linear-gradient(180deg, #34281B 0%, #221A12 100%);
 }
 
 .chip-token {
-  color: #E69E87;
-  border-color: #753A32;
-  background: linear-gradient(180deg, #2D1E1C 0%, #1E1615 100%);
+  color: #CFA6FF;
+  border-color: #6B4F8A;
+  background: linear-gradient(180deg, #2B2138 0%, #1C1626 100%);
 }
 
 .chip-accent {
-  color: #F0C48D;
-  border-color: #8C6239;
-  background: linear-gradient(180deg, rgba(184, 90, 40, 0.28), rgba(110, 50, 22, 0.24));
+  color: #A8EAFF;
+  border-color: #4F9AB8;
+  background: linear-gradient(180deg, rgba(47, 110, 143, 0.38), rgba(24, 58, 78, 0.40));
 }
 
 .chip-success,
 .badge-clear {
-  color: #CFE2C1;
-  border-color: #5C804A;
-  background: linear-gradient(180deg, rgba(74, 107, 59, 0.42), rgba(49, 72, 39, 0.42));
+  color: #C7EBC9;
+  border-color: #4E8A5E;
+  background: linear-gradient(180deg, rgba(61, 120, 84, 0.42), rgba(36, 74, 51, 0.44));
 }
 
 .chip-danger {
   color: #F5B8B5;
-  border-color: #8F2D2A;
-  background: rgba(143, 45, 42, 0.30);
+  border-color: #9E3834;
+  background: rgba(158, 56, 52, 0.34);
 }
 
 .badge {
   border-radius: 4px;
-  background: #1D1916;
+  background: #1A222B;
   border: 1px solid var(--border);
   color: var(--text-dim);
 }
 
-/* Dark Oak Framed Cards with Forged Iron/Bronze Bevels & Corner Rivets */
+/* Standard Cards — Chiseled Dark Slate-Stone with Bronze Corner Trim */
 .card {
   position: relative;
   border-radius: 6px;
-  background: linear-gradient(180deg, #2A241F 0%, #231E1A 100%);
-  border: 1px solid var(--border);
+  background: linear-gradient(180deg, #27323C 0%, #1D252E 100%);
+  border: 1.5px solid #596876;
   box-shadow:
-    inset 0 1px 0 rgba(255, 235, 205, 0.08),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.35),
-    0 4px 12px rgba(0, 0, 0, 0.45);
+    inset 0 1px 0 rgba(220, 240, 255, 0.10),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
+    0 4px 12px rgba(0, 0, 0, 0.50);
 }
 
+/* Themed Cards — Weathered Dark Oak Planks Framed in Forged Gunmetal Steel */
 .card-themed {
-  border-color: #6B523B;
+  border: 1.5px solid #5A6B7B;
   background:
-    linear-gradient(180deg, rgba(140, 98, 57, 0.08) 0%, transparent 46%),
-    linear-gradient(180deg, #2A241F 0%, #221D19 100%);
+    linear-gradient(180deg, rgba(140, 102, 62, 0.10) 0%, transparent 45%),
+    linear-gradient(180deg, #3A2B1F 0%, #261C14 100%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 235, 205, 0.11),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.40),
-    0 5px 14px rgba(0, 0, 0, 0.50);
+    inset 0 1px 0 rgba(255, 236, 210, 0.14),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.50),
+    0 5px 15px rgba(0, 0, 0, 0.56);
 }
 
-/* 4 Forged Bronze Corner Rivets on main section cards */
+/* 4 Forged Steel/Bronze Corner Rivets on cards */
 .card::before {
   content: "";
   position: absolute;
@@ -3278,48 +3281,48 @@ body[data-mode="day"] .run-quick-grid .util-btn.flee {
   pointer-events: none;
   z-index: 2;
   background:
-    radial-gradient(circle at 2.5px 2.5px, #B8864B 0, #7A5430 1.8px, rgba(0, 0, 0, 0.7) 2.3px, transparent 3px),
-    radial-gradient(circle at calc(100% - 2.5px) 2.5px, #B8864B 0, #7A5430 1.8px, rgba(0, 0, 0, 0.7) 2.3px, transparent 3px),
-    radial-gradient(circle at 2.5px calc(100% - 2.5px), #B8864B 0, #7A5430 1.8px, rgba(0, 0, 0, 0.7) 2.3px, transparent 3px),
-    radial-gradient(circle at calc(100% - 2.5px) calc(100% - 2.5px), #B8864B 0, #7A5430 1.8px, rgba(0, 0, 0, 0.7) 2.3px, transparent 3px);
-  opacity: 0.85;
+    radial-gradient(circle at 2.5px 2.5px, #A8B8C8 0, #596A7A 1.8px, rgba(0, 0, 0, 0.72) 2.3px, transparent 3px),
+    radial-gradient(circle at calc(100% - 2.5px) 2.5px, #A8B8C8 0, #596A7A 1.8px, rgba(0, 0, 0, 0.72) 2.3px, transparent 3px),
+    radial-gradient(circle at 2.5px calc(100% - 2.5px), #A8B8C8 0, #596A7A 1.8px, rgba(0, 0, 0, 0.72) 2.3px, transparent 3px),
+    radial-gradient(circle at calc(100% - 2.5px) calc(100% - 2.5px), #A8B8C8 0, #596A7A 1.8px, rgba(0, 0, 0, 0.72) 2.3px, transparent 3px);
+  opacity: 0.82;
 }
 
-/* Subtle Autumn Leaf Corner Flourish on major themed cards */
+/* Subtle Frost-Crystal Corner Gleam on themed cards */
 .card-themed::after {
   content: "";
   position: absolute;
   top: 4px;
   right: 8px;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   pointer-events: none;
   z-index: 1;
-  opacity: 0.32;
+  opacity: 0.30;
   background-repeat: no-repeat;
   background-size: contain;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23B85A28' stroke='%23D49B4B' stroke-width='1.2'%3E%3Cpath d='M19 4C12 4 7 8 5 15c0 0 3 1 5 3 4-1 9-5 9-14Z'/%3E%3Cpath d='M5 19l8-8' stroke='%23F0E6D2' stroke-width='1'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238CE0FA' stroke-width='1.6'%3E%3Cpath d='M12 2v20M2 12h20M5 5l14 14M19 5L5 19'/%3E%3C/svg%3E");
 }
 
 .card-header {
   padding-bottom: 6px;
-  border-bottom: 1px solid rgba(74, 63, 53, 0.65);
+  border-bottom: 1px solid rgba(110, 130, 148, 0.32);
 }
 
 .card-sub {
   color: var(--text-muted);
 }
 
-/* Inner Recessed Surfaces & Rows */
+/* Inner Recessed Gunmetal-Slate Surfaces & Rows */
 .breakdown-table,
 .minimap-wrap,
 .swing-strip,
 .combat-status-bar,
 .room-gather-bar {
-  background: var(--bg-panel-2);
-  border: 1px solid var(--border);
+  background: #1A222B;
+  border: 1px solid #445362;
   border-radius: 5px;
-  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.40);
 }
 
 .readiness-row-btn,
@@ -3331,114 +3334,117 @@ body[data-mode="day"] .run-quick-grid .util-btn.flee {
 .camp-tile,
 .collapse-head {
   border-radius: 5px;
-  background: var(--bg-panel-2);
-  border: 1px solid var(--border);
-  box-shadow: inset 0 1px 0 rgba(255, 235, 205, 0.05);
+  background: linear-gradient(180deg, #27313B 0%, #1D252E 100%);
+  border: 1px solid #495968;
+  box-shadow: inset 0 1px 0 rgba(220, 240, 255, 0.08);
 }
 
 .readiness-row-btn:hover,
 .camp-tile:hover {
-  border-color: var(--border-strong);
-  background: #241F1B;
+  border-color: #6CD0F2;
+  background: linear-gradient(180deg, #2E3B47 0%, #222C36 100%);
 }
 
 .readiness-row-btn.is-empty {
-  border-color: rgba(212, 155, 75, 0.55);
-  background: rgba(184, 90, 40, 0.12);
+  border-color: rgba(108, 208, 242, 0.65);
+  background: rgba(47, 110, 143, 0.22);
 }
 
-/* Progress Bars (Dark Iron Trough + Warm Amber-to-Burnt-Orange Gloss) */
+/* Progress Bars — Steel Trough + Glowing Glacial Frost-Cyan XP Bar */
 .bar-track {
-  background: #161311;
-  border: 1px solid #4A3F35;
+  background: #10171F;
+  border: 1px solid #465768;
   border-radius: 4px;
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.65);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.72);
 }
 
 .bar-fill {
   border-radius: 3px;
-  box-shadow: inset 0 1px 0 rgba(255, 240, 210, 0.32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34);
 }
 
 .bar-xp,
 .bar-action {
-  background: linear-gradient(90deg, #B85A28 0%, #D49B4B 65%, #E0A955 100%);
+  background: linear-gradient(90deg, #1F6F9C 0%, #4FC0E8 68%, #A6EEFF 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 0 8px rgba(79, 192, 232, 0.35);
 }
 
 .bar-hp {
-  background: linear-gradient(90deg, #8F2D2A 0%, #C94A44 100%);
+  background: linear-gradient(90deg, #9E322E 0%, #D9534F 100%);
 }
 
 .bar-mana {
-  background: linear-gradient(90deg, #3A5A78 0%, #6894B8 100%);
+  background: linear-gradient(90deg, #29689C 0%, #58B4E8 100%);
 }
 
 .bar-adren {
-  background: linear-gradient(90deg, #B85A28 0%, #E0A955 100%);
+  background: linear-gradient(90deg, #B88635 0%, #E8C06B 100%);
 }
 
 .bar-swing {
-  background: linear-gradient(90deg, #B85A28 0%, #D49B4B 100%);
+  background: linear-gradient(90deg, #2984B0 0%, #7CE2FF 100%);
 }
 
-/* Forged Buttons */
+/* Forged Steel & Glacial Ice Buttons */
 .btn {
   border-radius: 5px;
-  background: linear-gradient(180deg, #2F2823 0%, #201B17 100%);
-  border: 1px solid #52453A;
+  background: linear-gradient(180deg, #2E3945 0%, #1E2730 100%);
+  border: 1px solid #536475;
   color: var(--text);
-  box-shadow: inset 0 1px 0 rgba(255, 235, 205, 0.10), 0 2px 5px rgba(0, 0, 0, 0.40);
-  transition: background 120ms ease, border-color 120ms ease, transform 90ms ease;
+  box-shadow: inset 0 1px 0 rgba(220, 240, 255, 0.12), 0 2px 5px rgba(0, 0, 0, 0.42);
+  transition: background 120ms ease, border-color 120ms ease, box-shadow 120ms ease, transform 90ms ease;
 }
 
 .btn:hover:not(:disabled) {
-  border-color: var(--border-strong);
-  background: linear-gradient(180deg, #383029 0%, #26201B 100%);
+  border-color: #7AD4F0;
+  background: linear-gradient(180deg, #364452 0%, #25303B 100%);
 }
 
 .btn-primary {
-  background: linear-gradient(180deg, #8F4724 0%, #5E2B14 100%);
-  border: 1px solid #8C6239;
-  color: #F0E6D2;
+  background: linear-gradient(180deg, #347A9E 0%, #1B4761 100%);
+  border: 1.5px solid #7AD4F0;
+  color: #F4FAFF;
   font-weight: 800;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.60);
   box-shadow:
-    inset 0 1px 0 rgba(255, 224, 182, 0.22),
+    inset 0 1px 0 rgba(210, 245, 255, 0.38),
     inset 0 -1px 0 rgba(0, 0, 0, 0.40),
+    0 0 12px rgba(76, 184, 222, 0.28),
     0 3px 10px rgba(0, 0, 0, 0.48);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: linear-gradient(180deg, #A1522B 0%, #6E3318 100%);
-  border-color: #B8864B;
+  background: linear-gradient(180deg, #3E8FB8 0%, #225675 100%);
+  border-color: #A6EEFF;
+  box-shadow: 0 0 16px rgba(108, 208, 242, 0.45), 0 3px 10px rgba(0, 0, 0, 0.50);
 }
 
 .btn-gold {
-  background: linear-gradient(180deg, #9E6E2E 0%, #6E4919 100%);
-  border: 1px solid #B58542;
-  color: #F5EBD8;
+  background: linear-gradient(180deg, #AD7E34 0%, #75511A 100%);
+  border: 1px solid #E0B262;
+  color: #FAF2E1;
   font-weight: 800;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.50);
-  box-shadow: inset 0 1px 0 rgba(255, 236, 195, 0.24), 0 2px 8px rgba(0, 0, 0, 0.42);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.52);
+  box-shadow: inset 0 1px 0 rgba(255, 238, 198, 0.28), 0 2px 8px rgba(0, 0, 0, 0.44);
 }
 
 .btn-gold:hover:not(:disabled) {
-  background: linear-gradient(180deg, #B07C36 0%, #7F551E 100%);
+  background: linear-gradient(180deg, #C08E3D 0%, #865D20 100%);
 }
 
 .btn-success {
-  background: linear-gradient(180deg, #567B45 0%, #3B572E 100%);
-  border: 1px solid #6E9959;
-  color: #F0E6D2;
+  background: linear-gradient(180deg, #3F7D57 0%, #275238 100%);
+  border: 1px solid #67B382;
+  color: #F2FAF4;
   font-weight: 800;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
-  box-shadow: inset 0 1px 0 rgba(210, 240, 195, 0.24), 0 2px 8px rgba(0, 0, 0, 0.40);
+  box-shadow: inset 0 1px 0 rgba(210, 250, 225, 0.25), 0 2px 8px rgba(0, 0, 0, 0.42);
 }
 
 .btn-danger {
-  background: linear-gradient(180deg, #A33632 0%, #73211E 100%);
-  border: 1px solid #C24B47;
-  color: #F5E6E4;
+  background: linear-gradient(180deg, #A33834 0%, #70211E 100%);
+  border: 1px solid #CC5854;
+  color: #F8E8E7;
   font-weight: 800;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.50);
 }
@@ -3448,180 +3454,181 @@ body[data-mode="day"] .run-quick-grid .util-btn.flee {
   filter: grayscale(0.25);
 }
 
-/* Toggle & Selection Controls (Size, Complexity, Themes, Floors, Filters) */
+/* Toggle & Selection Controls — Recessed Steel with Frost-Cyan Glow Active State */
 .seg-btn,
 .theme-pill,
 .floor-cell,
 .filter-pill {
   border-radius: 5px;
-  background: linear-gradient(180deg, #26211D 0%, #1B1714 100%);
-  border: 1px solid var(--border);
+  background: linear-gradient(180deg, #28333E 0%, #1C242C 100%);
+  border: 1px solid #4A5A6A;
   color: var(--text-dim);
-  box-shadow: inset 0 1px 0 rgba(255, 235, 205, 0.06);
+  box-shadow: inset 0 1px 0 rgba(220, 240, 255, 0.08);
 }
 
 .seg-btn.active,
 .theme-pill.active,
 .filter-pill.active {
-  background: linear-gradient(180deg, rgba(196, 98, 45, 0.34) 0%, rgba(140, 59, 26, 0.36) 100%);
-  border-color: #D49B4B;
-  color: #F0E6D2;
+  background: linear-gradient(180deg, rgba(52, 128, 166, 0.42) 0%, rgba(26, 68, 92, 0.46) 100%);
+  border-color: #7AD4F0;
+  color: #F4FAFF;
   box-shadow:
-    inset 0 1px 0 rgba(255, 224, 182, 0.24),
-    0 0 8px rgba(212, 155, 75, 0.25);
+    inset 0 1px 0 rgba(210, 245, 255, 0.28),
+    0 0 10px rgba(86, 195, 232, 0.36);
 }
 
 .floor-cell.completed {
-  background: linear-gradient(180deg, #527542 0%, #3C5930 100%);
-  border-color: #6B9457;
-  color: #F0E6D2;
+  background: linear-gradient(180deg, #2E647B 0%, #1E4456 100%);
+  border-color: #6CC4E0;
+  color: #F4FAFF;
 }
 
 .floor-cell.completed::after {
-  color: #E8F5DF;
+  color: #A6EEFF;
 }
 
 .floor-cell.selected {
-  background: linear-gradient(180deg, #C4622D 0%, #8C3B1A 100%);
-  border-color: #D49B4B;
-  color: #F0E6D2;
-  box-shadow: 0 0 0 1px rgba(212, 155, 75, 0.45), 0 2px 8px rgba(0, 0, 0, 0.45);
+  background: linear-gradient(180deg, #3882A8 0%, #1E4F6B 100%);
+  border-color: #8CE4FF;
+  color: #FFFFFF;
+  box-shadow: 0 0 10px rgba(108, 208, 242, 0.45), 0 2px 8px rgba(0, 0, 0, 0.45);
 }
 
 .floor-cell.selected.completed {
-  background: linear-gradient(180deg, #567B45 0%, #3E5C31 100%);
-  border-color: #D49B4B;
-  color: #F0E6D2;
+  background: linear-gradient(180deg, #3B8A72 0%, #235949 100%);
+  border-color: #8CE4FF;
+  color: #FFFFFF;
 }
 
 .floor-cell.selected.completed::after {
-  color: #F0E6D2;
+  color: #FFFFFF;
 }
 
-/* Farm Plot Harmonized with Dark Medieval Autumn */
+/* Farm Plot Harmonized with Nordic Frost & Oak */
 .farm-header-icon {
   border-radius: 6px;
-  background: rgba(74, 107, 59, 0.24);
-  border-color: #658A54;
-  color: #A4CC8E;
+  background: rgba(61, 120, 84, 0.26);
+  border-color: #63A87D;
+  color: #9EE0B4;
 }
 
 .farm-stat-chip {
   border-radius: 5px;
-  background: #1D1916;
+  background: #1B232C;
   border-color: var(--border);
   color: var(--text);
 }
 
 .farm-stat-chip .farm-svg {
-  color: #D49B4B;
+  color: #6CD0F2;
 }
 
 .farm-site-plan {
   border-radius: 6px;
   background:
-    radial-gradient(circle at 50% 50%, rgba(74, 107, 59, 0.12) 0%, transparent 58%),
-    #1A1613;
-  border: 1px solid #59493B;
+    radial-gradient(circle at 50% 50%, rgba(61, 120, 84, 0.14) 0%, transparent 58%),
+    #151D25;
+  border: 1px solid #4A5B6B;
 }
 
 .garden-plot {
   border-radius: 6px;
-  border-top: 2px solid #8C6239;
+  border-top: 2px solid #8A6B3E;
 }
 
 .garden-plot.is-herb {
-  border-top-color: #5C854B;
+  border-top-color: #5DA368;
 }
 
 .garden-plot.is-ready {
-  border-color: #6E9959;
-  border-top-color: #D49B4B;
-  background: linear-gradient(160deg, rgba(74, 107, 59, 0.28), #1D1916 70%);
+  border-color: #67B382;
+  border-top-color: #7AD4F0;
+  background: linear-gradient(160deg, rgba(61, 120, 84, 0.30), #1A222B 70%);
 }
 
 .farm-seed-pill.has-seeds {
-  color: #C2DFB2;
-  background: rgba(74, 107, 59, 0.32);
+  color: #B8EDC4;
+  background: rgba(61, 120, 84, 0.34);
 }
 
 .farm-timer-pill {
-  color: #E8BA6B;
-  background: rgba(184, 90, 40, 0.24);
+  color: #9CE6FF;
+  background: rgba(52, 122, 158, 0.30);
 }
 
 .farm-timer-pill.is-ready {
-  color: #C2DFB2;
-  background: rgba(74, 107, 59, 0.36);
+  color: #B8EDC4;
+  background: rgba(61, 120, 84, 0.38);
 }
 
 .farm-tree-circle {
-  background: radial-gradient(circle at 50% 35%, rgba(74, 107, 59, 0.18), #1D1916 74%);
+  background: radial-gradient(circle at 50% 35%, rgba(61, 120, 84, 0.20), #1A222B 74%);
 }
 
 .farm-ring-fill {
-  stroke: #D49B4B;
+  stroke: #56C3E8;
 }
 
 .farm-ring-fill.is-ready {
-  stroke: #6E9959;
+  stroke: #67B382;
 }
 
 .farm-station-ic.is-amber {
-  background: rgba(184, 90, 40, 0.20);
-  border-color: rgba(184, 90, 40, 0.42);
-  color: #E09B64;
+  background: rgba(184, 134, 53, 0.20);
+  border-color: rgba(224, 178, 98, 0.42);
+  color: #E5B869;
 }
 
 .farm-station-ic.is-blue {
-  background: rgba(212, 155, 75, 0.16);
-  border-color: rgba(212, 155, 75, 0.38);
-  color: #D49B4B;
+  background: rgba(76, 184, 222, 0.18);
+  border-color: rgba(108, 208, 242, 0.42);
+  color: #7AD4F0;
 }
 
 .farm-station-ic.is-green {
-  background: rgba(74, 107, 59, 0.24);
-  border-color: rgba(106, 148, 85, 0.45);
-  color: #9CC786;
+  background: rgba(61, 120, 84, 0.24);
+  border-color: rgba(99, 168, 125, 0.46);
+  color: #96DBA9;
 }
 
 .farm-station-ic.is-purple {
-  background: rgba(143, 45, 42, 0.22);
-  border-color: rgba(178, 72, 68, 0.45);
-  color: #DF8884;
+  background: rgba(154, 122, 240, 0.20);
+  border-color: rgba(185, 131, 255, 0.42);
+  color: #CFA6FF;
 }
 
 /* Modal / Bottom Sheet Plaque */
 .sheet-card {
   border-radius: 8px 8px 0 0;
-  background: linear-gradient(180deg, #2A241F 0%, #1E1A16 100%);
-  border-top: 2px solid #8C6239;
-  box-shadow: 0 -10px 32px rgba(0, 0, 0, 0.72);
+  background: linear-gradient(180deg, #27323C 0%, #192129 100%);
+  border-top: 2px solid #7AD4F0;
+  box-shadow: 0 -10px 32px rgba(0, 0, 0, 0.78);
 }
 
-/* Bottom Navigation — Dark Oak Footer Beam with Forged Bronze Trim */
+/* Bottom Navigation — Weathered Dark Oak Beam with Golden Runic Active Tab */
 .bottom-nav {
-  background: linear-gradient(180deg, #26201B 0%, #191512 100%);
-  border-top: 1.5px solid #7A5A3A;
-  box-shadow: inset 0 1px 0 rgba(255, 235, 205, 0.10), 0 -4px 14px rgba(0, 0, 0, 0.55);
+  background: linear-gradient(180deg, #33251B 0%, #1E1610 100%);
+  border-top: 1.5px solid #7E6547;
+  box-shadow: inset 0 1px 0 rgba(255, 236, 205, 0.14), 0 -4px 14px rgba(0, 0, 0, 0.60);
 }
 
 .nav-btn {
   position: relative;
-  border-radius: 4px;
-  color: var(--text-muted);
+  border-radius: 5px;
+  color: #A89C8B;
   transition: color 140ms ease, background 140ms ease, transform 140ms ease;
 }
 
 .nav-btn.active {
-  color: #F0E6D2;
-  background: linear-gradient(180deg, rgba(184, 90, 40, 0.26) 0%, rgba(140, 98, 57, 0.08) 100%);
-  box-shadow: inset 0 2px 0 #D49B4B;
+  color: #FCEFD6;
+  background: linear-gradient(180deg, #543D24 0%, #312314 100%);
+  border: 1px solid #D49B4B;
+  box-shadow: inset 0 2px 0 #F2C97D, 0 0 12px rgba(212, 155, 75, 0.30);
 }
 
 .nav-btn.active .nav-ic {
   transform: translateY(-2px);
-  filter: drop-shadow(0 2px 6px rgba(212, 155, 75, 0.45));
+  filter: drop-shadow(0 2px 6px rgba(242, 201, 125, 0.55));
 }
 
 /* Warm Parchment Day Mode Overrides (Preserves High Contrast) */
@@ -3743,9 +3750,9 @@ body[data-mode="day"] .nav-btn.active {
   max-height: 40px;
   padding: 0 10px;
   border-radius: 6px;
-  background: linear-gradient(180deg, #28221D 0%, #1E1A16 100%);
-  border: 1px solid var(--border-strong);
-  box-shadow: inset 0 1px 0 rgba(255, 235, 205, 0.08), 0 2px 6px rgba(0, 0, 0, 0.35);
+  background: linear-gradient(180deg, #27323C 0%, #1B232B 100%);
+  border: 1px solid #596A7A;
+  box-shadow: inset 0 1px 0 rgba(220, 240, 255, 0.10), 0 2px 6px rgba(0, 0, 0, 0.40);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -3904,7 +3911,7 @@ body[data-mode="day"] .nav-btn.active {
   margin-bottom: 4px;
 }
 
-.room-vitals-combined .bar-track {
+.room-vitals-combined .hud-bars .bar-track {
   height: 16px;
   border-radius: 5px;
   border: 1.5px solid #5C4B3B;
@@ -3939,6 +3946,376 @@ body[data-mode="day"] .nav-btn.active {
 
 .room-bottom-dock .combat-status-bar {
   padding: 5px 8px;
+}
+
+/* ============================================================================
+   PROCEDURAL NORDIC TEXTURES & ORNATE FORGED FILIGREE (100% Offline SVG CSS)
+   ============================================================================ */
+
+/* Carved Slate Stone Grain on App Backdrop & Stone Cards */
+.app-shell {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.06'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% 0%, rgba(76, 184, 222, 0.12), transparent 52%),
+    radial-gradient(ellipse at 50% 100%, rgba(0, 0, 0, 0.55), transparent 60%);
+}
+
+.card {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.68' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)' opacity='0.075'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #293540 0%, #1C242D 100%);
+  border: 1.5px solid #6E5B42;
+  box-shadow:
+    inset 0 0 0 1px rgba(15, 22, 29, 0.65),
+    inset 0 1px 0 rgba(220, 240, 255, 0.14),
+    inset 0 -2px 5px rgba(0, 0, 0, 0.45),
+    0 5px 14px rgba(0, 0, 0, 0.52);
+}
+
+/* Weathered Dark Oak Woodgrain + Horizontal Plank Seams on Themed Cards & Bottom Nav */
+.card-themed {
+  border: 2px solid #4D5E6E;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='96'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.018 0.28' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0.15'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23w)' opacity='0.14'/%3E%3Cline x1='0' y1='32' x2='220' y2='32' stroke='%23000000' stroke-opacity='0.22' stroke-width='1'/%3E%3Cline x1='0' y1='64' x2='220' y2='64' stroke='%23000000' stroke-opacity='0.20' stroke-width='1'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, rgba(160, 112, 62, 0.14) 0%, transparent 45%),
+    linear-gradient(180deg, #3D2C1E 0%, #261B12 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(16, 12, 9, 0.72),
+    inset 0 2px 0 rgba(255, 232, 200, 0.14),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.55),
+    0 6px 16px rgba(0, 0, 0, 0.58);
+}
+
+/* Ornate Chiseled Corner Brackets + Embedded Rivets on All Cards */
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  border-radius: 5px;
+  background:
+    /* Top-left bronze/steel bracket + rivet */
+    linear-gradient(135deg, #8C7352 0 7px, transparent 7px) top left / 14px 14px no-repeat,
+    linear-gradient(225deg, #8C7352 0 7px, transparent 7px) top right / 14px 14px no-repeat,
+    linear-gradient(45deg,  #8C7352 0 7px, transparent 7px) bottom left / 14px 14px no-repeat,
+    linear-gradient(315deg, #8C7352 0 7px, transparent 7px) bottom right / 14px 14px no-repeat,
+    radial-gradient(circle at 6px 6px, #E0C49A 0, #7D6242 1.8px, rgba(0, 0, 0, 0.8) 2.4px, transparent 3px),
+    radial-gradient(circle at calc(100% - 6px) 6px, #E0C49A 0, #7D6242 1.8px, rgba(0, 0, 0, 0.8) 2.4px, transparent 3px),
+    radial-gradient(circle at 6px calc(100% - 6px), #E0C49A 0, #7D6242 1.8px, rgba(0, 0, 0, 0.8) 2.4px, transparent 3px),
+    radial-gradient(circle at calc(100% - 6px) calc(100% - 6px), #E0C49A 0, #7D6242 1.8px, rgba(0, 0, 0, 0.8) 2.4px, transparent 3px);
+  opacity: 0.90;
+}
+
+.card-themed::before {
+  background:
+    linear-gradient(135deg, #5F7284 0 8px, transparent 8px) top left / 16px 16px no-repeat,
+    linear-gradient(225deg, #5F7284 0 8px, transparent 8px) top right / 16px 16px no-repeat,
+    linear-gradient(45deg,  #5F7284 0 8px, transparent 8px) bottom left / 16px 16px no-repeat,
+    linear-gradient(315deg, #5F7284 0 8px, transparent 8px) bottom right / 16px 16px no-repeat,
+    radial-gradient(circle at 6px 6px, #C6D8E8 0, #556677 1.8px, rgba(0, 0, 0, 0.85) 2.4px, transparent 3px),
+    radial-gradient(circle at calc(100% - 6px) 6px, #C6D8E8 0, #556677 1.8px, rgba(0, 0, 0, 0.85) 2.4px, transparent 3px),
+    radial-gradient(circle at 6px calc(100% - 6px), #C6D8E8 0, #556677 1.8px, rgba(0, 0, 0, 0.85) 2.4px, transparent 3px),
+    radial-gradient(circle at calc(100% - 6px) calc(100% - 6px), #C6D8E8 0, #556677 1.8px, rgba(0, 0, 0, 0.85) 2.4px, transparent 3px);
+  opacity: 0.92;
+}
+
+/* Chiseled Gunmetal Inner Rows with Subtle Stone Grain */
+.readiness-row-btn,
+.item-row {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='60'%3E%3Cfilter id='r'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23r)' opacity='0.06'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #2A3540 0%, #1E2730 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(220, 240, 255, 0.12),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
+    0 2px 5px rgba(0, 0, 0, 0.35);
+}
+
+/* Glacial Frost-Crystalline Primary CTA (with subtle ice-sheen texture) */
+.btn-primary {
+  position: relative;
+  overflow: hidden;
+  background-image:
+    linear-gradient(115deg, rgba(255, 255, 255, 0.14) 0%, transparent 32%, transparent 68%, rgba(166, 238, 255, 0.16) 100%),
+    linear-gradient(180deg, #3B86AB 0%, #1F516E 54%, #173E56 100%);
+  border: 1.5px solid #8CE4FF;
+  box-shadow:
+    inset 0 1px 0 rgba(235, 250, 255, 0.55),
+    inset 0 -2px 0 rgba(10, 28, 42, 0.65),
+    0 0 14px rgba(86, 195, 232, 0.36),
+    0 4px 12px rgba(0, 0, 0, 0.50);
+}
+
+/* Top HUD with Forged Metal Grain & Subtle Bronze Trim */
+.top-hud {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='60'%3E%3Cfilter id='h'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.55' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23h)' opacity='0.06'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #27323D 0%, #161E26 100%);
+  border-bottom: 2px solid #5F7182;
+}
+
+/* Weathered Dark Oak Bottom Nav Beam with Woodgrain + Golden Runic Active Plaque */
+.bottom-nav {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='64'%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.02 0.30' numOctaves='3' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0.15'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23b)' opacity='0.15'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #38281D 0%, #20160F 100%);
+  border-top: 2px solid #8A6E4B;
+}
+
+.nav-btn.active {
+  background:
+    radial-gradient(circle at 50% 25%, rgba(242, 201, 125, 0.28), transparent 65%),
+    linear-gradient(180deg, #5B4226 0%, #312213 100%);
+  border: 1.5px solid #E0B262;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 200, 0.45),
+    0 0 14px rgba(224, 178, 98, 0.38);
+}
+
+/* Day Mode Keeps Clean Parchment Without Dark Textures */
+body[data-mode="day"] .card,
+body[data-mode="day"] .card-themed,
+body[data-mode="day"] .readiness-row-btn,
+body[data-mode="day"] .item-row,
+body[data-mode="day"] .top-hud,
+body[data-mode="day"] .bottom-nav {
+  background-image: none;
+}
+
+body[data-mode="day"] .card::before,
+body[data-mode="day"] .card-themed::before {
+  opacity: 0.35;
+}
+
+/* 3-Stance Toggle Bar (Defence / Balanced / Strike) */
+.dock-stance-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.dock-stance-btn {
+  min-height: 28px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel-2);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 110ms ease, background 110ms ease, color 110ms ease;
+}
+
+.dock-stance-btn.active {
+  color: var(--text);
+  border-color: #D49B4B;
+  box-shadow: inset 0 1px 0 rgba(255, 235, 205, 0.16);
+}
+
+.dock-stance-btn.active.is-def {
+  border-color: #5B89B5;
+  background: rgba(58, 90, 120, 0.36);
+}
+
+.dock-stance-btn.active.is-bal {
+  border-color: #D49B4B;
+  background: rgba(184, 130, 56, 0.24);
+}
+
+.dock-stance-btn.active.is-atk {
+  border-color: #C25A34;
+  background: rgba(143, 62, 32, 0.42);
+}
+
+/* 2-Row Smart Action Dock */
+.action-dock-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 8px !important;
+}
+
+.dock-combat-strip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+.dock-mini-pill {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.dock-mini-pill.is-pos {
+  color: #CFE2C1;
+  border-color: #5C804A;
+  background: rgba(74, 107, 59, 0.30);
+}
+
+.dock-mini-pill.is-neg {
+  color: #F5B8B5;
+  border-color: #8F2D2A;
+  background: rgba(143, 45, 42, 0.32);
+}
+
+.dock-mini-pill.is-accent {
+  color: #F0C48D;
+  border-color: #8C6239;
+  background: rgba(184, 90, 40, 0.22);
+}
+
+.dock-swing-wrap {
+  flex: 1;
+  min-width: 44px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.dock-swing-sec {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.action-row-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.action-row-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.act-tile {
+  position: relative;
+  min-height: 44px;
+  padding: 5px 4px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #28221D 0%, #1C1815 100%);
+  border: 1px solid var(--border);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 235, 205, 0.08), 0 2px 4px rgba(0, 0, 0, 0.35);
+  transition: border-color 110ms ease, transform 80ms ease;
+}
+
+.act-tile:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.act-tile:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.act-tile.is-heal {
+  border-color: #5C804A;
+  background: linear-gradient(180deg, rgba(74, 107, 59, 0.34), rgba(40, 60, 32, 0.36));
+}
+
+.act-tile.is-strike {
+  border-color: #9E6838;
+  background: linear-gradient(180deg, rgba(143, 71, 36, 0.44), rgba(94, 43, 20, 0.46));
+}
+
+.act-tile.is-meal {
+  border-color: #7D5B34;
+  background: linear-gradient(180deg, rgba(168, 118, 46, 0.24), rgba(94, 62, 22, 0.26));
+}
+
+.act-tile.is-flee {
+  border-color: #8F2D2A;
+  background: linear-gradient(180deg, rgba(143, 45, 42, 0.32), rgba(84, 24, 22, 0.34));
+}
+
+.act-tile.is-pgs {
+  border-color: #4A6D8C;
+  background: linear-gradient(180deg, rgba(58, 90, 120, 0.32), rgba(34, 54, 72, 0.34));
+}
+
+.act-ic {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.act-lbl {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.act-cnt {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  font-size: 9px;
+  font-weight: 800;
+  color: #E8BA6B;
+  font-variant-numeric: tabular-nums;
+}
+
+.dock-tray-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.dock-tray-tabs {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.dock-tray-tab {
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel-2);
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dock-tray-tab.active {
+  color: var(--text);
+  border-color: #D49B4B;
+  background: rgba(184, 90, 40, 0.24);
+}
+
+body[data-mode="day"] .act-tile {
+  background: linear-gradient(180deg, #F6EEDD 0%, #E8DAC1 100%);
+  border-color: #C4B297;
+  color: #241D17;
+  box-shadow: none;
+}
+
+body[data-mode="day"] .act-cnt {
+  color: #8A5817;
 }
 
 .room-bottom-dock .run-quick-grid {
@@ -4158,6 +4535,12 @@ body[data-mode="day"] .hero-class-card {
   overflow-y: hidden;
 }
 
+.split-single {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .split-single:has(.camp-hub-card) {
   flex: 1 1 auto;
   min-height: 0;
@@ -4185,11 +4568,11 @@ body[data-mode="day"] .hero-class-card {
   min-height: 0;
   padding: 12px 10px;
   border-radius: 6px;
-  background: linear-gradient(180deg, #241F1B 0%, #1B1714 100%);
-  border: 1px solid var(--border);
+  background: linear-gradient(180deg, #27323C 0%, #1C242D 100%);
+  border: 1px solid #4E5E6E;
   box-shadow:
-    inset 0 1px 0 rgba(255, 235, 205, 0.08),
-    0 3px 8px rgba(0, 0, 0, 0.35);
+    inset 0 1px 0 rgba(220, 240, 255, 0.10),
+    0 3px 8px rgba(0, 0, 0, 0.40);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -4201,8 +4584,8 @@ body[data-mode="day"] .hero-class-card {
 }
 
 .camp-hub-tile:hover {
-  border-color: var(--border-strong);
-  background: linear-gradient(180deg, #2D2620 0%, #211C18 100%);
+  border-color: #7AD4F0;
+  background: linear-gradient(180deg, #2E3B47 0%, #222C36 100%);
 }
 
 .camp-hub-tile:active {
@@ -4389,19 +4772,19 @@ body[data-mode="day"] .camp-hub-tile {
 /* Harmonize Paperdoll Slots with Dark Medieval Autumn */
 .pd-slot {
   border-radius: 5px;
-  border: 1.5px solid #4A3F35;
-  background: linear-gradient(180deg, #241F1B 0%, #191512 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 235, 205, 0.08), inset 0 -2px 4px rgba(0, 0, 0, 0.55), 0 2px 5px rgba(0, 0, 0, 0.42);
+  border: 1.5px solid #4A5A6A;
+  background: linear-gradient(180deg, #25303A 0%, #192129 100%);
+  box-shadow: inset 0 1px 0 rgba(220, 240, 255, 0.10), inset 0 -2px 4px rgba(0, 0, 0, 0.55), 0 2px 5px rgba(0, 0, 0, 0.45);
 }
 
 .pd-slot.filled {
-  border-color: #8C6239;
-  background: radial-gradient(circle at 30% 20%, rgba(184, 90, 40, 0.22), #1E1915 80%);
+  border-color: #6BB8D6;
+  background: radial-gradient(circle at 30% 20%, rgba(76, 184, 222, 0.24), #1C252E 80%);
 }
 
 .pd-slot.selected {
-  border-color: #D49B4B;
-  box-shadow: 0 0 0 2px rgba(212, 155, 75, 0.42), 0 0 12px rgba(212, 155, 75, 0.35);
+  border-color: #8CE4FF;
+  box-shadow: 0 0 0 2px rgba(108, 208, 242, 0.42), 0 0 12px rgba(108, 208, 242, 0.36);
 }
 
 body[data-mode="day"] .loadout-stat-row {

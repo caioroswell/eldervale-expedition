@@ -69,8 +69,9 @@ window.Eldervale = window.Eldervale || {};
     }
 
     if (state.rewards.gatestone_pouch) {
-      bag.law_rune = (bag.law_rune || 0) + 15;
+      state.teleportCharges = DH.State.getMaxTeleportCharges();
     }
+    const startTpCharges = Math.max(0, Math.min(DH.State.getMaxTeleportCharges(), Number(state.teleportCharges) || 0));
 
     const bonuses = DH.State.getStatBonuses();
     const baseMaxHp = bonuses.baseMaxHp + (state.ringTiers.tank || 0) * 20;
@@ -105,6 +106,7 @@ window.Eldervale = window.Eldervale || {};
       bag,
       coins: 0,
       keys: [],
+      teleportCharges: startTpCharges,
       pgsKey: null,
       ggsKey: null,
       freePgsUsed: false,
@@ -141,15 +143,16 @@ window.Eldervale = window.Eldervale || {};
     const tier = DH.Generator.getTierForLevel(run.dungeonLevel, false);
     const foodId = `food_t${tier}`;
     run.bag[foodId] = (run.bag[foodId] || 0) + 4;
-    run.bag.law_rune = (run.bag.law_rune || 0) + 6;
-    run.coins += 120 + run.dungeonLevel * 15;
+    const maxTp = DH.State.getMaxTeleportCharges();
+    const addedTp = Math.min(3, Math.max(0, maxTp - (run.teleportCharges || 0)));
+    run.teleportCharges = Math.min(maxTp, (run.teleportCharges || 0) + addedTp);
 
     if (!run.equipment.weapon) {
       run.equipment.weapon = 'melee_wep_t1';
       DH.Combat.getPlayerStats(run);
     }
 
-    DH.UI.toast(`📦 Claimed Starter Table: 4× ${DH.Data.ITEMS[foodId].name}, 6× Teleport Runes & Coins!`, 'success');
+    DH.UI.toast(`📦 Claimed Starter Table: 4× ${DH.Data.ITEMS[foodId].name} & +${addedTp} Teleport Charges!`, 'success');
     DH.State.save();
   }
 
@@ -186,6 +189,11 @@ window.Eldervale = window.Eldervale || {};
         DH.State.addBankItem(id, 1);
         bankedCount += 1;
       }
+    }
+
+    // Sync remaining Teleporter charges back to Camp
+    if (typeof run.teleportCharges === 'number') {
+      state.teleportCharges = Math.max(0, Math.min(DH.State.getMaxTeleportCharges(), run.teleportCharges));
     }
 
     const goldGained = Math.round((run.coins || 0) * (completed ? 1.0 : DH.Balance.economy.abandonGoldRetention));
@@ -399,24 +407,30 @@ window.Eldervale = window.Eldervale || {};
     if (!run) return;
 
     if (!forceDrop && run.pgsKey && run.pgsKey !== run.currentKey) {
+      if ((run.teleportCharges || 0) < 1) {
+        DH.UI.toast('🌀 Out of Teleport Charges! Recharge your Teleporter in Camp Loadout.', 'danger');
+        return;
+      }
+      run.teleportCharges = Math.max(0, (run.teleportCharges || 0) - 1);
       run.currentKey = run.pgsKey;
       run.inCombat = false;
       run.targetUid = null;
       run.activeGather = null;
-      DH.UI.toast('🌀 Teleported to Personal Waystone!', 'success');
+      DH.UI.toast(`🌀 Teleported to Waystone! (${run.teleportCharges}/${DH.State.getMaxTeleportCharges()} charges left)`, 'success');
+      DH.State.save();
       return;
     }
 
     const free = !run.freePgsUsed || !!state.rewards.gatestone_pouch;
-    const cost = free ? 0 : 3;
-    if (cost > 0 && (run.bag.law_rune || 0) < cost) {
-      DH.UI.toast('Need 3 Teleport Runes to re-drop Personal Waystone.', 'danger');
+    const cost = free ? 0 : 1;
+    if (cost > 0 && (run.teleportCharges || 0) < cost) {
+      DH.UI.toast('🌀 Need 1 Teleport Charge to move your Waystone!', 'danger');
       return;
     }
-    if (cost > 0) removeBagItem(run, 'law_rune', cost);
+    if (cost > 0) run.teleportCharges = Math.max(0, (run.teleportCharges || 0) - cost);
     run.freePgsUsed = true;
     run.pgsKey = run.currentKey;
-    DH.UI.toast('🌀 Dropped Personal Waystone in this room!', 'success');
+    DH.UI.toast(`🌀 Waystone dropped! (${run.teleportCharges}/${DH.State.getMaxTeleportCharges()} charges left)`, 'success');
     DH.State.save();
   }
 
@@ -450,6 +464,7 @@ window.Eldervale = window.Eldervale || {};
     run.targetUid = null;
     run.activeGather = null;
     DH.UI.toast('🏠 Teleported back to Home Room (Peddler & Crafting)!', 'success');
+    DH.State.save();
   }
 
   // ==========================================================================
@@ -646,6 +661,31 @@ window.Eldervale = window.Eldervale || {};
     DH.UI.toast(`${item.icon} Well-Fed (${item.name}): +${fb.stat} ALL Stats${extraTxt} for ${durSec}s!`, 'success');
     DH.State.save();
     return true;
+  }
+
+  function eatBestMeal() {
+    const run = DH.State.get().run;
+    if (!run) return false;
+    const foods = Object.keys(run.bag || {})
+      .filter((id) => DH.Data.ITEMS[id] && DH.Data.ITEMS[id].category === 'food' && run.bag[id] > 0)
+      .map((id) => DH.Data.ITEMS[id])
+      .sort((a, b) => ((b.foodBuff && b.foodBuff.stat) || 0) - ((a.foodBuff && a.foodBuff.stat) || 0));
+    if (foods.length > 0) return eatFood(foods[0].id);
+    DH.UI.toast('No meals in bag! Cook Fish or Farmed Crops at Camp Kitchen.', 'danger');
+    return false;
+  }
+
+  function drinkBestPotionByEffect(effects) {
+    const run = DH.State.get().run;
+    if (!run) return false;
+    const effArr = Array.isArray(effects) ? effects : [effects];
+    const pots = Object.keys(run.bag || {})
+      .filter((id) => DH.Data.ITEMS[id] && DH.Data.ITEMS[id].category === 'potion' && effArr.includes(DH.Data.ITEMS[id].effect) && run.bag[id] > 0)
+      .map((id) => DH.Data.ITEMS[id])
+      .sort((a, b) => (b.price || 0) - (a.price || 0));
+    if (pots.length > 0) return drinkPotion(pots[0].id);
+    DH.UI.toast('No matching potion in bag! Brew at Camp Apothecary.', 'danger');
+    return false;
   }
 
   function drinkPotion(itemId) {
@@ -1120,7 +1160,8 @@ window.Eldervale = window.Eldervale || {};
     DH.State.removeBankItem(itemId, count);
     const ec = DH.Balance.economy;
     const mwMult = state.masterwork[itemId] ? ec.masterworkSellMult : 1.0;
-    const goldGain = Math.max(5, Math.round((item.price || 20) * ec.merchantSellRatio * mwMult)) * count;
+    const sellBonus = (state.rewards.charming_imp ? 0.15 : 0) + (DH.State.getEquippedRingEffects().goldFindBonus || 0);
+    const goldGain = Math.max(5, Math.round((item.price || 20) * ec.merchantSellRatio * mwMult * (1 + sellBonus))) * count;
     state.gold += goldGain;
     DH.UI.toast(`🪙 Sold ${count}× ${item.name} for ${DH.UI.formatMoneyText(goldGain)}!`, 'gold');
     DH.State.save();
@@ -1865,14 +1906,24 @@ window.Eldervale = window.Eldervale || {};
       const outQty = extraOut ? baseQty * 2 : baseQty;
       DH.State.addBankItem(recipe.outId, outQty);
 
-      // ATK Masterwork (+15% stats) & STR Bonus Power on crafted gear!
+      // ATK Masterwork (+15% stats), STR Bonus Power & Artisan Craft Quality (+2.5%/lvl over req, max +30%) on crafted gear!
       let mwMsg = '';
+      let qualMsg = '';
       if (recipe.isGear) {
         if (!recipe.isTool && b.craftGearPowerBonus > 0) {
           state.craftPowerBonus[recipe.outId] = Math.max(
             state.craftPowerBonus[recipe.outId] || 0,
             b.craftGearPowerBonus
           );
+        }
+        if (!recipe.isTool) {
+          if (!state.craftQuality) state.craftQuality = {};
+          const artQual = DH.State.getArtisanCraftQuality(recipe.req || 1);
+          const prevQual = state.craftQuality[recipe.outId] || 0;
+          if (artQual > prevQual) {
+            state.craftQuality[recipe.outId] = artQual;
+            qualMsg = ` [+${Math.round(artQual * 100)}% Quality!]`;
+          }
         }
         if (Math.random() < cb.masterwork) {
           state.masterwork[recipe.outId] = true;
@@ -1885,8 +1936,8 @@ window.Eldervale = window.Eldervale || {};
       DH.State.addSkillXp('artisan', recipe.xp);
       const outItem = DH.Data.ITEMS[recipe.outId];
       DH.UI.toast(
-        `${outItem.icon} Crafted ${outQty}× ${outItem.name}${mwMsg}${savedMats ? ' [INT Saved Mats!]' : ''}${extraOut ? ' [PER 2×!]' : ''}`,
-        mwMsg ? 'gold' : 'success'
+        `${outItem.icon} Crafted ${outQty}× ${outItem.name}${mwMsg}${qualMsg}${savedMats ? ' [INT Saved Mats!]' : ''}${extraOut ? ' [PER 2×!]' : ''}`,
+        (mwMsg || qualMsg) ? 'gold' : 'success'
       );
 
       // Keep crafting next item if materials remain, else finish cleanly
@@ -1929,6 +1980,27 @@ window.Eldervale = window.Eldervale || {};
     return Math.max(15, Math.round(base * (1 - (wellDef.speedCut || 0))));
   }
 
+  function hasGardenMats(mats) {
+    if (!Array.isArray(mats) || mats.length === 0) return true;
+    const bank = DH.State.get().bank || {};
+    return mats.every((m) => (bank[m.id] || 0) >= m.qty);
+  }
+
+  function formatGardenMatsText(mats) {
+    if (!Array.isArray(mats) || mats.length === 0) return '';
+    return mats.map((m) => {
+      const it = DH.Data.ITEMS[m.id];
+      return `${m.qty}× ${it ? it.name : m.id}`;
+    }).join(' + ');
+  }
+
+  function consumeGardenMats(mats) {
+    if (!Array.isArray(mats)) return;
+    for (const m of mats) {
+      DH.State.removeBankItem(m.id, m.qty);
+    }
+  }
+
   function upgradeGardenWell() {
     const state = DH.State.get();
     const g = ensureGardenState();
@@ -1944,7 +2016,12 @@ window.Eldervale = window.Eldervale || {};
       DH.UI.toast(`Need ${DH.UI.formatMoneyText(def.cost)} for ${def.name}!`, 'danger');
       return false;
     }
+    if (!hasGardenMats(def.mats)) {
+      DH.UI.toast(`Need ${formatGardenMatsText(def.mats)} in Stash for ${def.name}!`, 'danger');
+      return false;
+    }
     state.gold -= def.cost;
+    consumeGardenMats(def.mats);
     g.wellTier = nextTier;
     DH.UI.toast(`⛲ Upgraded to ${def.name} (${def.desc})`, 'gold');
     DH.State.save();
@@ -1966,7 +2043,12 @@ window.Eldervale = window.Eldervale || {};
       DH.UI.toast(`Need ${DH.UI.formatMoneyText(def.cost)} for ${def.name}!`, 'danger');
       return false;
     }
+    if (!hasGardenMats(def.mats)) {
+      DH.UI.toast(`Need ${formatGardenMatsText(def.mats)} in Stash for ${def.name}!`, 'danger');
+      return false;
+    }
     state.gold -= def.cost;
+    consumeGardenMats(def.mats);
     g.scarecrowTier = nextTier;
     DH.UI.toast(`🎃 Built ${def.name} (${def.desc})`, 'gold');
     DH.State.save();
@@ -2020,12 +2102,18 @@ window.Eldervale = window.Eldervale || {};
       DH.UI.toast(`Requires Gathering Lv.${req} to unlock Plot ${g.unlockedPlots + 1}!`, 'danger');
       return false;
     }
-    const cost = DH.Data.GARDEN_PLOT_COSTS[g.unlockedPlots] || 2000;
+    const cost = DH.Data.GARDEN_PLOT_COSTS[g.unlockedPlots] || 8000;
     if (state.gold < cost) {
       DH.UI.toast(`Need ${DH.UI.formatMoneyText(cost)} to unlock Plot ${g.unlockedPlots + 1}!`, 'danger');
       return false;
     }
+    const mats = (DH.Data.GARDEN_PLOT_MATS && DH.Data.GARDEN_PLOT_MATS[g.unlockedPlots]) || [];
+    if (!hasGardenMats(mats)) {
+      DH.UI.toast(`Need ${formatGardenMatsText(mats)} in Stash to unlock Plot ${g.unlockedPlots + 1}!`, 'danger');
+      return false;
+    }
     state.gold -= cost;
+    consumeGardenMats(mats);
     g.unlockedPlots += 1;
     DH.UI.toast(`🌱 Unlocked Garden Plot ${g.unlockedPlots}/4!`, 'gold');
     DH.State.save();
@@ -2042,12 +2130,18 @@ window.Eldervale = window.Eldervale || {};
       DH.UI.toast(`Requires Gathering Lv.${req} to unlock the Tree Patch!`, 'danger');
       return false;
     }
-    const cost = DH.Data.GARDEN_TREE_COST || 5000;
+    const cost = DH.Data.GARDEN_TREE_COST || 20000;
     if (state.gold < cost) {
       DH.UI.toast(`Need ${DH.UI.formatMoneyText(cost)} to unlock the Tree Patch!`, 'danger');
       return false;
     }
+    const mats = DH.Data.GARDEN_TREE_MATS || [];
+    if (!hasGardenMats(mats)) {
+      DH.UI.toast(`Need ${formatGardenMatsText(mats)} in Stash to unlock the Tree Patch!`, 'danger');
+      return false;
+    }
     state.gold -= cost;
+    consumeGardenMats(mats);
     g.treeUnlocked = true;
     DH.UI.toast(`🌳 Unlocked the Camp Tree Patch!`, 'gold');
     DH.State.save();
@@ -2111,6 +2205,33 @@ window.Eldervale = window.Eldervale || {};
     return true;
   }
 
+  function applyCompostToPlot(plotKey, compostId) {
+    const g = ensureGardenState();
+    const isTree = plotKey === 'tree';
+    const plot = isTree ? g.treePlot : g.plots[Number(plotKey)];
+    if (!plot) {
+      DH.UI.toast('Plant a seed in this patch first!', 'danger');
+      return false;
+    }
+    const cDef = DH.Data.COMPOST_DEFS.find((c) => c.id === compostId);
+    if (!cDef) return false;
+    if ((g.compost[compostId] || 0) <= 0) {
+      DH.UI.toast(`No ${cDef.name} stored in Compost Bin!`, 'danger');
+      return false;
+    }
+    const existing = plot.compostId ? DH.Data.COMPOST_DEFS.find((c) => c.id === plot.compostId) : null;
+    if (existing && existing.yieldBonus >= cDef.yieldBonus) {
+      DH.UI.toast(`This patch already has ${existing.name} (+${Math.round(existing.yieldBonus * 100)}%)!`, 'info');
+      return false;
+    }
+    g.compost[compostId] -= 1;
+    plot.compostId = compostId;
+    const label = isTree ? 'Tree Patch' : `Patch ${Number(plotKey) + 1}`;
+    DH.UI.toast(`${cDef.icon} Applied ${cDef.name} (+${Math.round(cDef.yieldBonus * 100)}% yield) to ${label}!`, 'success');
+    DH.State.save();
+    return true;
+  }
+
   function harvestGardenPlot(plotKey) {
     const g = ensureGardenState();
     const isTree = plotKey === 'tree';
@@ -2137,11 +2258,20 @@ window.Eldervale = window.Eldervale || {};
     DH.State.addBankItem(seed.yieldId, qty);
     DH.State.addSkillXp('gathering', seed.xp || 35);
 
+    // Seed recovery chance on harvest: 20% base + 5% per Scarecrow tier (up to 35% at T3)
+    const seedReturnChance = 0.20 + (scDef.seedReturnBonus || 0);
+    const savedSeed = Math.random() < seedReturnChance;
+    if (savedSeed) {
+      DH.State.addBankItem(plot.seedId, 1);
+    }
+
     if (isTree) g.treePlot = null;
     else g.plots[Number(plotKey)] = null;
 
     const out = DH.Data.ITEMS[seed.yieldId];
-    DH.UI.toast(`🌾 Harvested ${qty}× ${out ? out.name : seed.yieldId} → Stash!`, 'gold');
+    const compNote = cDef ? ` (${cDef.icon} +${Math.round(cDef.yieldBonus * 100)}% ${cDef.name})` : '';
+    const seedNote = savedSeed ? ' • 🌱 +1 Seed saved!' : '';
+    DH.UI.toast(`🌾 Harvested ${qty}× ${out ? out.name : seed.yieldId} → Stash!${compNote}${seedNote}`, 'gold');
     DH.State.save();
     return true;
   }
@@ -2159,6 +2289,287 @@ window.Eldervale = window.Eldervale || {};
       if (harvestGardenPlot('tree')) count += 1;
     }
     return count > 0;
+  }
+
+  // ==========================================================================
+  // CAMPFIRE CONTRACT & BOUNTY BOARD (Harvest Produce, Artisan Orders, Bounties)
+  // ==========================================================================
+  function getTierForSkillLevel(lvl) {
+    let best = 1;
+    for (const t of DH.Data.TIERS) {
+      if (lvl >= t.req) best = t.tier;
+    }
+    return Math.max(1, Math.min(DH.Data.TIERS.length, best));
+  }
+
+  function getGuildRankInfo(completedOverride) {
+    const state = DH.State.get();
+    const completed = typeof completedOverride === 'number'
+      ? completedOverride
+      : ((state.contracts && state.contracts.completedCount) || 0);
+    const ranks = DH.Data.GUILD_RANKS || [];
+    let cur = ranks[0] || { rank: 1, name: 'Initiate', req: 0, coinBonus: 0, refreshMin: 5, extraCache: 0, eliteChance: 0, perk: 'Base contract rewards' };
+    let next = null;
+    for (let i = 0; i < ranks.length; i++) {
+      if (completed >= ranks[i].req) {
+        cur = ranks[i];
+        next = ranks[i + 1] || null;
+      }
+    }
+    return { cur, next, completed };
+  }
+
+  function applyGuildRankToContract(c) {
+    const { cur } = getGuildRankInfo();
+    const coinMult = 1 + (cur.coinBonus || 0);
+    c.goldReward = Math.round((c.goldReward || 0) * coinMult);
+    if ((cur.extraCache || 0) > 0 && Array.isArray(c.cache) && c.cache.length > 0) {
+      c.cache[0].qty += cur.extraCache;
+    }
+    if ((cur.eliteChance || 0) > 0 && Math.random() < cur.eliteChance) {
+      c.isElite = true;
+      c.goldReward *= 2;
+      if (c.tokenReward > 0) c.tokenReward *= 2;
+      if (c.xpReward > 0) c.xpReward *= 2;
+      if (Array.isArray(c.cache)) {
+        for (const d of c.cache) d.qty *= 2;
+      }
+    }
+    return c;
+  }
+
+  function ensureContractsState() {
+    const state = DH.State.get();
+    if (!state.contracts) {
+      state.contracts = {
+        slots: { harvest: null, artisan: null, bounty: null },
+        nextFreeRefreshAt: 0,
+        completedCount: 0,
+      };
+    }
+    if (!state.contracts.slots) state.contracts.slots = { harvest: null, artisan: null, bounty: null };
+    let changed = false;
+    for (const slot of ['harvest', 'artisan', 'bounty']) {
+      if (!state.contracts.slots[slot]) {
+        state.contracts.slots[slot] = generateContract(slot);
+        changed = true;
+      }
+    }
+    if (changed) DH.State.save();
+    return state.contracts;
+  }
+
+  function generateContract(slotType) {
+    const state = DH.State.get();
+    const gathTier = getTierForSkillLevel(DH.State.getSkillLevel('gathering'));
+    const artTier = getTierForSkillLevel(DH.State.getSkillLevel('artisan'));
+    const matTier = Math.max(1, DH.State.getHighestUnlockedMaterialTier());
+
+    if (slotType === 'harvest') {
+      const t = gathTier;
+      const roll = Math.random();
+      let reqItemId = `crop_t${t}`;
+      let reqQty = 6 + Math.floor(Math.random() * 5); // 6–10
+      let seedRewardId = `seed_crop_t${t}`;
+      if (roll < 0.50) {
+        reqItemId = `crop_t${t}`;
+        seedRewardId = `seed_crop_t${t}`;
+      } else if (roll < 0.80) {
+        reqItemId = `herb_t${t}`;
+        reqQty = 5 + Math.floor(Math.random() * 4); // 5–8
+        seedRewardId = `seed_herb_t${t}`;
+      } else {
+        reqItemId = `log_t${t}`;
+        reqQty = 8 + Math.floor(Math.random() * 5); // 8–12
+        seedRewardId = `seed_tree_t${t}`;
+      }
+      const reqItem = DH.Data.ITEMS[reqItemId] || DH.Data.ITEMS.crop_t1;
+      // ~2.5x Merchant sell rate (Merchant pays 0.6x price; contracts pay 1.5x price + flat tier stipend)
+      const goldReward = Math.max(120, Math.round(reqQty * (reqItem.price || 15) * 1.5 + t * 90));
+      const cache = [
+        { id: DH.Data.ITEMS[seedRewardId] ? seedRewardId : 'seed_crop_t1', qty: t >= 4 ? 2 : 1 },
+        { id: Math.random() < 0.5 ? `herb_t${t}` : 'empty_vial', qty: Math.random() < 0.5 ? 3 : 4 },
+      ];
+      return applyGuildRankToContract({
+        uid: `ct_h_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        slot: 'harvest',
+        kind: 'deliver',
+        tier: t,
+        title: `Harvest Delivery: ${reqItem.name}`,
+        desc: `Deliver fresh ${reqItem.name} from your Camp Garden or expeditions.`,
+        reqItemId,
+        reqQty,
+        goldReward,
+        tokenReward: 0,
+        xpSkill: 'gathering',
+        xpReward: Math.round(45 * t * (1 + (t - 1) * 0.25)),
+        cache,
+      });
+    }
+
+    if (slotType === 'artisan') {
+      const t = artTier;
+      const potId = t >= 6 ? 'heal_pot_4' : t >= 4 ? 'heal_pot_3' : t >= 2 ? 'heal_pot_2' : 'heal_pot_1';
+      const gearPick = ['melee_wep', 'melee_arm', 'ranged_wep', 'magic_wep'][Math.floor(Math.random() * 4)] + `_t${t}`;
+      const candidates = [
+        { id: `meal_t${t}`, qty: 3 + Math.floor(Math.random() * 3) },
+        { id: `food_t${t}`, qty: 4 + Math.floor(Math.random() * 3) },
+        { id: potId, qty: 2 + Math.floor(Math.random() * 2) },
+        { id: gearPick, qty: 1 },
+      ].filter((c) => DH.Data.ITEMS[c.id]);
+      const pick = candidates[Math.floor(Math.random() * candidates.length)] || { id: 'heal_pot_1', qty: 3 };
+      const reqItem = DH.Data.ITEMS[pick.id];
+      const goldReward = Math.max(180, Math.round(pick.qty * (reqItem.price || 40) * 1.35 + t * 140));
+      const rareMat = t >= 6 ? 'occult_essence' : t >= 4 ? 'dungeon_core' : t >= 2 ? 'frost_shard' : null;
+      const cache = [
+        { id: Math.random() < 0.5 ? `ore_t${t}` : `log_t${t}`, qty: 4 + Math.floor(Math.random() * 3) },
+        { id: rareMat && Math.random() < 0.45 ? rareMat : 'gem_shard', qty: rareMat ? 1 : 3 },
+      ];
+      return applyGuildRankToContract({
+        uid: `ct_a_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        slot: 'artisan',
+        kind: 'deliver',
+        tier: t,
+        title: `Artisan Order: ${reqItem.name}`,
+        desc: `Supply crafted ${reqItem.name} to outfit Eldervale scouts.`,
+        reqItemId: pick.id,
+        reqQty: pick.qty,
+        goldReward,
+        tokenReward: 0,
+        xpSkill: 'artisan',
+        xpReward: Math.round(60 * t * (1 + (t - 1) * 0.25)),
+        cache,
+      });
+    }
+
+    // Slot 3: Dungeon Bounty
+    const t = matTier;
+    const bRoll = Math.random();
+    let goalType = 'slay_mobs';
+    let target = 6 + t * 2;
+    let title = `Monster Hunt (${target} Slain)`;
+    let desc = `Slay ${target} dungeon monsters across any Eldervale floor.`;
+    if (bRoll >= 0.45 && bRoll < 0.75) {
+      goalType = 'slay_boss';
+      target = 1;
+      title = 'Boss Bounty: Slay a Guardian';
+      desc = 'Defeat 1 Dungeon Boss on any Eldervale floor.';
+    } else if (bRoll >= 0.75) {
+      goalType = 'clear_floor';
+      target = 1;
+      title = 'Expedition Clear';
+      desc = 'Complete 1 full Dungeon Floor and return to Campfire.';
+    }
+    const seedPool = [`seed_crop_t${t}`, `seed_herb_t${t}`, `seed_tree_t${t}`].filter((id) => DH.Data.ITEMS[id]);
+    const seedPick = seedPool[Math.floor(Math.random() * seedPool.length)] || 'seed_crop_t1';
+    const goldReward = Math.round(320 * t * (1 + (t - 1) * 0.35));
+    const tokenReward = 15 + t * 12;
+    const cache = [
+      { id: seedPick, qty: t >= 4 ? 2 : 1 },
+      { id: Math.random() < 0.5 ? `ore_t${t}` : `log_t${t}`, qty: 3 + Math.min(5, t) },
+    ];
+    return applyGuildRankToContract({
+      uid: `ct_b_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      slot: 'bounty',
+      kind: 'bounty',
+      tier: t,
+      goalType,
+      target,
+      progress: 0,
+      title,
+      desc,
+      goldReward,
+      tokenReward,
+      xpSkill: 'dungeoneering',
+      xpReward: Math.round(70 * t * (1 + (t - 1) * 0.25)),
+      cache,
+    });
+  }
+
+  function recordContractProgress(goalType, amount = 1) {
+    const state = DH.State.get();
+    if (!state.contracts || !state.contracts.slots) return;
+    const b = state.contracts.slots.bounty;
+    if (!b || b.kind !== 'bounty' || b.goalType !== goalType) return;
+    if ((b.progress || 0) >= b.target) return;
+    b.progress = Math.min(b.target, (b.progress || 0) + amount);
+    if (b.progress >= b.target) {
+      DH.UI.toast(`📜 Bounty Complete: ${b.title}! Claim at Campfire Contract Board!`, 'gold');
+    }
+  }
+
+  function claimContract(slotType) {
+    const state = DH.State.get();
+    const board = ensureContractsState();
+    const c = board.slots[slotType];
+    if (!c) return false;
+
+    if (c.kind === 'deliver') {
+      const have = (state.bank && state.bank[c.reqItemId]) || 0;
+      if (have < c.reqQty) {
+        const it = DH.Data.ITEMS[c.reqItemId];
+        DH.UI.toast(`Need ${c.reqQty}× ${it ? it.name : c.reqItemId} in Stash (have ${have})!`, 'danger');
+        return false;
+      }
+      DH.State.removeBankItem(c.reqItemId, c.reqQty);
+    } else if (c.kind === 'bounty') {
+      if ((c.progress || 0) < c.target) {
+        DH.UI.toast(`Bounty progress: ${c.progress || 0}/${c.target}. Keep delving!`, 'info');
+        return false;
+      }
+    }
+
+    state.gold += c.goldReward || 0;
+    if (c.tokenReward > 0) state.tokens += c.tokenReward;
+    if (c.xpSkill && c.xpReward > 0) DH.State.addSkillXp(c.xpSkill, c.xpReward);
+    const cacheNotes = [];
+    if (Array.isArray(c.cache)) {
+      for (const drop of c.cache) {
+        if (drop && drop.id && drop.qty > 0 && DH.Data.ITEMS[drop.id]) {
+          DH.State.addBankItem(drop.id, drop.qty);
+          const it = DH.Data.ITEMS[drop.id];
+          cacheNotes.push(`${drop.qty}× ${it.name}`);
+        }
+      }
+    }
+    const prevRank = getGuildRankInfo(board.completedCount || 0).cur.rank;
+    board.completedCount = (board.completedCount || 0) + 1;
+    const newRankInfo = getGuildRankInfo(board.completedCount);
+    board.slots[slotType] = generateContract(slotType);
+    const tokPart = c.tokenReward > 0 ? ` + ${c.tokenReward} Tokens` : '';
+    const cachePart = cacheNotes.length > 0 ? ` • Cache: ${cacheNotes.join(', ')}` : '';
+    DH.UI.toast(`📜 Contract Complete! +${DH.UI.formatMoneyText(c.goldReward)}${tokPart}${cachePart}`, 'gold');
+    if (newRankInfo.cur.rank > prevRank) {
+      if (DH.Audio) DH.Audio.play('levelUp');
+      DH.UI.toast(`🏅 Guild Rank Up! Rank ${newRankInfo.cur.rank}: ${newRankInfo.cur.name} (${newRankInfo.cur.perk})!`, 'gold');
+    }
+    DH.State.save();
+    return true;
+  }
+
+  function refreshContractBoard() {
+    const state = DH.State.get();
+    const board = ensureContractsState();
+    const now = Date.now();
+    const free = now >= (board.nextFreeRefreshAt || 0);
+    const fee = Math.max(1, DH.State.getHighestUnlockedMaterialTier()) * 150;
+    if (!free) {
+      if (state.gold < fee) {
+        DH.UI.toast(`Need ${DH.UI.formatMoneyText(fee)} to reroll now (or wait for free refresh)!`, 'danger');
+        return false;
+      }
+      state.gold -= fee;
+    }
+    board.slots.harvest = generateContract('harvest');
+    board.slots.artisan = generateContract('artisan');
+    board.slots.bounty = generateContract('bounty');
+    if (free) {
+      const refreshMin = getGuildRankInfo().cur.refreshMin || 5;
+      board.nextFreeRefreshAt = now + refreshMin * 60 * 1000;
+    }
+    DH.UI.toast(free ? '📜 Contract Board refreshed with new orders!' : `📜 Rerolled Contract Board (${DH.UI.formatMoneyText(fee)})!`, 'info');
+    DH.State.save();
+    return true;
   }
 
   // ==========================================================================
@@ -2204,7 +2615,9 @@ window.Eldervale = window.Eldervale || {};
     if (!run) return;
     const item = DH.Data.ITEMS[itemId];
     if (!item || !removeBagItem(run, itemId, 1)) return;
-    const refund = Math.max(8, Math.round((item.price || 20) * DH.Balance.economy.smugglerSellRatio));
+    const state = DH.State.get();
+    const sellBonus = (state.rewards.charming_imp ? 0.15 : 0) + (DH.State.getEquippedRingEffects().goldFindBonus || 0);
+    const refund = Math.max(8, Math.round((item.price || 20) * DH.Balance.economy.smugglerSellRatio * (1 + sellBonus)));
     run.coins += refund;
     DH.UI.toast(`🪙 Sold ${item.name} for ${DH.UI.formatMoneyText(refund)}`, 'gold');
     DH.State.save();
@@ -2248,6 +2661,13 @@ window.Eldervale = window.Eldervale || {};
       if (b.craftGearPowerBonus > 0) {
         state.craftPowerBonus[outId] = Math.max(state.craftPowerBonus[outId] || 0, b.craftGearPowerBonus);
       }
+      if (!state.craftQuality) state.craftQuality = {};
+      const artQual = DH.State.getArtisanCraftQuality(tierDef.req || 1);
+      let qualMsg = '';
+      if (artQual > (state.craftQuality[outId] || 0)) {
+        state.craftQuality[outId] = artQual;
+        qualMsg = ` [+${Math.round(artQual * 100)}% Quality!]`;
+      }
       let mw = '';
       if (Math.random() < b.masterworkChance) {
         state.masterwork[outId] = true;
@@ -2255,7 +2675,7 @@ window.Eldervale = window.Eldervale || {};
       }
       const xp = DH.Balance.getTierArtisanXp(t, 1.0);
       DH.State.addSkillXp('artisan', xp);
-      DH.UI.toast(`🔨 Forged ${DH.Data.ITEMS[outId].name}${mw} (+${xp} Artisan XP)!`, mw ? 'gold' : 'success');
+      DH.UI.toast(`🔨 Forged ${DH.Data.ITEMS[outId].name}${mw}${qualMsg} (+${xp} Artisan XP)!`, (mw || qualMsg) ? 'gold' : 'success');
     } else if (recipeType === 'fletch_bow' || recipeType === 'craft_staff') {
       const t = tierOrId;
       const logId = `log_t${t}`;
@@ -2268,6 +2688,16 @@ window.Eldervale = window.Eldervale || {};
       removeBagItem(run, logId, saveMat ? 1 : 2);
       const outId = recipeType === 'fletch_bow' ? `ranged_wep_t${t}` : `magic_wep_t${t}`;
       addBagItem(run, outId, 1);
+      if (b.craftGearPowerBonus > 0) {
+        state.craftPowerBonus[outId] = Math.max(state.craftPowerBonus[outId] || 0, b.craftGearPowerBonus);
+      }
+      if (!state.craftQuality) state.craftQuality = {};
+      const artQual = DH.State.getArtisanCraftQuality(tierDef.req || 1);
+      let qualMsg = '';
+      if (artQual > (state.craftQuality[outId] || 0)) {
+        state.craftQuality[outId] = artQual;
+        qualMsg = ` [+${Math.round(artQual * 100)}% Quality!]`;
+      }
       let mw = '';
       if (Math.random() < b.masterworkChance) {
         state.masterwork[outId] = true;
@@ -2275,7 +2705,7 @@ window.Eldervale = window.Eldervale || {};
       }
       const xp = DH.Balance.getTierArtisanXp(t, 1.0);
       DH.State.addSkillXp('artisan', xp);
-      DH.UI.toast(`🏹 Crafted ${DH.Data.ITEMS[outId].name}${mw} (+${xp} Artisan XP)!`, mw ? 'gold' : 'success');
+      DH.UI.toast(`🏹 Crafted ${DH.Data.ITEMS[outId].name}${mw}${qualMsg} (+${xp} Artisan XP)!`, (mw || qualMsg) ? 'gold' : 'success');
     } else if (recipeType === 'brew_pot') {
       const potId = tierOrId;
       const herbKey = Object.keys(run.bag).find((id) => id.startsWith('herb_t') && run.bag[id] > 0);
@@ -2390,6 +2820,7 @@ window.Eldervale = window.Eldervale || {};
     state.tokens += summary.tokens;
     state.completedFloors[run.floor] = true;
     state.records.floorsCleared += 1;
+    recordContractProgress('clear_floor', 1);
     state.records.totalXpEarned += summary.finalXp;
     state.records.totalTokensEarned += summary.tokens;
     DH.State.recomputeUnlockedFloors();
@@ -2547,6 +2978,8 @@ window.Eldervale = window.Eldervale || {};
     gatherNode,
     tickGatherAction,
     eatBestFood,
+    eatBestMeal,
+    drinkBestPotionByEffect,
     eatFood,
     drinkPotion,
     equipItem,
@@ -2583,9 +3016,15 @@ window.Eldervale = window.Eldervale || {};
     upgradeGardenScarecrow,
     getOrganicCountInStash,
     makeCompost,
+    applyCompostToPlot,
     plantGardenSeed,
     harvestGardenPlot,
     harvestAllGarden,
+    ensureContractsState,
+    getGuildRankInfo,
+    recordContractProgress,
+    claimContract,
+    refreshContractBoard,
     startTownCraft,
     cancelTownCraft,
     tickTownAction,

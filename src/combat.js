@@ -19,17 +19,20 @@ window.Eldervale = window.Eldervale || {};
     const state = DH.State.get();
     const item = DH.Data.ITEMS[itemId];
     if (!item) {
-      return { power: 0, armour: 0, hpBonus: 0, isMasterwork: false, gearStats: { atk: 0, str: 0, con: 0, int: 0, per: 0, gatherMultBonus: 0 } };
+      return { power: 0, armour: 0, hpBonus: 0, isMasterwork: false, artQual: 0, gearStats: { atk: 0, str: 0, con: 0, int: 0, per: 0, gatherMultBonus: 0 } };
     }
     const isMw = !!state.masterwork[itemId];
     const mwMult = isMw ? 1.15 : 1.0;
+    const artQual = (state.craftQuality && state.craftQuality[itemId]) || 0;
+    const qualMult = 1 + artQual;
     const strBonus = state.craftPowerBonus[itemId] || 0;
     const gearStats = DH.State.getItemGearBonus(itemId);
     return {
-      power: Math.round(((item.power || 0) + strBonus) * mwMult),
-      armour: Math.round((item.armour || 0) * mwMult),
-      hpBonus: Math.round((item.hpBonus || 0) * mwMult),
+      power: Math.round(((item.power || 0) + strBonus) * mwMult * qualMult),
+      armour: Math.round((item.armour || 0) * mwMult * qualMult),
+      hpBonus: Math.round((item.hpBonus || 0) * mwMult * qualMult),
       isMasterwork: isMw,
+      artQual,
       gearStats,
     };
   }
@@ -130,9 +133,58 @@ window.Eldervale = window.Eldervale || {};
       maxHp = Math.round(maxHp * 1.12);
     }
 
-    const dmgReduction = Math.min(bc.maxDmgReduction, (armour / (armour + bc.armourSoftCapDivisor)) * bc.armourDrFactor + tankRingPct / 100 + prayerRed);
+    // Style-Specific Combat Stances (auto-matched to Melee / Ranged / Magic weapon!)
+    const stance = state.combatStance || 'balanced';
+    let stanceDrBonus = 0;
+    let stanceCritBonus = 0;
+    let stanceDodgeBonus = 0;
+    let stanceSpeedMult = 1.0;
+    let overchargeActive = false;
+    let manaShieldActive = false;
+
+    if (style === 'melee') {
+      if (stance === 'strike') {
+        power *= 1.15;
+        armour *= 0.85;
+        stanceCritBonus = 0.05;
+      } else if (stance === 'defence') {
+        power *= 0.85;
+        armour *= 1.25;
+        stanceDrBonus = 0.08;
+      }
+    } else if (style === 'ranged') {
+      if (stance === 'strike') {
+        // Quick Shot: faster shots + crit, slightly lighter defence
+        stanceSpeedMult = 0.82;
+        stanceCritBonus = 0.06;
+        armour *= 0.90;
+      } else if (stance === 'defence') {
+        // Evade: high dodge + light armour boost
+        power *= 0.88;
+        armour *= 1.15;
+        stanceDodgeBonus = 0.14;
+      }
+    } else if (style === 'magic') {
+      if (stance === 'strike') {
+        // Overcharge: massive spell burst when Mana >= 3
+        if ((run.mana || 0) >= 3) {
+          power *= 1.24;
+          stanceCritBonus = 0.08;
+          overchargeActive = true;
+        }
+      } else if (stance === 'defence') {
+        // Mana Shield: absorbs incoming damage using Mana
+        power *= 0.88;
+        if ((run.mana || 0) >= 2) {
+          stanceDrBonus = 0.14;
+          manaShieldActive = true;
+        }
+      }
+    }
+
+    const dmgReduction = Math.min(bc.maxDmgReduction, (armour / (armour + bc.armourSoftCapDivisor)) * bc.armourDrFactor + tankRingPct / 100 + prayerRed + stanceDrBonus);
     const baseInterval = state.rewards.chaotic_relic ? bc.chaoticAttackIntervalSec : bc.attackIntervalSec;
-    const attackInterval = baseInterval * ((wep && wep.speedMult) || 1); // 1H swings faster, 2H hits harder
+    const attackInterval = Math.max(0.9, baseInterval * ((wep && wep.speedMult) || 1) * stanceSpeedMult);
 
     run.maxHp = Math.round(maxHp);
     run.maxMana = Math.round(maxMana);
@@ -146,8 +198,11 @@ window.Eldervale = window.Eldervale || {};
       maxHp: run.maxHp,
       maxMana: run.maxMana,
       hitChance,
-      critChance: b.critChance,
-      dodgeChance: b.dodgeChance,
+      critChance: Math.min(0.85, b.critChance + stanceCritBonus),
+      dodgeChance: Math.min(0.65, b.dodgeChance + stanceDodgeBonus),
+      combatStance: stance,
+      overchargeActive,
+      manaShieldActive,
       gatherYieldMult: b.gatherYieldMult,
       dmgReduction,
       leechPct,
@@ -217,10 +272,6 @@ window.Eldervale = window.Eldervale || {};
 
     DH.State.addCombatXp(enemy.combatXp);
 
-    const coinMult = state.rewards.charming_imp ? 1.15 : 1.0;
-    const coins = Math.round(enemy.coins * coinMult);
-    run.coins += coins;
-
     const bd = DH.Balance.drops;
     const rareChance = (enemy.isBoss ? 1.0 : bd.mobRareMatBaseChance) + b.rareDropBonus * bd.mobRareMatPerScale;
     if (enemy.rareMat && Math.random() < rareChance) {
@@ -257,6 +308,11 @@ window.Eldervale = window.Eldervale || {};
         itemId,
         qty: itemId === 'law_rune' ? 3 : 1,
       });
+    }
+
+    if (DH.Dungeon && DH.Dungeon.recordContractProgress) {
+      DH.Dungeon.recordContractProgress('slay_mobs', 1);
+      if (enemy.isBoss) DH.Dungeon.recordContractProgress('slay_boss', 1);
     }
 
     const remaining = room.monsters.filter((m) => m.hp > 0);
@@ -334,6 +390,11 @@ window.Eldervale = window.Eldervale || {};
           }
         }
       }
+    }
+
+    // Magic Overcharge stance spends 3 MP per boosted cast
+    if (pStats.overchargeActive && run.mana >= 3) {
+      run.mana = Math.max(0, run.mana - 3);
     }
 
     // ATK Accuracy / Hit chance check
@@ -461,7 +522,8 @@ window.Eldervale = window.Eldervale || {};
       dirty = true;
     } else if (room.kind !== 'home' && run.mana < run.maxMana) {
       const regenMult = 1 + DH.State.getBlessingBonus('ward').manaRegenPct;
-      run.mana = Math.min(run.maxMana, run.mana + 1.1 * regenMult * dt);
+      const baseRegen = DH.Balance.combat.manaPassiveRegenPerSec || 0.25;
+      run.mana = Math.min(run.maxMana, run.mana + baseRegen * regenMult * dt);
     }
 
     if (alive.length === 0) return dirty;
@@ -551,6 +613,9 @@ window.Eldervale = window.Eldervale || {};
             1,
             Math.round((0.4 + Math.random() * 0.65) * foe.maxHit * tri * weakMult * (1 - pStats.dmgReduction))
           );
+          if (pStats.manaShieldActive && run.mana >= 2) {
+            run.mana = Math.max(0, run.mana - 2);
+          }
           run.hp = Math.max(0, run.hp - hit);
           pushSplat(`-${hit}`, 'boss');
           dirty = true;
@@ -568,6 +633,49 @@ window.Eldervale = window.Eldervale || {};
     return dirty;
   }
 
+  function castPowerStrike() {
+    const run = DH.State.get().run;
+    if (!run) return false;
+    const room = getCurrentRoom(run);
+    const target = getActiveTarget(run);
+    if (!room || !target || target.hp <= 0) {
+      DH.UI.toast('No active enemy to strike!', 'info');
+      return false;
+    }
+    const cost = 15;
+    if (run.mana < cost) {
+      DH.UI.toast(`Need ${cost} MP for Power Strike!`, 'danger');
+      return false;
+    }
+    const now = Date.now();
+    if (run.specialCdUntil && now < run.specialCdUntil) {
+      const rem = ((run.specialCdUntil - now) / 1000).toFixed(1);
+      DH.UI.toast(`⚡ Power Strike recharging (${rem}s)…`, 'info');
+      return false;
+    }
+
+    run.mana = Math.max(0, run.mana - cost);
+    run.specialCdUntil = now + 2500;
+    const pStats = getPlayerStats(run);
+    const bc = DH.Balance.combat;
+    const tri = styleMultiplier(pStats.style, target.style);
+    const vulnMult = target.vulnerableTimer > 0 ? bc.bossCounterVulnMult : 1.0;
+    const variance = 0.94 + Math.random() * 0.18;
+    const isCrit = Math.random() < (pStats.critChance + 0.12);
+    const rawDmg = pStats.power * 1.85 * tri * vulnMult * variance * (isCrit ? DH.Balance.stats.atk.critDmgMult : 1.0);
+    const mitigated = Math.max(8, Math.round(rawDmg * (100 / (100 + target.defence * 0.7))));
+
+    target.hp = Math.max(0, target.hp - mitigated);
+    pushSplat(`⚡${isCrit ? '💥' : ''}${mitigated}`, 'crit');
+    if (DH.Audio) DH.Audio.play('crit');
+
+    if (target.hp <= 0) {
+      handleEnemyDeath(run, room, target);
+    }
+    DH.State.save();
+    return true;
+  }
+
   DH.Combat = {
     getItemEffectiveStats,
     getPlayerStats,
@@ -577,6 +685,7 @@ window.Eldervale = window.Eldervale || {};
     selectTarget,
     togglePrayer,
     counterBossMechanic,
+    castPowerStrike,
     tick,
     getSplats,
     pushSplat,
