@@ -2238,12 +2238,15 @@ window.Eldervale = window.Eldervale || {};
           </div>
           <div class="card">
         <div class="card-header" style="margin-bottom:6px">
-          <div class="card-title">💬 Feedback &amp; Bug Reports</div>
+          <div class="card-title">💬 Feedback &amp; Updates</div>
         </div>
         <div class="card-sub" style="margin-bottom:8px">Spot a bug, balance issue, or feature idea? Send feedback straight to GitHub with your current level pre-filled.</div>
-        <a class="btn btn-sm btn-primary btn-block" style="text-decoration:none;text-align:center" target="_blank" rel="noopener noreferrer" href="https://github.com/caioroswell/eldervale-expedition/issues/new?title=${encodeURIComponent('[Feedback] ')}&body=${encodeURIComponent(`**Hero:** ${(state.hero && state.hero.name) || 'Adventurer'} (Combat Lv.${combatLvl} • Gath Lv.${DH.State.getSkillLevel('gathering')} • Art Lv.${DH.State.getSkillLevel('artisan')})\n**Progress:** Floor ${state.highestFloorUnlocked || 1} • Prestige ${state.prestige || 0}\n**Screen:** ${window.innerWidth}x${window.innerHeight}\n\n### What happened / Suggestion:\n`)}">
-          💬 Send Feedback / Report Bug
-        </a>
+        <div style="display:flex;gap:6px">
+          <a class="btn btn-sm btn-primary" style="flex:1;text-decoration:none;text-align:center" target="_blank" rel="noopener noreferrer" href="https://github.com/caioroswell/eldervale-expedition/issues/new?title=${encodeURIComponent('[Feedback] ')}&body=${encodeURIComponent(`**Hero:** ${(state.hero && state.hero.name) || 'Adventurer'} (Combat Lv.${combatLvl} • Gath Lv.${DH.State.getSkillLevel('gathering')} • Art Lv.${DH.State.getSkillLevel('artisan')})\n**Progress:** Floor ${state.highestFloorUnlocked || 1} • Prestige ${state.prestige || 0}\n**Screen:** ${window.innerWidth}x${window.innerHeight}\n\n### What happened / Suggestion:\n`)}">
+            💬 Send Feedback
+          </a>
+          <button class="btn btn-sm" data-action="check-update">🔄 Check Update</button>
+        </div>
       </div>
 
       ${!inRun ? `<button class="btn btn-xs" data-action="stash-unequip-tool" data-slot="${tKey}">Remove</button>` : ''}
@@ -4048,12 +4051,15 @@ window.Eldervale = window.Eldervale || {};
 
       <div class="card">
         <div class="card-header" style="margin-bottom:6px">
-          <div class="card-title">💬 Feedback &amp; Bug Reports</div>
+          <div class="card-title">💬 Feedback &amp; Updates</div>
         </div>
         <div class="card-sub" style="margin-bottom:8px">Spot a bug, balance issue, or feature idea? Send feedback straight to GitHub with your current level pre-filled.</div>
-        <a class="btn btn-sm btn-primary btn-block" style="text-decoration:none;text-align:center" target="_blank" rel="noopener noreferrer" href="https://github.com/caioroswell/eldervale-expedition/issues/new?title=${encodeURIComponent('[Feedback] ')}&body=${encodeURIComponent(`**Hero:** ${(state.hero && state.hero.name) || 'Adventurer'} (Combat Lv.${combatLvl} • Gath Lv.${DH.State.getSkillLevel('gathering')} • Art Lv.${DH.State.getSkillLevel('artisan')})\n**Progress:** Floor ${state.highestFloorUnlocked || 1} • Prestige ${state.prestige || 0}\n**Screen:** ${window.innerWidth}x${window.innerHeight}\n\n### What happened / Suggestion:\n`)}">
-          💬 Send Feedback / Report Bug
-        </a>
+        <div style="display:flex;gap:6px">
+          <a class="btn btn-sm btn-primary" style="flex:1;text-decoration:none;text-align:center" target="_blank" rel="noopener noreferrer" href="https://github.com/caioroswell/eldervale-expedition/issues/new?title=${encodeURIComponent('[Feedback] ')}&body=${encodeURIComponent(`**Hero:** ${(state.hero && state.hero.name) || 'Adventurer'} (Combat Lv.${combatLvl} • Gath Lv.${DH.State.getSkillLevel('gathering')} • Art Lv.${DH.State.getSkillLevel('artisan')})\n**Progress:** Floor ${state.highestFloorUnlocked || 1} • Prestige ${state.prestige || 0}\n**Screen:** ${window.innerWidth}x${window.innerHeight}\n\n### What happened / Suggestion:\n`)}">
+            💬 Send Feedback
+          </a>
+          <button class="btn btn-sm" data-action="check-update">🔄 Check Update</button>
+        </div>
       </div>
 
       ${!inRun ? `
@@ -5015,6 +5021,22 @@ window.Eldervale = window.Eldervale || {};
           } catch (err) {
             toast('Invalid save code.', 'danger');
           }
+        }
+        break;
+      }
+      case 'check-update': {
+        DH.State.save();
+        if (window.__eldervaleSwReg && window.__eldervaleSwReg.update) {
+          toast('🔄 Checking GitHub for latest version…', 'info');
+          window.__eldervaleSwReg.update().then((reg) => {
+            if (reg && (reg.installing || reg.waiting)) {
+              toast('✨ Update found — reloading…', 'gold');
+            } else {
+              toast('✓ Already on the latest version!', 'success');
+            }
+          }).catch(() => toast('Offline — using cached version.', 'info'));
+        } else {
+          window.location.reload();
         }
         break;
       }
