@@ -3119,23 +3119,32 @@ window.Eldervale = window.Eldervale || {};
       minX = 0; maxX = cols - 1; minY = 0; maxY = rows - 1;
     }
 
-    const visCols = maxX - minX + 1;
-    const visRows = maxY - minY + 1;
-    const gap = visCols >= 6 || visRows >= 6 ? 2 : 4;
-    const maxW = compact ? 228 : 420;
-    const maxH = compact ? 108 : 240;
-    const minCell = compact ? 16 : 24;
-    const maxCell = compact ? 48 : 56;
+    // Always center the grid around the player's current room (curX, curY)
+    const [curX, curY] = (run.currentKey || '0,0').split(',').map(Number);
+    const radX = Math.max(1, Math.max(curX - minX, maxX - curX));
+    const radY = Math.max(1, Math.max(curY - minY, maxY - curY));
+    const viewMinX = curX - radX;
+    const viewMaxX = curX + radX;
+    const viewMinY = curY - radY;
+    const viewMaxY = curY + radY;
+
+    const visCols = viewMaxX - viewMinX + 1;
+    const visRows = viewMaxY - viewMinY + 1;
+    const gap = visCols >= 7 || visRows >= 7 ? 3 : 4;
+    const maxW = compact ? 228 : 340;
+    const maxH = compact ? 108 : 236;
+    const minCell = compact ? 24 : 36;
+    const maxCell = compact ? 44 : 52;
     const cellByW = Math.floor((maxW - (visCols - 1) * gap) / visCols);
     const cellByH = Math.floor((maxH - (visRows - 1) * gap) / visRows);
     const cellPx = Math.max(minCell, Math.min(maxCell, cellByW, cellByH));
-    const cellFont = Math.max(10, Math.round(cellPx * 0.44));
+    const cellFont = Math.max(11, Math.round(cellPx * 0.44));
 
     const cells = [];
-    for (let y = minY; y <= maxY; y++) {
-      for (let x = minX; x <= maxX; x++) {
+    for (let y = viewMinY; y <= viewMaxY; y++) {
+      for (let x = viewMinX; x <= viewMaxX; x++) {
         const key = `${x},${y}`;
-        const room = rooms[key];
+        const room = (x >= 0 && x < cols && y >= 0 && y < rows) ? rooms[key] : null;
         if (!room || !visibleKeys.has(key)) {
           cells.push(`<div class="map-cell void"></div>`);
           continue;
@@ -3190,8 +3199,10 @@ window.Eldervale = window.Eldervale || {};
 
     return `
       <div class="minimap-wrap">
-        <div class="minimap-grid" style="grid-template-columns: repeat(${visCols}, auto);--cell-px:${cellPx}px;--cell-font:${cellFont}px;--map-gap:${gap}px;">
-          ${cells.join('')}
+        <div class="minimap-viewport">
+          <div class="minimap-grid" style="grid-template-columns: repeat(${visCols}, auto);--cell-px:${cellPx}px;--cell-font:${cellFont}px;--map-gap:${gap}px;">
+            ${cells.join('')}
+          </div>
         </div>
         <div class="map-legend">
           <span>🏠 Home</span><span>💀 Boss</span><span>🧩 Puzzle</span><span>🔑 Key</span><span>✨ Loot</span><span>⛏️ Node</span>
@@ -4144,6 +4155,14 @@ window.Eldervale = window.Eldervale || {};
     el.main.innerHTML = state.run ? renderRun() : renderTown();
     renderActionDock();
     renderBottomNav();
+
+    // Auto-center minimap viewport on the player's current room
+    const mapVp = el.main.querySelector('.minimap-viewport');
+    const curCell = mapVp ? mapVp.querySelector('.map-cell.current') : null;
+    if (mapVp && curCell) {
+      mapVp.scrollLeft = Math.max(0, curCell.offsetLeft - (mapVp.clientWidth - curCell.offsetWidth) / 2);
+      mapVp.scrollTop = Math.max(0, curCell.offsetTop - (mapVp.clientHeight - curCell.offsetHeight) / 2);
+    }
 
     el.main.scrollTop = prevScroll;
     if (sameView) {
