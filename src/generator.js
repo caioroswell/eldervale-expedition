@@ -116,7 +116,7 @@ window.Eldervale = window.Eldervale || {};
       loot.push({
         uid: `loot_${Math.random().toString(36).slice(2, 9)}`,
         type: 'item',
-        itemId: `food_t${tier}`,
+        itemId: `raw_fish_t${tier}`,
         qty: randInt(1, 2),
       });
     } else if (roll < 0.72) {
@@ -366,42 +366,55 @@ window.Eldervale = window.Eldervale || {};
 
       chosenEdges.sort((a, b) => rooms[a.fromKey].depth - rooms[b.fromKey].depth);
 
-      const keyPool = shuffle(DH.Data.KEYS_48);
+      // Use reusable Color Keys (1 key opens all doors of that color on the floor!)
+      const colorPool = shuffle(DH.Data.COLOR_KEYS || DH.Data.KEYS_48);
+      const maxColors = sizeDef.id === 'small' ? 2 : sizeDef.id === 'medium' ? 4 : 6;
+      const activeColors = colorPool.slice(0, Math.min(maxColors, colorPool.length));
       const remainingLocks = new Set(chosenEdges.map((e) => e.door));
+      const placedKeyColors = new Set();
+
+      // Pre-assign a color key to each chosen edge so multiple doors share the same color
+      const edgeColors = chosenEdges.map((edge, idx) => activeColors[idx % activeColors.length]);
 
       for (let i = 0; i < chosenEdges.length; i++) {
         const edge = chosenEdges[i];
-        const keyDef = keyPool[i % keyPool.length];
-        const reachableNow = getReachable(remainingLocks).filter(
-          (k) => k !== bossKey && (k !== homeKey || roomKeys.length <= 3)
-        );
-        if (reachableNow.length === 0) {
-          remainingLocks.delete(edge.door);
-          continue;
-        }
+        const keyDef = edgeColors[i];
 
-        const preferred = reachableNow.filter((k) => k !== homeKey && !rooms[k].loot.some((l) => l.type === 'key'));
-        const bonusPreferred = preferred.filter((k) => !rooms[k].isCritPath);
-        const dropRoomKey = bonusPreferred.length > 0
-          ? pick(bonusPreferred)
-          : preferred.length > 0
-            ? pick(preferred)
-            : pick(reachableNow);
+        if (!placedKeyColors.has(keyDef.id)) {
+          const reachableNow = getReachable(remainingLocks).filter(
+            (k) => k !== bossKey && (k !== homeKey || roomKeys.length <= 3)
+          );
+          if (reachableNow.length === 0) {
+            // Cannot safely place this color's key; leave all doors of this color open
+            for (let j = i; j < chosenEdges.length; j++) {
+              if (edgeColors[j].id === keyDef.id) remainingLocks.delete(chosenEdges[j].door);
+            }
+            continue;
+          }
+
+          const preferred = reachableNow.filter((k) => k !== homeKey && !rooms[k].loot.some((l) => l.type === 'key'));
+          const bonusPreferred = preferred.filter((k) => !rooms[k].isCritPath);
+          const dropRoomKey = bonusPreferred.length > 0
+            ? pick(bonusPreferred)
+            : preferred.length > 0
+              ? pick(preferred)
+              : pick(reachableNow);
+
+          placedKeyColors.add(keyDef.id);
+          usedKeys.push(keyDef.id);
+          rooms[dropRoomKey].loot.push({
+            uid: `key_${keyDef.id}`,
+            type: 'key',
+            keyId: keyDef.id,
+            name: keyDef.name,
+            color: keyDef.color,
+            glyph: keyDef.glyph,
+          });
+        }
 
         edge.door.type = 'key';
         edge.door.unlocked = false;
         edge.door.keyId = keyDef.id;
-        usedKeys.push(keyDef.id);
-
-        rooms[dropRoomKey].loot.push({
-          uid: `key_${keyDef.id}`,
-          type: 'key',
-          keyId: keyDef.id,
-          name: keyDef.name,
-          color: keyDef.color,
-          glyph: keyDef.glyph,
-        });
-
         remainingLocks.delete(edge.door);
       }
     }

@@ -131,14 +131,38 @@ window.Eldervale = window.Eldervale || {};
 
   function toast(msg, kind = 'info') {
     if (!el.toasts) return;
+    el.toasts.innerHTML = '';
     const node = document.createElement('div');
     node.className = `toast ${kind}`;
     node.textContent = msg;
     el.toasts.appendChild(node);
-    while (el.toasts.children.length > 2) {
-      el.toasts.firstChild.remove();
-    }
-    setTimeout(() => node.remove(), 3000);
+    const ms = kind === 'danger' ? 2400 : 1800;
+    setTimeout(() => node.remove(), ms);
+  }
+
+  function showDeathPrompt(info) {
+    const kName = esc((info && info.killerName) || 'Dungeon Foe');
+    const kIcon = (info && info.killerIcon) || '💀';
+    const kLv = (info && info.killerLevel) || 1;
+    const flr = (info && info.floor) || 1;
+    const deaths = (info && info.deaths) || 1;
+    const pen = (info && info.totalPenalty) || 6;
+    openSheet('💀 You Have Fallen', `
+      <div style="text-align:center;padding:6px 4px 10px">
+        <div style="width:58px;height:58px;margin:0 auto 8px;border-radius:50%;background:radial-gradient(circle, rgba(244,63,94,0.28), rgba(24,14,18,0.95));border:2px solid rgba(244,63,94,0.8);display:grid;place-items:center;font-size:28px;box-shadow:0 0 18px rgba(244,63,94,0.3)">💀</div>
+        <div style="font-size:16px;font-weight:900;color:#fda4af;letter-spacing:0.6px;margin-bottom:4px">DEFEATED ON FLOOR ${flr}</div>
+        <div class="card-sub">Struck down by <strong>${kIcon} ${kName}</strong> (Lv.${kLv})</div>
+      </div>
+      <div class="breakdown-table" style="margin-bottom:12px">
+        <div class="breakdown-row"><span>🛡️ Equipment &amp; Bag</span><strong class="text-pos">Safe (All Kept)</strong></div>
+        <div class="breakdown-row"><span>🏠 Respawn Location</span><strong>Home Room (Full HP/MP)</strong></div>
+        <div class="breakdown-row"><span>⚠️ Floor XP Penalty</span><strong class="text-neg">-${pen}% (${deaths} ${deaths === 1 ? 'death' : 'deaths'})</strong></div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-primary" style="flex:1.4" data-action="close-death-prompt">🏠 Rise in Home Room</button>
+        <button class="btn btn-danger" style="flex:1" data-action="abandon-floor">🔥 Campfire</button>
+      </div>
+    `);
   }
 
   function openSheet(title, html) {
@@ -220,9 +244,8 @@ window.Eldervale = window.Eldervale || {};
         <div class="hud-chips">
           ${ptsPill}
           ${offRoomHpChip}
-          <button class="chip chip-gold chip-btn" data-action="open-keys" title="Shared Key Pouch">🔑 ${run.keys.length}</button>
-          <div class="chip chip-gold" title="100 Copper = 1 Silver • 10 Silver = 1 Gold">🪙 ${formatMoney(run.coins)}</div>
-          ${run.deaths > 0 ? `<div class="chip chip-danger">💀 -${deathPen}%</div>` : ''}
+          ${(run.coins || 0) > 0 ? `<div class="chip chip-gold" title="Dungeon Coins earned on this floor">🪙 ${formatMoney(run.coins)}</div>` : ''}
+          ${run.deaths > 0 ? `<div class="chip chip-danger" title="Floor XP Death Penalty">💀 -${deathPen}%</div>` : ''}
           <button class="hud-gear-btn" data-action="open-settings" title="Settings" aria-label="Settings">⚙️</button>
         </div>
       </div>
@@ -499,26 +522,43 @@ window.Eldervale = window.Eldervale || {};
 
         ${stanceBarHtml}
 
-        <div class="action-row-4">
-          <button id="live-heal-btn" class="act-tile is-heal" data-action="eat-best" ${healCount <= 0 ? 'disabled' : ''}>
-            <span class="act-ic">🧪</span><span class="act-lbl">Heal</span><span class="act-cnt">${healCount}</span>
+        <div class="combat-wheel-stage">
+          <button id="live-heal-btn" class="cw-quad cw-nw is-heal ${healCount > 0 ? 'is-ready' : ''}" data-action="eat-best" ${healCount <= 0 ? 'disabled' : ''}>
+            <span class="cw-row"><span class="cw-ic">🧪</span><span class="cw-lbl">Heal</span></span>
+            <span class="act-cnt cw-sub">${healCount}</span>
+            <span class="cw-cd-bar"><span id="live-heal-cd-fill" class="cw-cd-fill"></span></span>
           </button>
-          <button id="live-special-btn" class="act-tile is-strike" data-action="cast-special" ${!canStrike ? 'disabled' : ''} title="Power Strike: 1.85× heavy hit (15 MP)">
-            <span class="act-ic">⚡</span><span class="act-lbl">Strike</span><span class="act-cnt">15 MP</span>
+          <button id="live-meal-btn" class="cw-quad cw-ne is-meal ${mealCount > 0 ? 'is-ready' : ''}" data-action="eat-best-meal" ${mealCount <= 0 ? 'disabled' : ''} title="Eat best meal for Well-Fed Stat Buff">
+            <span class="cw-row"><span class="cw-lbl">Meal</span><span class="cw-ic">🍖</span></span>
+            <span class="act-cnt cw-sub">${mealCount}</span>
+            <span class="cw-cd-bar"><span id="live-meal-cd-fill" class="cw-cd-fill"></span></span>
           </button>
-          <button class="act-tile is-meal" data-action="eat-best-meal" ${mealCount <= 0 ? 'disabled' : ''} title="Eat best meal for Well-Fed Stat Buff">
-            <span class="act-ic">🍖</span><span class="act-lbl">Meal</span><span class="act-cnt">${mealCount}</span>
+          <button id="live-mana-btn" class="cw-quad cw-sw is-mana ${manaCount > 0 ? 'is-ready' : ''}" data-action="drink-pot-eff" data-eff="mana" ${manaCount <= 0 ? 'disabled' : ''}>
+            <span class="cw-row"><span class="cw-ic">🔵</span><span class="cw-lbl">Mana</span></span>
+            <span class="act-cnt cw-sub">${manaCount}</span>
+            <span class="cw-cd-bar"><span id="live-mana-cd-fill" class="cw-cd-fill"></span></span>
           </button>
-          <button class="act-tile is-flee" data-action="flee-room" ${!inDanger ? 'disabled' : ''} title="Retreat to the last completed safe room">
-            <span class="act-ic">🏃</span><span class="act-lbl">Flee</span>
+          <button class="cw-quad cw-se is-flee ${inDanger ? 'is-danger-ready' : ''}" data-action="flee-room" ${!inDanger ? 'disabled' : ''} title="Retreat to the last completed safe room">
+            <span class="cw-row"><span class="cw-lbl">Flee</span><span class="cw-ic">🏃</span></span>
+            <span class="cw-sub">${inDanger ? 'Retreat' : 'Safe'}</span>
+          </button>
+
+          <button id="live-special-btn" class="cw-hub ${canStrike ? 'is-charged' : ''}" data-action="cast-special" ${!canStrike ? 'disabled' : ''} title="Power Strike: 1.85× heavy hit (15 MP)">
+            <svg class="cw-cd-svg" viewBox="0 0 80 80" aria-hidden="true">
+              <circle class="cw-cd-track" cx="40" cy="40" r="36"/>
+              <circle id="live-special-ring" class="cw-cd-ring" cx="40" cy="40" r="36" stroke-dasharray="226.19" stroke-dashoffset="${canStrike ? '0' : '226.19'}" style="stroke:${canStrike ? '#22c55e' : '#ef4444'}"/>
+            </svg>
+            <span class="cw-hub-ring" aria-hidden="true"></span>
+            <span class="cw-hub-ic">⚡</span>
+            <span class="cw-hub-lbl">Strike</span>
+            <span id="live-special-cost" class="cw-hub-cost">15 MP</span>
           </button>
         </div>
 
-        <div class="action-row-4">
-          <button class="act-tile" data-action="drink-pot-eff" data-eff="mana" ${manaCount <= 0 ? 'disabled' : ''}><span class="act-ic">🔵</span><span class="act-lbl">Mana</span><span class="act-cnt">${manaCount}</span></button>
-          <button class="act-tile" data-action="drink-pot-eff" data-eff="combat" ${combatPotCount <= 0 ? 'disabled' : ''}><span class="act-ic">🔥</span><span class="act-lbl">Combat</span><span class="act-cnt">${combatPotCount}</span></button>
-          <button class="act-tile" data-action="drink-pot-eff" data-eff="skill" ${skillPotCount <= 0 ? 'disabled' : ''}><span class="act-ic">🟢</span><span class="act-lbl">Skill</span><span class="act-cnt">${skillPotCount}</span></button>
-          <button class="act-tile" data-action="drink-pot-eff" data-eff="rejuv" ${rejuvCount <= 0 ? 'disabled' : ''}><span class="act-ic">💖</span><span class="act-lbl">Rejuv</span><span class="act-cnt">${rejuvCount}</span></button>
+        <div class="combat-buff-strip">
+          <button class="cw-buff-btn" data-action="drink-pot-eff" data-eff="combat" ${combatPotCount <= 0 ? 'disabled' : ''}>🔥 Combat <strong>${combatPotCount}</strong></button>
+          <button class="cw-buff-btn" data-action="drink-pot-eff" data-eff="skill" ${skillPotCount <= 0 ? 'disabled' : ''}>🟢 Skill <strong>${skillPotCount}</strong></button>
+          <button class="cw-buff-btn" data-action="drink-pot-eff" data-eff="rejuv" ${rejuvCount <= 0 ? 'disabled' : ''}>💖 Rejuv <strong>${rejuvCount}</strong></button>
         </div>
       </div>
     `;
@@ -637,83 +677,108 @@ window.Eldervale = window.Eldervale || {};
       bounty:  { icon: '⚔️', label: 'Expedition Bounty', badge: 'Coins + Tokens' },
     };
 
-    const cardsHtml = ['harvest', 'artisan', 'bounty'].map((slotKey) => {
-      const c = board.slots[slotKey];
+    const maxActive = curR.maxActive || 1;
+    const activeCount = DH.Dungeon.getActiveContractCount ? DH.Dungeon.getActiveContractCount() : 0;
+    const canAcceptMore = activeCount < maxActive;
+
+    const renderContractRow = (c, isActive) => {
       if (!c) return '';
-      const meta = slotMeta[slotKey];
+      const meta = slotMeta[c.slot] || slotMeta.harvest;
       let cur = 0;
       let target = 1;
-      let reqLabel = '';
+      let goalTxt = '';
       if (c.kind === 'deliver') {
         const it = DH.Data.ITEMS[c.reqItemId];
         cur = (state.bank && state.bank[c.reqItemId]) || 0;
         target = c.reqQty || 1;
-        reqLabel = `${it ? it.icon : '📦'} ${Math.min(cur, target)} / ${target} ${it ? it.name : c.reqItemId} in Stash`;
+        goalTxt = `${it ? it.icon : '📦'} ${Math.min(cur, target)}/${target} ${it ? it.name : c.reqItemId}`;
       } else {
         cur = c.progress || 0;
         target = c.target || 1;
-        reqLabel = `🎯 Progress: ${Math.min(cur, target)} / ${target}`;
+        goalTxt = `${esc(c.title)} (${Math.min(cur, target)}/${target})`;
       }
-      const ready = cur >= target;
+      const ready = isActive && cur >= target;
       const pct = Math.min(100, Math.round((cur / Math.max(1, target)) * 100));
-      const cachePills = (c.cache || []).map((drop) => {
+      const cacheTxt = (c.cache || []).map((drop) => {
         const it = DH.Data.ITEMS[drop.id];
-        return `<span class="badge">${it ? it.icon : '📦'} ${drop.qty}× ${it ? it.name : drop.id}</span>`;
-      }).join(' ');
-      const skillName = c.xpSkill === 'dungeoneering' ? 'Expedition' : (c.xpSkill ? c.xpSkill[0].toUpperCase() + c.xpSkill.slice(1) : '');
-      const borderStyle = ready
-        ? 'border-color:rgba(92,168,112,0.75)'
-        : (c.isElite ? 'border-color:rgba(218,176,102,0.85)' : '');
+        return `${drop.qty}× ${it ? it.name : drop.id}`;
+      }).join(', ');
+      const skillShort = c.xpSkill === 'dungeoneering' ? 'Exp' : (c.xpSkill === 'gathering' ? 'Gath' : 'Art');
+
+      const actionBtnHtml = !isActive
+        ? `<button class="btn btn-xs btn-primary contract-claim-btn" data-action="contract-accept" data-uid="${c.uid}" ${!canAcceptMore ? 'disabled title="Active contract limit reached"' : ''}>Accept</button>`
+        : ready
+          ? `<button class="btn btn-xs btn-success contract-claim-btn" data-action="contract-claim" data-uid="${c.uid}">${c.kind === 'deliver' ? 'Deliver' : 'Claim'}</button>`
+          : `<div style="display:flex;align-items:center;gap:4px;flex-shrink:0"><span class="contract-pct-pill">${pct}%</span><button class="btn btn-xs" style="padding:3px 6px;min-width:0" data-action="contract-cancel" data-uid="${c.uid}" title="Cancel active contract (-1 Guild Rep)">✕</button></div>`;
 
       return `
-        <div class="card ${(ready || c.isElite) ? 'card-themed' : ''}" style="${borderStyle}">
-          <div class="card-header" style="margin-bottom:4px">
-            <div class="card-title">${c.isElite ? '★ ' : ''}${meta.icon} ${esc(c.title)}</div>
-            <span class="badge ${ready ? 'badge-clear' : (c.isElite ? 'chip-gold' : '')}">${ready ? '✓ Ready' : (c.isElite ? '★ ELITE 2×' : meta.badge)}</span>
+        <div class="item-row contract-row ${ready ? 'is-ready' : ''} ${c.isElite ? 'is-elite' : ''}" style="flex-direction:column;align-items:stretch;gap:0;padding:8px 10px">
+          <div class="contract-top">
+            <div class="contract-emblem">${meta.icon}</div>
+            <div class="contract-mid">
+              <div class="contract-title">${c.isElite ? '★ ' : ''}${meta.label}${c.isElite ? ' <span class="badge chip-gold">2×</span>' : ''}</div>
+              <div class="contract-goal ${ready ? 'text-pos' : ''}">${goalTxt}</div>
+            </div>
+            ${actionBtnHtml}
           </div>
-          <div class="card-sub" style="margin-bottom:8px">${esc(c.desc)}</div>
-          <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:4px">
-            <span class="${ready ? 'text-pos' : ''}"><strong>${reqLabel}</strong></span>
-            <span class="card-sub">${pct}%</span>
+          ${isActive ? `<div class="bar-track" style="height:5px;margin:6px 0"><div class="bar-fill ${ready ? 'bar-hp' : 'bar-xp'}" style="width:${pct}%"></div></div>` : '<div style="height:5px"></div>'}
+          <div class="contract-rewards-line">
+            <span class="text-gold">🪙 ${formatMoney(c.goldReward || 0)}</span>
+            ${c.tokenReward > 0 ? `<span class="text-accent">🔮 +${c.tokenReward}</span>` : ''}
+            ${c.xpReward > 0 ? `<span>+${c.xpReward} ${skillShort}</span>` : ''}
+            ${cacheTxt ? `<span class="contract-cache-txt">🎁 ${cacheTxt}</span>` : ''}
           </div>
-          <div class="bar-track" style="height:8px;margin-bottom:10px">
-            <div class="bar-fill ${ready ? 'bar-hp' : 'bar-action'}" style="width:${pct}%"></div>
-          </div>
-          <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-bottom:10px">
-            <span class="chip chip-gold">🪙 ${formatMoney(c.goldReward || 0)}</span>
-            ${c.tokenReward > 0 ? `<span class="chip chip-accent">🎟️ +${c.tokenReward}</span>` : ''}
-            ${c.xpReward > 0 ? `<span class="badge">+${c.xpReward} ${skillName} XP</span>` : ''}
-            ${cachePills}
-          </div>
-          <button class="btn ${ready ? 'btn-success' : ''} btn-block" data-action="contract-claim" data-slot="${slotKey}" ${!ready ? 'disabled' : ''}>
-            ${ready ? (c.kind === 'deliver' ? '📦 Deliver & Claim Reward' : '🏆 Claim Bounty Reward') : (c.kind === 'deliver' ? 'Gather / Craft Required Items' : 'Complete Objective in Dungeon')}
-          </button>
         </div>
       `;
-    }).join('');
+    };
+
+    const activeList = board.active || [];
+    const availList = board.available || [];
+
+    const activeBoxHtml = `
+      <div class="card" style="padding:10px 12px">
+        <div class="card-header" style="margin-bottom:6px">
+          <div class="card-title">⚡ Active Contracts</div>
+          <span class="badge ${activeList.length > 0 ? 'badge-clear' : ''}">${activeCount}/${maxActive} Slots</span>
+        </div>
+        ${activeList.length > 0
+          ? `<div class="list-stack">${activeList.map((c) => renderContractRow(c, true)).join('')}</div>`
+          : `<div class="card-sub" style="text-align:center;padding:6px 0">No active contracts — accept an order below!</div>`}
+      </div>
+    `;
+
+    const availBoxHtml = `
+      <div class="card" style="padding:10px 12px">
+        <div class="card-header" style="margin-bottom:6px">
+          <div class="card-title">📋 Available Orders</div>
+          <span class="badge">${availList.length >= 6 ? 'Full (6/6)' : `${availList.length}/6`}</span>
+        </div>
+        <div class="list-stack">${availList.map((c) => renderContractRow(c, false)).join('')}</div>
+      </div>
+    `;
 
     return `
       <div class="split-single">
-        <div class="card card-themed">
-          <div class="card-header" style="margin-bottom:6px">
+        <div class="card card-themed" style="padding:10px 12px">
+          <div class="card-header" style="margin-bottom:5px">
             <div>
-              <div class="card-title">📜 Campfire Contract Board</div>
-              <div class="card-sub">🏅 <strong>Rank ${curR.rank}: ${curR.name}</strong> • ${curR.perk}</div>
+              <div class="card-title">📜 Contract Board</div>
+              <div class="card-sub">🏅 <strong>Rank ${curR.rank}/6: ${curR.name}</strong> • ${curR.perk}</div>
             </div>
             <button class="btn btn-xs ${freeRefresh ? 'btn-primary' : 'btn-gold'}" data-action="contract-refresh" ${(!freeRefresh && state.gold < rerollFee) ? 'disabled' : ''}>
-              ${freeRefresh ? '🔄 Free Refresh' : `🔄 Reroll (${formatMoneyText(rerollFee)})`}
+              ${freeRefresh ? '🔄 Refresh' : `🔄 ${formatMoneyText(rerollFee)}`}
             </button>
           </div>
-          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;margin:4px 0 4px">
-            <span class="card-sub">${nextR ? `Next: <strong>Rank ${nextR.rank} ${nextR.name}</strong> (${nextR.perk})` : '★ <strong>Max Guild Rank Achieved!</strong>'}</span>
-            <span class="card-sub"><strong>${rankInfo.completed}${nextR ? ` / ${nextR.req}` : ''}</strong></span>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;margin:2px 0 4px">
+            <span class="card-sub">${nextR ? `Next: <strong>Rank ${nextR.rank} ${nextR.name}</strong>` : '★ <strong>Max Guild Rank!</strong>'}</span>
+            <span class="card-sub"><strong>${rankInfo.completed}${nextR ? `/${nextR.req}` : ''}</strong>${!freeRefresh ? ` • Free in ${formatRemainSec(remRefresh)}` : ''}</span>
           </div>
-          <div class="bar-track" style="height:7px;margin-bottom:${!freeRefresh ? '6px' : '0'}">
+          <div class="bar-track" style="height:6px">
             <div class="bar-fill bar-xp" style="width:${rankPct}%"></div>
           </div>
-          ${!freeRefresh ? `<div class="card-sub">Next free board refresh in <strong>${formatRemainSec(remRefresh)}</strong>.</div>` : ''}
         </div>
-        ${cardsHtml}
+        ${activeBoxHtml}
+        ${availBoxHtml}
       </div>
     `;
   }
@@ -1433,7 +1498,7 @@ window.Eldervale = window.Eldervale || {};
       const qualPct = Math.round(curArtQual * 100);
       const qualNote = curArtQual > savedQual && savedQual > 0
         ? ` (Reforge from +${Math.round(savedQual * 100)}%!)`
-        : curArtQual >= 0.30 ? ' (Max)' : ' (max +30%)';
+        : curArtQual >= 0.20 ? ' (Max)' : ' (max +20%)';
       bonusRows.push(`<div class="breakdown-row"><span>🔨 Artisan Quality (Lv.${artLvlNow})</span><strong class="${qualPct > 0 ? 'text-pos' : ''}">+${qualPct}% Stats<span class="card-sub">${qualNote}</span></strong></div>`);
       bonusRows.push(`<div class="breakdown-row"><span>⚔️ ATK Masterwork (+15%)</span><strong>${isMw ? '★ Already Masterwork!' : pctStr(b.masterworkChance)}</strong></div>`);
       bonusRows.push(`<div class="breakdown-row"><span>💪 STR Bonus Gear Power</span><strong>+${b.craftGearPowerBonus} Pwr</strong></div>`);
@@ -3116,36 +3181,18 @@ window.Eldervale = window.Eldervale || {};
       }
     }
 
-    if (maxX < minX || maxY < minY) {
-      minX = 0; maxX = cols - 1; minY = 0; maxY = rows - 1;
-    }
-
-    // Always center the grid around the player's current room (curX, curY)
-    const [curX, curY] = (run.currentKey || '0,0').split(',').map(Number);
-    const radX = Math.max(1, Math.max(curX - minX, maxX - curX));
-    const radY = Math.max(1, Math.max(curY - minY, maxY - curY));
-    const viewMinX = curX - radX;
-    const viewMaxX = curX + radX;
-    const viewMinY = curY - radY;
-    const viewMaxY = curY + radY;
-
-    const visCols = viewMaxX - viewMinX + 1;
-    const visRows = viewMaxY - viewMinY + 1;
-    const gap = visCols >= 7 || visRows >= 7 ? 3 : 4;
-    const maxW = compact ? 228 : 340;
-    const maxH = compact ? 108 : 236;
-    const minCell = compact ? 24 : 36;
-    const maxCell = compact ? 44 : 52;
-    const cellByW = Math.floor((maxW - (visCols - 1) * gap) / visCols);
-    const cellByH = Math.floor((maxH - (visRows - 1) * gap) / visRows);
-    const cellPx = Math.max(minCell, Math.min(maxCell, cellByW, cellByH));
-    const cellFont = Math.max(11, Math.round(cellPx * 0.44));
+    // Fixed cell size so tiles NEVER jump or resize when walking around the dungeon!
+    const visCols = cols;
+    const visRows = rows;
+    const gap = compact ? 4 : 7;
+    const cellPx = compact ? 34 : 70;
+    const cellFont = compact ? 14 : 26;
 
     const cells = [];
-    for (let y = viewMinY; y <= viewMaxY; y++) {
-      for (let x = viewMinX; x <= viewMaxX; x++) {
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
         const key = `${x},${y}`;
-        const room = (x >= 0 && x < cols && y >= 0 && y < rows) ? rooms[key] : null;
+        const room = rooms[key];
         if (!room || !visibleKeys.has(key)) {
           cells.push(`<div class="map-cell void"></div>`);
           continue;
@@ -3165,12 +3212,35 @@ window.Eldervale = window.Eldervale || {};
         }
         if (isCurrent) classes.push('current');
 
+        let lockedKeyDef = null;
+        let lockedKeyHeld = false;
+        if (!room.explored) {
+          for (const d of Object.values(room.doors || {})) {
+            if (rooms[d.toKey] && rooms[d.toKey].explored && d.ref && !d.ref.unlocked && d.ref.type === 'key' && d.ref.keyId) {
+              lockedKeyDef = DH.Data.KEY_BY_ID[d.ref.keyId] || null;
+              lockedKeyHeld = !!(lockedKeyDef && run.keys && run.keys.includes(d.ref.keyId));
+              break;
+            }
+          }
+          if (lockedKeyDef) {
+            classes.push('key-gated');
+            if (lockedKeyHeld) classes.push('key-ready');
+          }
+        }
+
         const hasKey = room.explored && room.loot && room.loot.some((l) => l.type === 'key');
         const hasAlive = room.explored && room.monsters && room.monsters.some((m) => m.hp > 0);
         const hasLoot = room.explored && !hasAlive && room.loot && room.loot.length > 0;
         const hasNodes = room.explored && room.nodes && room.nodes.some((n) => n.charges > 0);
 
-        let symbol = !room.explored ? '?'
+        const keyIconSvg = lockedKeyDef
+          ? `<svg class="map-key-svg" viewBox="0 0 24 24" fill="none" stroke="${lockedKeyDef.color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4.5" fill="${lockedKeyDef.color}" fill-opacity="0.28"/><path d="M11.5 11.5L20 3"/><path d="M17 6l3 3"/><path d="M14.5 8.5l2.5 2.5"/></svg>`
+          : '';
+
+        let symbol = !room.explored
+          ? (lockedKeyDef
+              ? `<span class="map-key-req" title="${esc(lockedKeyDef.name)} (${lockedKeyHeld ? 'Held' : 'Needed'})">${keyIconSvg}<span class="map-key-tag" style="color:${lockedKeyDef.color}">${lockedKeyDef.shortName}${lockedKeyHeld ? ' 🔓' : ''}</span></span>`
+              : '?')
           : room.kind === 'home' ? '🏠'
           : room.kind === 'boss' ? (run.bossDefeated ? '🏆' : '💀')
           : room.kind === 'puzzle' ? (room.puzzle && room.puzzle.solved ? (hasLoot ? '✨' : hasNodes ? '⛏️' : '✓') : '🧩')
@@ -3184,7 +3254,10 @@ window.Eldervale = window.Eldervale || {};
         if (room.explored) {
           for (const dirKey of Object.keys(room.doors)) {
             const dRef = room.doors[dirKey].ref;
-            pips += `<span class="door-pip ${dirKey} ${dRef.unlocked ? 'open' : dRef.type}"></span>`;
+            const kStyle = (!dRef.unlocked && dRef.type === 'key' && dRef.keyId && DH.Data.KEY_BY_ID[dRef.keyId])
+              ? ` style="background:${DH.Data.KEY_BY_ID[dRef.keyId].color};box-shadow:0 0 6px ${DH.Data.KEY_BY_ID[dRef.keyId].color}"`
+              : '';
+            pips += `<span class="door-pip ${dirKey} ${dRef.unlocked ? 'open' : dRef.type}"${kStyle}></span>`;
           }
         }
 
@@ -3201,8 +3274,10 @@ window.Eldervale = window.Eldervale || {};
     return `
       <div class="minimap-wrap">
         <div class="minimap-viewport">
-          <div class="minimap-grid" style="grid-template-columns: repeat(${visCols}, auto);--cell-px:${cellPx}px;--cell-font:${cellFont}px;--map-gap:${gap}px;">
-            ${cells.join('')}
+          <div class="minimap-pad-stage">
+            <div class="minimap-grid" style="grid-template-columns: repeat(${visCols}, auto);--cell-px:${cellPx}px;--cell-font:${cellFont}px;--map-gap:${gap}px;">
+              ${cells.join('')}
+            </div>
           </div>
         </div>
         <div class="map-legend">
@@ -3239,24 +3314,28 @@ window.Eldervale = window.Eldervale || {};
     if (run.pgsKey === room.key) badges.push(`<span class="badge" style="color:#38bdf8">🌀 Waystone</span>`);
 
     let bodyHtml = '';
+    let lootHtml = '';
     if (room.kind === 'home') bodyHtml = renderHomeRoomBody(run);
-    else if (room.kind === 'puzzle') bodyHtml = renderPuzzleBody(room) + renderRoomLoot(room);
-    else bodyHtml = renderCombatBody(run, room) + renderRoomLoot(room);
+    else if (room.kind === 'puzzle') {
+      bodyHtml = renderPuzzleBody(room);
+      lootHtml = renderRoomLoot(room);
+    } else {
+      bodyHtml = renderCombatBody(run, room);
+      lootHtml = renderRoomLoot(room);
+    }
 
     const gatherCardHtml = renderRoomGatheringCard(run, room);
 
     let bossCompleteHtml = '';
     if (room.kind === 'boss' && run.bossDefeated) {
       bossCompleteHtml = `
-        <div class="card card-themed" style="margin-top:10px;border-color:#10b981">
-          <div class="card-header">
-            <div class="card-title">🏆 Floor ${run.floor} Boss Vanquished!</div>
-            <span class="badge badge-clear">Peddler Arrived</span>
-          </div>
-          <div class="card-sub" style="margin-bottom:8px">Finish the floor to stash all gathered materials & Dungeon reagents, convert Dungeon Coins to Gold, and claim Expedition XP & 20% Tokens!</div>
-          <div style="display:flex;gap:7px">
+        <div class="chamber-cleared-stage boss-vanquished-stage">
+          <div class="chamber-cleared-emblem is-victory">🏆</div>
+          <div class="chamber-cleared-title" style="color:#E8C068">Floor ${run.floor} Boss Vanquished!</div>
+          <div class="card-sub" style="text-align:center;max-width:300px">Stash your gathered materials &amp; rare reagents, claim Expedition XP &amp; 20% Tokens, or trade with the Peddler.</div>
+          <div style="display:flex;gap:8px;width:100%;margin-top:6px">
             <button class="btn btn-sm" data-action="open-smuggler-sheet" style="flex:1">🧔 Peddler</button>
-            <button class="btn btn-success" data-action="finish-floor" style="flex:1.6">✨ Finish & Stash Loot</button>
+            <button class="btn btn-success" data-action="finish-floor" style="flex:1.6">✨ Finish &amp; Stash Loot</button>
           </div>
         </div>
       `;
@@ -3273,11 +3352,8 @@ window.Eldervale = window.Eldervale || {};
       tickerRightHtml = `<span class="room-ticker-pill is-danger">🚨 Counter!</span>`;
     } else if (aliveCount > 0) {
       tickerRightHtml = `<span class="room-ticker-pill is-combat">⚔️ ${aliveCount} ${aliveCount === 1 ? 'Enemy' : 'Enemies'}</span>`;
-    } else if (lootCount > 0 || nodeCount > 0) {
-      const parts = [];
-      if (lootCount > 0) parts.push(`<button class="btn btn-xs btn-gold room-ticker-loot ${isFreshLoot ? 'is-beam' : ''}" data-action="loot-all">✨ Loot (${lootCount})</button>`);
-      if (nodeCount > 0) parts.push(`<span class="room-ticker-pill is-node">⛏️ ${nodeCount}</span>`);
-      tickerRightHtml = parts.join('');
+    } else if (nodeCount > 0) {
+      tickerRightHtml = `<span class="room-ticker-pill is-node">⛏️ ${nodeCount}</span>`;
     } else if (room.kind === 'home') {
       tickerRightHtml = `<span class="room-ticker-pill is-safe">🏠 Rested</span>`;
     }
@@ -3299,6 +3375,7 @@ window.Eldervale = window.Eldervale || {};
             ${bossCompleteHtml}
           </div>
           ${gatherCardHtml}
+          ${lootHtml}
         </div>
 
         <div class="room-bottom-dock">
@@ -3335,7 +3412,28 @@ window.Eldervale = window.Eldervale || {};
   function renderCombatBody(run, room) {
     const alive = room.monsters.filter((m) => m.hp > 0);
     if (alive.length === 0) {
-      return room.kind === 'boss' ? '' : `<div class="empty-state" style="padding:8px">✨ Chamber cleared. Gather nodes, collect loot, or open a door!</div>`;
+      if (room.kind === 'boss') return '';
+      const theme = DH.Data.getThemeForFloor(run.floor);
+      const lootCnt = (room.loot && room.loot.length) || 0;
+      const nodeCnt = (room.nodes && room.nodes.filter((n) => n.charges > 0).length) || 0;
+      const openDoors = Object.values(room.doors || {}).filter((d) => d.ref && d.ref.unlocked).length;
+      const subTxt = lootCnt > 0
+        ? 'Collect your drops below or check for gathering nodes.'
+        : nodeCnt > 0
+          ? 'All enemies vanquished — harvest the nodes below or move on.'
+          : 'All clear! Open the Map to advance to the next chamber.';
+      return `
+        <div class="chamber-cleared-stage">
+          <div class="chamber-cleared-emblem">${theme.icon}</div>
+          <div class="chamber-cleared-title">✓ Chamber Cleared</div>
+          <div class="card-sub" style="text-align:center">${subTxt}</div>
+          <div class="chamber-cleared-pills">
+            ${lootCnt > 0 ? `<span class="badge chip-gold">✨ ${lootCnt} Loot</span>` : ''}
+            ${nodeCnt > 0 ? `<span class="badge">⛏️ ${nodeCnt} ${nodeCnt === 1 ? 'Node' : 'Nodes'}</span>` : ''}
+            <span class="badge">🚪 ${openDoors} Open</span>
+          </div>
+        </div>
+      `;
     }
     const m = DH.Combat.getActiveTarget(run) || alive[0];
     const pStats = DH.Combat.getPlayerStats(run);
@@ -3365,15 +3463,22 @@ window.Eldervale = window.Eldervale || {};
     const maxCd = m.attackMaxCd || (m.isBoss ? DH.Balance.combat.bossAttackIntervalSec : DH.Balance.combat.mobAttackIntervalSec);
     const foeSwingPct = m.stunTimer > 0 ? 0 : Math.max(0, Math.min(100, (1 - (m.attackCd || 0) / Math.max(0.1, maxCd)) * 100));
     const foeTri = DH.Combat.styleMultiplier(pStats.style, m.style);
-    const triDot = foeTri > 1
-      ? `<span class="text-pos" title="Your style is strong here">▲</span>`
+    const triBadge = foeTri > 1
+      ? `<span class="badge badge-clear">▲ Strong</span>`
       : foeTri < 1
-        ? `<span class="text-neg" title="Your style is weak here">▼</span>`
-        : '';
+        ? `<span class="badge badge-boss">▼ Weak</span>`
+        : `<span class="badge">= Neutral</span>`;
     const statusTags = [];
     if (m.stunTimer > 0) statusTags.push(`💫 Stunned`);
     if (m.vulnerableTimer > 0) statusTags.push(`🎯 +40% Vuln`);
     if (m.weakenTimer > 0) statusTags.push(`🛡️ Weakened`);
+
+    const enemyRawMaxHit = Math.max(1, Math.round((m.maxHit || 12) * (m.weakenTimer > 0 ? 0.75 : 1)));
+    const enemyMitMaxHit = Math.max(1, Math.round(enemyRawMaxHit * (1 - (pStats.dmgReduction || 0))));
+    const enemyHitPct = Math.round((1 - (pStats.dodgeChance || 0)) * 100);
+    const yourHitPct = Math.round((pStats.hitChance || 0.75) * 100);
+    const yourDrPct = Math.round((pStats.dmgReduction || 0) * 100);
+    const yourEstMax = Math.max(1, Math.round((pStats.power || 10) * foeTri * (m.vulnerableTimer > 0 ? 1.4 : 1)));
 
     const mechAlert = m.isBoss && m.mechanicActive
       ? `<div class="boss-mechanic-alert">
@@ -3384,33 +3489,58 @@ window.Eldervale = window.Eldervale || {};
       : '';
 
     const singleCard = `
-      <div class="enemy-card targeted single-enemy-card ${m.isBoss ? 'boss-card' : ''}" data-action="target-enemy" data-uid="${m.uid}">
-        <div class="enemy-top">
-          <div class="enemy-avatar">${m.icon}</div>
-          <div class="enemy-info">
-            <div class="enemy-name-row">
-              <span class="enemy-name">${m.isBoss ? '👑 ' : ''}${esc(m.name)}</span>
-              <span class="enemy-lv">${styleIcons[m.style] || ''} Lv.${m.level} • ${m.style.toUpperCase()} ${triDot}</span>
+      <div class="melvor-enemy-box ${m.isBoss ? 'is-boss' : ''}" data-action="target-enemy" data-uid="${m.uid}">
+        <div class="melvor-top-bars">
+          <div class="melvor-bar-col">
+            <div class="bar-track" style="height:12px">
+              <div id="enemy-hp-fill-${m.uid}" class="bar-fill ${m.isBoss ? 'bar-boss' : 'bar-enemy'}" style="width:${hpPct.toFixed(1)}%"></div>
             </div>
-            <div class="bar-wrap" style="margin-top:5px">
-              <div class="bar-meta">
-                <span>${statusTags.join(' • ') || (totalCount > 1 ? `Enemy ${defeatedCount + 1} of ${totalCount}` : '🎯 Engaging')}</span>
-                <span id="enemy-hp-txt-${m.uid}">${Math.ceil(m.hp)} / ${m.maxHp}</span>
-              </div>
-              <div class="bar-track" style="height:14px">
-                <div id="enemy-hp-fill-${m.uid}" class="bar-fill ${m.isBoss ? 'bar-boss' : 'bar-enemy'}" style="width:${hpPct.toFixed(1)}%"></div>
-              </div>
-              <div class="bar-track" style="height:4px;margin-top:4px;opacity:0.85">
-                <div id="enemy-atk-fill-${m.uid}" class="bar-fill bar-enemy-swing" style="width:${foeSwingPct.toFixed(1)}%"></div>
-              </div>
+            <div class="melvor-bar-lbl"><span>❤️</span> <strong id="enemy-hp-txt-${m.uid}">${Math.ceil(m.hp)} / ${m.maxHp}</strong></div>
+          </div>
+          <div class="melvor-bar-col">
+            <div class="bar-track" style="height:12px">
+              <div id="enemy-atk-fill-${m.uid}" class="bar-fill bar-enemy-swing" style="width:${foeSwingPct.toFixed(1)}%"></div>
             </div>
+            <div class="melvor-bar-lbl"><span>⏱</span> Attack: <strong>${maxCd.toFixed(1)}s</strong></div>
           </div>
         </div>
-        ${mechAlert}
+
+        <div class="melvor-name-banner">
+          <span class="melvor-name-title">${styleIcons[m.style] || '⚔️'} ${m.isBoss ? '👑 ' : ''}${esc(m.name)} <span class="card-sub">Lv.${m.level}</span></span>
+          ${triBadge}
+        </div>
+
+        <div class="melvor-stage">
+          <div class="melvor-avatar-wrap">
+            <div class="melvor-avatar"><span class="melvor-avatar-ring" aria-hidden="true"></span>${m.icon}</div>
+            <div class="melvor-stage-sub">${statusTags.join(' • ') || (m.isBoss ? 'Boss Encounter' : (totalCount > 1 ? `Enemy ${defeatedCount + 1} of ${totalCount}` : 'Engaging'))}</div>
+          </div>
+          ${mechAlert}
+          ${roomProgressHtml}
+        </div>
+
+        <button class="btn btn-xs melvor-drops-btn btn-block" data-action="view-enemy-drops" data-uid="${m.uid}">
+          🎁 View Monster Drops
+        </button>
+
+        <div class="melvor-stats-grid">
+          <div class="melvor-stat-panel">
+            <div class="melvor-stat-head">Offensive Stats</div>
+            <div class="melvor-stat-row"><span>Style</span><strong>${styleIcons[m.style] || ''} ${m.style.toUpperCase()}</strong></div>
+            <div class="melvor-stat-row"><span>Max Hit</span><strong class="text-neg">1–${enemyMitMaxHit}</strong></div>
+            <div class="melvor-stat-row"><span>Hit Chance</span><strong>${enemyHitPct}%</strong></div>
+          </div>
+          <div class="melvor-stat-panel">
+            <div class="melvor-stat-head">Matchup &amp; Defense</div>
+            <div class="melvor-stat-row"><span>Your Hit %</span><strong class="text-pos">${yourHitPct}%</strong></div>
+            <div class="melvor-stat-row"><span>Your Max</span><strong class="text-pos">${yourEstMax}</strong></div>
+            <div class="melvor-stat-row"><span>Your DR</span><strong>${yourDrPct}%</strong></div>
+          </div>
+        </div>
       </div>
     `;
 
-    return `<div class="entity-list" id="live-enemies" data-struct="${esc(getCombatStructKey(room))}">${roomProgressHtml}${singleCard}</div>`;
+    return `<div class="entity-list" id="live-enemies" data-struct="${esc(getCombatStructKey(room))}">${singleCard}</div>`;
   }
 
   function renderRoomLoot(room) {
@@ -3443,6 +3573,9 @@ window.Eldervale = window.Eldervale || {};
   }
 
   function renderRoomGatheringCard(run, room) {
+    // Combat State Lockout: hide Gathering Nodes while any monster in the room is still alive
+    const hasAlive = !!(room && room.monsters && room.monsters.some((m) => m.hp > 0));
+    if (hasAlive) return '';
     const nodes = room && room.nodes ? room.nodes.filter((n) => n.charges > 0) : [];
     if (nodes.length === 0 && !run.activeGather) return '';
 
@@ -3505,28 +3638,29 @@ window.Eldervale = window.Eldervale || {};
 
   function renderDoorsPad(run, room) {
     const dirMeta = [
-      { key: 'n', label: 'North', arrow: '⬆️', posCls: 'compass-n' },
-      { key: 'w', label: 'West', arrow: '⬅️', posCls: 'compass-w' },
-      { key: 'e', label: 'East', arrow: '➡️', posCls: 'compass-e' },
-      { key: 's', label: 'South', arrow: '⬇️', posCls: 'compass-s' },
+      { key: 'n', short: 'N', label: 'North', chev: '▲', posCls: 'rose-n' },
+      { key: 'w', short: 'W', label: 'West',  chev: '◀', posCls: 'rose-w' },
+      { key: 'e', short: 'E', label: 'East',  chev: '▶', posCls: 'rose-e' },
+      { key: 's', short: 'S', label: 'South', chev: '▼', posCls: 'rose-s' },
     ];
 
     const cells = dirMeta.map((dm) => {
       const entry = room.doors[dm.key];
       if (!entry) {
-        return `<button class="door-btn wall ${dm.posCls}" disabled aria-label="No ${dm.label} door"><span class="door-dir" style="color:var(--text-muted)">${dm.label[0]}</span><span class="door-req">Wall</span></button>`;
+        return `<button class="rose-btn wall ${dm.posCls}" disabled aria-label="No ${dm.label} door"><span class="rose-dir">${dm.short}</span><span class="rose-req">Wall</span></button>`;
       }
 
       const dRef = entry.ref;
       const dest = run.map.rooms[entry.toKey];
 
-      let cls = `door-btn ${dm.posCls}`;
+      let cls = `rose-btn is-open ${dm.posCls}`;
       let reqTxt = dest.explored
         ? (dest.kind === 'home' ? '🏠 Home' : dest.kind === 'boss' ? '💀 Boss' : 'Open')
-        : 'New Room';
+        : 'New';
       if (dest.kind === 'boss' && dest.explored) cls += ' leads-boss';
 
       if (!dRef.unlocked) {
+        cls = cls.replace(' is-open', '');
         if (dRef.type === 'guardian') {
           cls += ' locked-guardian';
           reqTxt = '⚔️ Guard';
@@ -3544,28 +3678,114 @@ window.Eldervale = window.Eldervale || {};
 
       return `
         <button class="${cls}" data-action="move-dir" data-dir="${dm.key}" title="${dm.label}: ${esc(reqTxt)}">
-          <span class="door-dir">${dm.arrow} ${dm.label}</span>
-          <span class="door-req">${reqTxt}</span>
+          <span class="rose-dir">${dm.chev} ${dm.short}</span>
+          <span class="rose-req">${reqTxt}</span>
         </button>
       `;
     });
 
-    const center = `
-      <div class="compass-center" aria-hidden="true">
-        <span>🧭</span>
-        <span class="compass-center-coord">(${room.x},${room.y})</span>
-      </div>
+    const hubIcon = room.kind === 'home' ? '🏠'
+      : room.kind === 'boss' ? (run.bossDefeated ? '🏆' : '💀')
+      : room.kind === 'puzzle' ? '🧩'
+      : '🧭';
+
+    const roseSvg = `
+      <svg class="compass-rose-svg" viewBox="0 0 240 240" aria-hidden="true">
+        <defs>
+          <radialGradient id="roseBg" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#22303D" stop-opacity="0.95"/>
+            <stop offset="72%" stop-color="#141C24" stop-opacity="0.96"/>
+            <stop offset="100%" stop-color="#0D1218" stop-opacity="0.98"/>
+          </radialGradient>
+          <linearGradient id="roseBronze" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#D4A657"/>
+            <stop offset="50%" stop-color="#8A6432"/>
+            <stop offset="100%" stop-color="#5A4020"/>
+          </linearGradient>
+        </defs>
+        <!-- Outer forged bezel -->
+        <circle cx="120" cy="120" r="115" fill="url(#roseBg)" stroke="url(#roseBronze)" stroke-width="2.2"/>
+        <circle cx="120" cy="120" r="106" fill="none" stroke="rgba(122,212,240,0.22)" stroke-width="1" stroke-dasharray="3 5"/>
+        <!-- Minor diagonal rose points (NE, SE, SW, NW) -->
+        <g opacity="0.72">
+          <polygon points="120,120 182,58 134,120" fill="#8C6B3B"/>
+          <polygon points="120,120 182,58 120,106" fill="#4E5F70"/>
+          <polygon points="120,120 182,182 120,134" fill="#8C6B3B"/>
+          <polygon points="120,120 182,182 134,120" fill="#4E5F70"/>
+          <polygon points="120,120 58,182 106,120" fill="#8C6B3B"/>
+          <polygon points="120,120 58,182 120,134" fill="#4E5F70"/>
+          <polygon points="120,120 58,58 120,106" fill="#8C6B3B"/>
+          <polygon points="120,120 58,58 106,120" fill="#4E5F70"/>
+        </g>
+        <!-- Major cardinal rose needles behind buttons -->
+        <g opacity="0.55">
+          <polygon points="120,12 132,120 120,120" fill="#7AD4F0"/>
+          <polygon points="120,12 108,120 120,120" fill="#3B5368"/>
+          <polygon points="228,120 120,132 120,120" fill="#D4A657"/>
+          <polygon points="228,120 120,108 120,120" fill="#5A4528"/>
+          <polygon points="120,228 108,120 120,120" fill="#D4A657"/>
+          <polygon points="120,228 132,120 120,120" fill="#5A4528"/>
+          <polygon points="12,120 120,108 120,120" fill="#D4A657"/>
+          <polygon points="12,120 120,132 120,120" fill="#5A4528"/>
+        </g>
+        <!-- Subtle intercardinal labels -->
+        <g fill="#8A9BA8" font-size="8" font-weight="700" text-anchor="middle" opacity="0.65">
+          <text x="188" y="55">NE</text>
+          <text x="188" y="191">SE</text>
+          <text x="52" y="191">SW</text>
+          <text x="52" y="55">NW</text>
+        </g>
+        <!-- Inner ring -->
+        <circle cx="120" cy="120" r="34" fill="none" stroke="url(#roseBronze)" stroke-width="1.5" opacity="0.85"/>
+      </svg>
     `;
+
+    const state = DH.State.get();
+    const tpCharges = run.teleportCharges || 0;
+    const maxTp = DH.State.getMaxTeleportCharges();
+    const dropFree = !run.freePgsUsed || !!state.rewards.gatestone_pouch;
+    const canDropWs = dropFree || tpCharges >= 1;
+    const canTpWs = !!(run.pgsKey && run.pgsKey !== run.currentKey && tpCharges >= 1);
+    const atHome = run.currentKey === run.map.homeKey;
 
     return `
       <div>
-        <div class="card-title" style="margin-bottom:6px">🧭 Navigation</div>
-        <div class="compass-grid">
-          ${cells[0]}
-          ${cells[1]}
-          ${center}
-          ${cells[2]}
-          ${cells[3]}
+        <div class="card-header" style="margin-bottom:5px">
+          <div class="card-title">🧭 Compass Rose</div>
+          <span class="chip chip-accent">🌀 ${tpCharges}/${maxTp} Charges</span>
+        </div>
+        <div class="compass-rose-stage">
+          <button class="rose-corner rc-nw" data-action="pgs-drop" ${!canDropWs ? 'disabled' : ''} title="Drop Waystone in this room">
+            <span class="rc-ic">🌀</span>
+            <span class="rc-lbl">Drop WS</span>
+            <span class="rc-sub">${dropFree ? 'Free' : '1 chg'}</span>
+          </button>
+          <button class="rose-corner rc-ne ${canTpWs ? 'is-ready' : ''}" data-action="pgs" ${!canTpWs ? 'disabled' : ''} title="Teleport to Waystone">
+            <span class="rc-ic">⚡</span>
+            <span class="rc-lbl">TP WS</span>
+            <span class="rc-sub">${run.pgsKey ? '1 chg' : 'None'}</span>
+          </button>
+          <button class="rose-corner rc-sw ${!atHome ? 'is-ready' : ''}" data-action="home-tp" ${atHome ? 'disabled' : ''} title="Free Teleport to Home Room">
+            <span class="rc-ic">🏠</span>
+            <span class="rc-lbl">Home TP</span>
+            <span class="rc-sub">Free</span>
+          </button>
+          <button class="rose-corner rc-se" data-action="open-keys" title="View Dungeon Key Pouch">
+            <span class="rc-ic">🔑</span>
+            <span class="rc-lbl">Keys</span>
+            <span class="rc-sub">${run.keys.length} held</span>
+          </button>
+          <div class="compass-rose-wrap">
+            ${roseSvg}
+            ${cells[0]}
+            ${cells[1]}
+            <div class="rose-hub" aria-hidden="true">
+              <span class="rose-hub-ic">${hubIcon}</span>
+              <span class="rose-hub-coord">(${room.x},${room.y})</span>
+            </div>
+            ${cells[2]}
+            ${cells[3]}
+          </div>
         </div>
       </div>
     `;
@@ -3677,29 +3897,19 @@ window.Eldervale = window.Eldervale || {};
   }
 
   function renderRunMapTab(run) {
-    const state = DH.State.get();
     const room = run.map.rooms[run.currentKey];
     const explored = Object.values(run.map.rooms).filter((r) => r.explored).length;
     return `
-      <div class="card">
-        <div class="card-header">
-          <div class="card-title">🗺️ Floor ${run.floor} Grid (${run.map.cols}×${run.map.rows})</div>
-          <span class="chip chip-accent">${explored}/${run.map.roomCount}</span>
+      <div class="map-tab-shell">
+        <div class="card map-grid-card">
+          <div class="card-header" style="margin-bottom:6px">
+            <div class="card-title">🗺️ Floor ${run.floor} Grid (${run.map.cols}×${run.map.rows})</div>
+            <span class="chip chip-accent">${explored}/${run.map.roomCount}</span>
+          </div>
+          ${renderMinimap(run, false)}
         </div>
-        ${renderMinimap(run, false)}
-      </div>
-      <div class="card" style="padding:10px">
-        ${renderDoorsPad(run, room)}
-      </div>
-      <div class="card">
-        <div class="card-header">
-          <div class="card-title">🧭 Travel &amp; Waystone</div>
-          <span class="chip chip-accent">🌀 ${run.teleportCharges || 0}/${DH.State.getMaxTeleportCharges()} Charges</span>
-        </div>
-        <div class="seg-row">
-          <button class="btn btn-sm" data-action="pgs-drop">🌀 Drop WS${run.freePgsUsed && !state.rewards.gatestone_pouch ? ' (1)' : ' (Free)'}</button>
-          ${run.pgsKey && run.pgsKey !== run.currentKey ? `<button class="btn btn-sm btn-primary" data-action="pgs" ${(run.teleportCharges || 0) < 1 ? 'disabled' : ''}>🌀 TP WS (1)</button>` : ''}
-          <button class="btn btn-sm" data-action="home-tp" ${run.currentKey === run.map.homeKey ? 'disabled' : ''}>🏠 Home TP</button>
+        <div class="card map-rose-card">
+          ${renderDoorsPad(run, room)}
         </div>
       </div>
     `;
@@ -4117,6 +4327,7 @@ window.Eldervale = window.Eldervale || {};
     const theme = state.run ? DH.Data.getThemeForFloor(state.run.floor) : DH.Data.getThemeForFloor(state.setup.floor);
     document.body.setAttribute('data-theme', theme.id);
     document.body.setAttribute('data-mode', (state.settings && state.settings.themeMode) || 'night');
+    document.body.classList.toggle('in-dungeon', !!state.run);
 
     // First-launch Create Your Hero flow (brand-new saves only)
     if (!state.hero || !state.hero.created) {
@@ -4149,7 +4360,7 @@ window.Eldervale = window.Eldervale || {};
 
     const isSplit = Boolean(
       !state.run ||
-      (state.run && (state.ui.runTab === 'room' || state.ui.runTab === 'bag' || state.ui.runTab === 'stats'))
+      (state.run && (state.ui.runTab === 'room' || state.ui.runTab === 'map' || state.ui.runTab === 'bag' || state.ui.runTab === 'stats'))
     );
     el.main.classList.toggle('is-split', isSplit);
 
@@ -4162,8 +4373,10 @@ window.Eldervale = window.Eldervale || {};
     const mapVp = el.main.querySelector('.minimap-viewport');
     const curCell = mapVp ? mapVp.querySelector('.map-cell.current') : null;
     if (mapVp && curCell) {
-      mapVp.scrollLeft = Math.max(0, curCell.offsetLeft - (mapVp.clientWidth - curCell.offsetWidth) / 2);
-      mapVp.scrollTop = Math.max(0, curCell.offsetTop - (mapVp.clientHeight - curCell.offsetHeight) / 2);
+      const vpRect = mapVp.getBoundingClientRect();
+      const cRect = curCell.getBoundingClientRect();
+      mapVp.scrollLeft += (cRect.left + cRect.width / 2) - (vpRect.left + vpRect.width / 2);
+      mapVp.scrollTop += (cRect.top + cRect.height / 2) - (vpRect.top + vpRect.height / 2);
     }
 
     el.main.scrollTop = prevScroll;
@@ -4234,23 +4447,79 @@ window.Eldervale = window.Eldervale || {};
     const manaFill = document.getElementById('live-mana-fill');
     const healBtn = document.getElementById('live-heal-btn');
 
+    const nowLive = Date.now();
+    const syncQuadCd = (btnId, fillId, count, cdUntil, cdTotal) => {
+      const btn = document.getElementById(btnId);
+      if (!btn) return;
+      const remMs = cdUntil ? Math.max(0, cdUntil - nowLive) : 0;
+      const onCd = remMs > 0;
+      btn.disabled = count <= 0 || onCd;
+      btn.classList.toggle('is-ready', count > 0 && !onCd);
+      const cntEl = btn.querySelector('.act-cnt');
+      if (cntEl) cntEl.textContent = onCd ? `${(remMs / 1000).toFixed(1)}s` : String(count);
+      const fill = document.getElementById(fillId);
+      if (fill) {
+        if (onCd) {
+          const pct = Math.max(0, Math.min(1, 1 - remMs / Math.max(1, cdTotal || 3000)));
+          fill.style.width = `${(pct * 100).toFixed(1)}%`;
+          fill.style.background = pct < 0.45 ? '#ef4444' : pct < 0.85 ? '#eab308' : '#22c55e';
+          fill.style.opacity = '1';
+        } else {
+          fill.style.width = '0%';
+          fill.style.opacity = '0';
+        }
+      }
+    };
+
     if (healBtn) {
       let healCount = 0;
+      let mealCount = 0;
+      let manaCount = 0;
       for (const id of Object.keys(run.bag || {})) {
         const it = DH.Data.ITEMS[id];
-        if (it && (it.effect === 'heal' || it.effect === 'rejuv')) healCount += run.bag[id];
+        if (!it) continue;
+        if (it.effect === 'heal' || it.effect === 'rejuv') healCount += run.bag[id];
+        if (it.category === 'food') mealCount += run.bag[id];
+        if (it.effect === 'mana') manaCount += run.bag[id];
       }
-      const cntEl = healBtn.querySelector('.act-cnt');
-      if (cntEl) cntEl.textContent = String(healCount);
-      else healBtn.textContent = `🧪 Heal (${healCount})`;
-      healBtn.disabled = healCount <= 0;
+      syncQuadCd('live-heal-btn', 'live-heal-cd-fill', healCount, run.healCdUntil, run.healCdTotal);
+      syncQuadCd('live-meal-btn', 'live-meal-cd-fill', mealCount, run.mealCdUntil, run.mealCdTotal);
+      syncQuadCd('live-mana-btn', 'live-mana-cd-fill', manaCount, run.manaCdUntil, run.manaCdTotal);
     }
     const specBtn = document.getElementById('live-special-btn');
     if (specBtn) {
       const curR = run.map && run.map.rooms[run.currentKey];
       const hasAlive = !!(curR && curR.monsters && curR.monsters.some((m) => m.hp > 0));
-      const cdReady = !run.specialCdUntil || Date.now() >= run.specialCdUntil;
-      specBtn.disabled = !(hasAlive && run.mana >= 15 && cdReady);
+      const nowMs = Date.now();
+      const remMs = run.specialCdUntil ? Math.max(0, run.specialCdUntil - nowMs) : 0;
+      const cdTotal = run.specialCdTotal || 2500;
+      const cdReady = remMs <= 0;
+      const canUse = hasAlive && run.mana >= 15 && cdReady;
+      specBtn.disabled = !canUse;
+      specBtn.classList.toggle('is-charged', canUse);
+
+      const ring = document.getElementById('live-special-ring');
+      const costEl = document.getElementById('live-special-cost');
+      if (ring) {
+        const circ = 226.19;
+        if (!cdReady) {
+          const pct = Math.max(0, Math.min(1, 1 - remMs / cdTotal));
+          ring.style.strokeDashoffset = (circ * (1 - pct)).toFixed(2);
+          // Smooth Red (0%) -> Yellow (50%) -> Green (100%)
+          ring.style.stroke = pct < 0.45 ? '#ef4444' : pct < 0.85 ? '#eab308' : '#22c55e';
+          ring.style.opacity = '1';
+        } else if (canUse) {
+          ring.style.strokeDashoffset = '0';
+          ring.style.stroke = '#22c55e';
+          ring.style.opacity = '0.9';
+        } else {
+          ring.style.strokeDashoffset = circ.toFixed(2);
+          ring.style.opacity = '0';
+        }
+      }
+      if (costEl) {
+        costEl.textContent = !cdReady ? `${(remMs / 1000).toFixed(1)}s` : '15 MP';
+      }
     }
 
     if (hpTxt && hpFill) {
@@ -4762,8 +5031,14 @@ window.Eldervale = window.Eldervale || {};
       case 'garden-harvest-all':
         if (DH.Dungeon.harvestAllGarden()) render();
         break;
+      case 'contract-accept':
+        if (DH.Dungeon.acceptContract(target.dataset.uid)) render();
+        break;
+      case 'contract-cancel':
+        if (DH.Dungeon.cancelContract(target.dataset.uid)) render();
+        break;
       case 'contract-claim':
-        if (DH.Dungeon.claimContract(target.dataset.slot)) render();
+        if (DH.Dungeon.claimContract(target.dataset.uid)) render();
         break;
       case 'contract-refresh':
         if (DH.Dungeon.refreshContractBoard()) render();
@@ -4850,7 +5125,12 @@ window.Eldervale = window.Eldervale || {};
         const curRoom = state.run && state.run.map ? state.run.map.rooms[state.run.currentKey] : null;
         const entry = curRoom && curRoom.doors ? curRoom.doors[dir] : null;
         const dest = entry && state.run.map.rooms[entry.toKey];
-        const shouldOpenRoom = !!(dest && (!dest.explored || (dest.monsters && dest.monsters.some((m) => m.hp > 0))));
+        const shouldOpenRoom = !!(dest && (
+          !dest.explored ||
+          (dest.monsters && dest.monsters.some((m) => m.hp > 0)) ||
+          (dest.loot && dest.loot.length > 0) ||
+          (dest.kind === 'puzzle' && dest.puzzle && !dest.puzzle.solved)
+        ));
         if (DH.Dungeon.moveDirection(dir)) {
           if (shouldOpenRoom) state.ui.runTab = 'room';
           render();
@@ -4861,6 +5141,32 @@ window.Eldervale = window.Eldervale || {};
         DH.Combat.selectTarget(target.dataset.uid);
         render();
         break;
+      case 'view-enemy-drops': {
+        const runNow = DH.State.get().run;
+        const roomNow = runNow && runNow.map && runNow.map.rooms[runNow.currentKey];
+        const mob = roomNow && roomNow.monsters && roomNow.monsters.find((x) => x.uid === target.dataset.uid);
+        if (mob) {
+          const tier = DH.Generator.getTierForLevel(mob.level, roomNow.isCritPath);
+          const dt = DH.Combat.getMonsterDropTable(mob, tier);
+          const rareItem = dt.rareMat ? DH.Data.ITEMS[dt.rareMat] : null;
+          const rows = [];
+          if (rareItem) {
+            rows.push(`<div class="breakdown-row"><span>${rareItem.icon} ${rareItem.name} (${dt.rareQtyText})</span><strong class="text-pos">${Math.round(dt.rareChance * 100)}%</strong></div>`);
+          }
+          for (const entry of dt.entries) {
+            rows.push(`<div class="breakdown-row"><span>${entry.icon} ${entry.label}</span><strong>~${entry.effectivePct}%</strong></div>`);
+          }
+          if (mob.isBoss) {
+            rows.push(`<div class="breakdown-row"><span>🏆 Floor Clear Chest &amp; Expedition Tokens</span><strong class="text-pos">100%</strong></div>`);
+          }
+          const archLabel = mob.isBoss ? '👑 Boss Drop Table' : `${mob.style.toUpperCase()} Drop Table`;
+          openSheet(`🎁 ${mob.name} — Drops`, `
+            <div class="card-sub" style="margin-bottom:8px"><strong>${archLabel}</strong> • Lv.${mob.level} • ${mob.combatXp} Combat XP • Includes PER drop bonus.</div>
+            <div class="breakdown-table">${rows.join('')}</div>
+          `);
+        }
+        break;
+      }
       case 'counter-boss':
         DH.Combat.counterBossMechanic();
         render();
@@ -5013,7 +5319,12 @@ window.Eldervale = window.Eldervale || {};
         DH.Dungeon.startFloor();
         render();
         break;
+      case 'close-death-prompt':
+        closeSheet();
+        render();
+        break;
       case 'abandon-floor':
+        closeSheet();
         DH.Dungeon.exitToTown(true);
         render();
         break;
@@ -5082,6 +5393,7 @@ window.Eldervale = window.Eldervale || {};
     formatMoney,
     formatMoneyText,
     toast,
+    showDeathPrompt,
     openSheet,
     closeSheet,
   };

@@ -263,6 +263,189 @@ window.Eldervale = window.Eldervale || {};
     }
   }
 
+  // Single-source-of-truth Monster & Boss Drop Table (used by both actual loot rolls AND View Monster Drops UI!)
+  function getMonsterDropTable(enemy, tier) {
+    const t = Math.max(1, Math.min(DH.Data.TIERS.length, Number(tier) || 1));
+    const nextT = Math.min(DH.Data.TIERS.length, t + 1);
+    const td = DH.Data.TIERS[t - 1] || DH.Data.TIERS[0];
+    const nextTd = DH.Data.TIERS[nextT - 1] || td;
+    const style = (enemy && enemy.style) || 'melee';
+    const b = DH.State.getStatBonuses();
+    const bd = DH.Balance.drops;
+
+    const rareChance = Math.min(1, (enemy && enemy.isBoss ? 1.0 : bd.mobRareMatBaseChance) + b.rareDropBonus * bd.mobRareMatPerScale);
+    const tableChance = enemy && enemy.isBoss
+      ? 1.0
+      : Math.min(0.95, bd.mobLootBaseChance + b.rareDropBonus * 0.2);
+
+    const potId = t >= 4 ? 'heal_pot_2' : 'heal_pot_1';
+    const ringTier = t >= 6 ? 3 : t >= 3 ? 2 : 1;
+    const ringPool = ['ring_crit', 'ring_wealth', 'ring_gather', 'ring_artisan', 'ring_ward'].map((r) => `${r}_t${ringTier}`);
+
+    let entries = [];
+    if (enemy && enemy.isBoss) {
+      const styleGearName = style === 'ranged' ? nextTd.wood : style === 'magic' ? nextTd.cloth : nextTd.metal;
+      entries = [
+        {
+          weight: 35,
+          icon: style === 'ranged' ? '🏹' : style === 'magic' ? '🪄' : '⚔️',
+          label: `T${nextT} ${styleGearName} ${style[0].toUpperCase() + style.slice(1)} Gear (+1 Tier!)`,
+          pool: [`${style}_wep_t${nextT}`, `${style}_arm_t${nextT}`],
+          qtyMin: 1, qtyMax: 1,
+        },
+        {
+          weight: 25,
+          icon: '🌳',
+          label: `2× T${t} Tree Acorn or Herb Seeds`,
+          pool: [`seed_tree_t${t}`, `seed_herb_t${t}`],
+          qtyMin: 2, qtyMax: 2,
+        },
+        {
+          weight: 20,
+          icon: '💍',
+          label: `T${ringTier} Adventurer Ring`,
+          pool: ringPool,
+          qtyMin: 1, qtyMax: 1,
+        },
+        {
+          weight: 20,
+          icon: '💎',
+          label: '4–6× Gem Shards or 4× Law Runes',
+          pool: ['gem_shard', 'law_rune'],
+          qtyMin: 4, qtyMax: 6,
+        },
+      ];
+    } else if (style === 'ranged') {
+      entries = [
+        {
+          weight: 30,
+          icon: '🏹',
+          label: `T${t} ${td.wood} Ranged Gear`,
+          pool: [`ranged_wep_t${t}`, `ranged_arm_t${t}`, `gloves_t${t}`, `boots_t${t}`],
+          qtyMin: 1, qtyMax: 1,
+        },
+        {
+          weight: 24,
+          icon: '🌱',
+          label: `T${t} Herb or Crop Seed`,
+          pool: [`seed_herb_t${t}`, `seed_crop_t${t}`],
+          qtyMin: 1, qtyMax: 1,
+        },
+        {
+          weight: 20,
+          icon: '➶',
+          label: `12–20× T${t} Arrows`,
+          pool: [`arrows_t${t}`],
+          qtyMin: 12, qtyMax: 20,
+        },
+        {
+          weight: 16,
+          icon: '🪵',
+          label: `2–3× ${td.wood} Logs`,
+          pool: [`log_t${t}`],
+          qtyMin: 2, qtyMax: 3,
+        },
+        {
+          weight: 10,
+          icon: '🐟',
+          label: `Raw ${td.fish}`,
+          pool: [`raw_fish_t${t}`],
+          qtyMin: 1, qtyMax: 1,
+        },
+      ];
+    } else if (style === 'magic') {
+      entries = [
+        {
+          weight: 28,
+          icon: '🪄',
+          label: `T${t} ${td.cloth} Magic Gear`,
+          pool: [`magic_wep_t${t}`, `magic_arm_t${t}`, `cape_t${t}`, `neck_t${t}`],
+          qtyMin: 1, qtyMax: 1,
+        },
+        {
+          weight: 24,
+          icon: '✨',
+          label: `12–20× T${t} Battle Runes`,
+          pool: [`runes_t${t}`],
+          qtyMin: 12, qtyMax: 20,
+        },
+        {
+          weight: 20,
+          icon: '💎',
+          label: '2–3× Gem Shards',
+          pool: ['gem_shard'],
+          qtyMin: 2, qtyMax: 3,
+        },
+        {
+          weight: 16,
+          icon: '🌀',
+          label: '3× Law Runes',
+          pool: ['law_rune'],
+          qtyMin: 3, qtyMax: 3,
+        },
+        {
+          weight: 12,
+          icon: '🌿',
+          label: `T${t} ${td.herb} Seed`,
+          pool: [`seed_herb_t${t}`],
+          qtyMin: 1, qtyMax: 1,
+        },
+      ];
+    } else {
+      // Melee archetype
+      entries = [
+        {
+          weight: 32,
+          icon: '⚔️',
+          label: `T${t} ${td.metal} Melee Gear`,
+          pool: [`melee_wep_t${t}`, `melee_arm_t${t}`, `head_t${t}`, `legs_t${t}`, `shield_t${t}`],
+          qtyMin: 1, qtyMax: 1,
+        },
+        {
+          weight: 24,
+          icon: '🪨',
+          label: `2–3× ${td.metal} Ore`,
+          pool: [`ore_t${t}`],
+          qtyMin: 2, qtyMax: 3,
+        },
+        {
+          weight: 20,
+          icon: '🐟',
+          label: `Raw ${td.fish}`,
+          pool: [`raw_fish_t${t}`],
+          qtyMin: 1, qtyMax: 1,
+        },
+        {
+          weight: 14,
+          icon: '🌱',
+          label: `T${t} Crop or Tree Seed`,
+          pool: [`seed_crop_t${t}`, `seed_tree_t${t}`],
+          qtyMin: 1, qtyMax: 1,
+        },
+        {
+          weight: 10,
+          icon: '🧪',
+          label: DH.Data.ITEMS[potId] ? DH.Data.ITEMS[potId].name : 'Healing Potion',
+          pool: [potId],
+          qtyMin: 1, qtyMax: 1,
+        },
+      ];
+    }
+
+    const totalWeight = entries.reduce((sum, e) => sum + e.weight, 0);
+    return {
+      tier: t,
+      rareMat: enemy && enemy.rareMat ? enemy.rareMat : null,
+      rareChance,
+      rareQtyText: enemy && enemy.isBoss ? '2–3×' : '1×',
+      tableChance,
+      entries: entries.map((e) => ({
+        ...e,
+        effectivePct: Math.max(1, Math.round(tableChance * (e.weight / totalWeight) * 100)),
+      })),
+    };
+  }
+
   function handleEnemyDeath(run, room, enemy) {
     const state = DH.State.get();
     const b = DH.State.getStatBonuses();
@@ -272,41 +455,41 @@ window.Eldervale = window.Eldervale || {};
 
     DH.State.addCombatXp(enemy.combatXp);
 
-    const bd = DH.Balance.drops;
-    const rareChance = (enemy.isBoss ? 1.0 : bd.mobRareMatBaseChance) + b.rareDropBonus * bd.mobRareMatPerScale;
-    if (enemy.rareMat && Math.random() < rareChance) {
+    const tier = DH.Generator.getTierForLevel(enemy.level, room.isCritPath);
+    const dt = getMonsterDropTable(enemy, tier);
+
+    if (dt.rareMat && Math.random() < dt.rareChance) {
       const qty = enemy.isBoss ? 2 + (Math.random() < b.rareDropBonus ? 1 : 0) : 1;
       room.loot.push({
         uid: `rare_${Math.random().toString(36).slice(2, 8)}`,
         type: 'item',
-        itemId: enemy.rareMat,
+        itemId: dt.rareMat,
         qty,
       });
     }
 
-    if (!enemy.isBoss && Math.random() < bd.mobLootBaseChance + b.rareDropBonus * 0.2) {
-      const tier = DH.Generator.getTierForLevel(enemy.level, room.isCritPath);
-      const dropRoll = Math.random();
-      let itemId;
-      if (dropRoll < 0.22) {
-        const seedKind = ['herb', 'crop', 'tree'][Math.floor(Math.random() * 3)];
-        itemId = `seed_${seedKind}_t${tier}`;
-      } else if (dropRoll < 0.44) itemId = `food_t${tier}`;
-      else if (dropRoll < 0.68) {
-        const st = ['melee', 'ranged', 'magic'][Math.floor(Math.random() * 3)];
-        const k = Math.random() < 0.55 ? 'wep' : 'arm';
-        itemId = `${st}_${k}_t${tier}`;
-      } else if (dropRoll < 0.86) {
-        const slots = ['head', 'legs', 'shield', 'gloves', 'boots', 'cape', 'neck'];
-        itemId = `${slots[Math.floor(Math.random() * slots.length)]}_t${tier}`;
-      } else if (dropRoll < 0.94) itemId = 'heal_pot_1';
-      else itemId = 'law_rune';
+    if (Math.random() < dt.tableChance && dt.entries.length > 0) {
+      const totalW = dt.entries.reduce((s, e) => s + e.weight, 0);
+      let roll = Math.random() * totalW;
+      let picked = dt.entries[0];
+      for (const e of dt.entries) {
+        roll -= e.weight;
+        if (roll <= 0) {
+          picked = e;
+          break;
+        }
+      }
+      const validPool = picked.pool.filter((id) => DH.Data.ITEMS[id]);
+      const itemId = validPool[Math.floor(Math.random() * validPool.length)] || 'heal_pot_1';
+      const qty = picked.qtyMin === picked.qtyMax
+        ? picked.qtyMin
+        : picked.qtyMin + Math.floor(Math.random() * (picked.qtyMax - picked.qtyMin + 1));
 
       room.loot.push({
         uid: `drop_${Math.random().toString(36).slice(2, 8)}`,
         type: 'item',
         itemId,
-        qty: itemId === 'law_rune' ? 3 : 1,
+        qty: itemId === 'law_rune' && enemy.isBoss ? 4 : qty,
       });
     }
 
@@ -349,8 +532,10 @@ window.Eldervale = window.Eldervale || {};
     }
   }
 
-  function handlePlayerDeath(run) {
+  function handlePlayerDeath(run, killer) {
     const state = DH.State.get();
+    const curRoom = getCurrentRoom(run);
+    const killerMob = killer || (curRoom && curRoom.monsters && curRoom.monsters.find((m) => m.hp > 0)) || null;
     run.deaths += 1;
     state.records.deaths += 1;
     run.inCombat = false;
@@ -363,11 +548,20 @@ window.Eldervale = window.Eldervale || {};
 
     const totalPenalty = Math.min(24, run.deaths * 6);
     if (DH.Audio) DH.Audio.play('death');
-    DH.UI.toast(
-      `💀 Safe Death! Respawned in Home Room with all gear. Floor XP penalty: -${totalPenalty}%`,
-      'danger'
-    );
     DH.State.save();
+    if (DH.UI && DH.UI.render) DH.UI.render();
+    if (DH.UI && DH.UI.showDeathPrompt) {
+      DH.UI.showDeathPrompt({
+        killerName: killerMob ? killerMob.name : 'Dungeon Foe',
+        killerIcon: killerMob ? killerMob.icon : '💀',
+        killerLevel: killerMob ? killerMob.level : run.dungeonLevel,
+        floor: run.floor,
+        deaths: run.deaths,
+        totalPenalty,
+      });
+    } else {
+      DH.UI.toast(`💀 You have fallen! Respawned in Home Room (-${totalPenalty}% Floor XP).`, 'danger');
+    }
   }
 
   function performAutoAttack(run, room, pStats) {
@@ -655,7 +849,8 @@ window.Eldervale = window.Eldervale || {};
     }
 
     run.mana = Math.max(0, run.mana - cost);
-    run.specialCdUntil = now + 2500;
+    run.specialCdTotal = 2500;
+    run.specialCdUntil = now + run.specialCdTotal;
     const pStats = getPlayerStats(run);
     const bc = DH.Balance.combat;
     const tri = styleMultiplier(pStats.style, target.style);
@@ -679,6 +874,7 @@ window.Eldervale = window.Eldervale || {};
   DH.Combat = {
     getItemEffectiveStats,
     getPlayerStats,
+    getMonsterDropTable,
     getActiveAmmo,
     styleMultiplier,
     getActiveTarget,

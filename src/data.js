@@ -443,7 +443,16 @@ window.Eldervale = window.Eldervale || {};
       });
     }
   }
-  const KEY_BY_ID = Object.fromEntries(KEYS_48.map((k) => [k.id, k]));
+  // --- 6 Reusable Color Keys (1 key opens every door of that color on the floor!) ---
+  const COLOR_KEYS = [
+    { id: 'key_crimson', name: 'Crimson Key', shortName: 'Crimson', color: '#ef4444', glyph: '🔑' },
+    { id: 'key_blue',    name: 'Blue Key',    shortName: 'Blue',    color: '#3b82f6', glyph: '🔑' },
+    { id: 'key_gold',    name: 'Gold Key',    shortName: 'Gold',    color: '#f59e0b', glyph: '🔑' },
+    { id: 'key_green',   name: 'Emerald Key', shortName: 'Emerald', color: '#10b981', glyph: '🔑' },
+    { id: 'key_purple',  name: 'Purple Key',  shortName: 'Purple',  color: '#a855f7', glyph: '🔑' },
+    { id: 'key_silver',  name: 'Silver Key',  shortName: 'Silver',  color: '#cbd5e1', glyph: '🔑' },
+  ];
+  const KEY_BY_ID = Object.fromEntries([...KEYS_48, ...COLOR_KEYS].map((k) => [k.id, k]));
 
   // --- 8 Impactful Original Tiers of Eldervale Progression (Lv.1 -> Lv.95) ---
   const TIERS = [
@@ -1307,13 +1316,14 @@ window.Eldervale = window.Eldervale || {};
     { id: 'compost_3', name: 'Arcane Mulch', icon: '✨', yieldBonus: 1.00, matQty: 6, desc: '+100% harvest yield (2×) on planted patch!' },
   ];
 
-  // --- Campfire Contract Guild Ranks (Rank 1–5, leveled by completing contracts) ---
+  // --- Campfire Contract Guild Ranks (Rank 1–6, leveled by completing contracts) ---
   const GUILD_RANKS = [
-    { rank: 1, name: 'Initiate',      req: 0,  coinBonus: 0,    refreshMin: 5, extraCache: 0, eliteChance: 0,    perk: 'Base contract rewards' },
-    { rank: 2, name: 'Runner',        req: 5,  coinBonus: 0.10, refreshMin: 5, extraCache: 0, eliteChance: 0,    perk: '+10% Contract Coins' },
-    { rank: 3, name: 'Quartermaster', req: 15, coinBonus: 0.20, refreshMin: 3, extraCache: 0, eliteChance: 0,    perk: '+20% Coins • 3m Free Refresh' },
-    { rank: 4, name: 'Warden',        req: 30, coinBonus: 0.30, refreshMin: 3, extraCache: 1, eliteChance: 0,    perk: '+30% Coins • +1 Cache Item' },
-    { rank: 5, name: 'Guildmaster',   req: 50, coinBonus: 0.45, refreshMin: 3, extraCache: 1, eliteChance: 0.25, perk: '+45% Coins • +1 Cache • 25% ★ Elite (2×)' },
+    { rank: 1, name: 'Initiate',      req: 0,  maxActive: 1, coinBonus: 0,    refreshMin: 5, extraCache: 0, eliteChance: 0,    perk: '1 Active Slot • Base rewards' },
+    { rank: 2, name: 'Scout',         req: 5,  maxActive: 1, coinBonus: 0.10, refreshMin: 5, extraCache: 0, eliteChance: 0,    perk: '+10% Contract Coins' },
+    { rank: 3, name: 'Runner',        req: 12, maxActive: 2, coinBonus: 0.15, refreshMin: 3, extraCache: 0, eliteChance: 0,    perk: '2 Active Slots • +15% Coins • 3m Refresh' },
+    { rank: 4, name: 'Quartermaster', req: 25, maxActive: 2, coinBonus: 0.25, refreshMin: 3, extraCache: 1, eliteChance: 0,    perk: '+25% Coins • +1 Cache Item' },
+    { rank: 5, name: 'Warden',        req: 45, maxActive: 3, coinBonus: 0.35, refreshMin: 3, extraCache: 1, eliteChance: 0.15, perk: '3 Active Slots • +35% Coins • 15% ★ Elite' },
+    { rank: 6, name: 'Guildmaster',   req: 75, maxActive: 3, coinBonus: 0.50, refreshMin: 3, extraCache: 2, eliteChance: 0.30, perk: '+50% Coins • +2 Cache • 30% ★ Elite (2×)' },
   ];
 
   // --- Town Market Catalog (Dynamic: stocks low-tier T1 + materials up to 2 tiers below highest unlocked!) ---
@@ -1444,7 +1454,7 @@ window.Eldervale = window.Eldervale || {};
   };
 
   DH.Data = {
-    APP_VERSION: 'v0.7.0',
+    APP_VERSION: 'v0.7.1',
     XP_TABLE,
     levelForXp,
     xpForLevel,
@@ -1460,6 +1470,7 @@ window.Eldervale = window.Eldervale || {};
     SIZES,
     COMPLEXITIES,
     KEYS_48,
+    COLOR_KEYS,
     KEY_BY_ID,
     TIERS,
     ITEM_FILTER_GROUPS,

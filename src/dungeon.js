@@ -313,9 +313,9 @@ window.Eldervale = window.Eldervale || {};
           DH.UI.toast(`🔑 Locked! Requires ${keyDef ? keyDef.name : dRef.keyId}.`, 'danger');
           return false;
         }
-        run.keys = run.keys.filter((k) => k !== dRef.keyId);
+        // Reusable Color Keys: stays in Key Pouch for the whole floor to open all matching color doors!
         dRef.unlocked = true;
-        DH.UI.toast(`🔓 Unlocked door with ${keyDef.name}!`, 'gold');
+        DH.UI.toast(`🔓 Unlocked with ${keyDef.name}!`, 'gold');
       } else if (dRef.type === 'skill') {
         const effLvl = DH.State.getEffectiveSkillLevel(dRef.skill);
         if (effLvl < dRef.req) {
@@ -506,6 +506,10 @@ window.Eldervale = window.Eldervale || {};
     const run = DH.State.get().run;
     if (!run) return;
     const room = run.map.rooms[run.currentKey];
+    if (room && room.monsters && room.monsters.some((m) => m.hp > 0)) {
+      DH.UI.toast('⚔️ Clear all enemies in the room before gathering!', 'danger');
+      return;
+    }
     const node = room.nodes.find((n) => n.uid === uid);
     if (!node || node.charges <= 0) return;
 
@@ -641,7 +645,14 @@ window.Eldervale = window.Eldervale || {};
     if (!run) return false;
     const item = DH.Data.ITEMS[itemId];
     if (!item || item.category !== 'food') return false;
+    const now = Date.now();
+    if (run.mealCdUntil && now < run.mealCdUntil) {
+      DH.UI.toast(`🍖 Meal recharging (${((run.mealCdUntil - now) / 1000).toFixed(1)}s)…`, 'info');
+      return false;
+    }
     if (!removeBagItem(run, itemId, 1)) return false;
+    run.mealCdTotal = 3000;
+    run.mealCdUntil = now + run.mealCdTotal;
 
     const b = DH.State.getStatBonuses();
     const fb = item.foodBuff || { stat: 3, conExtra: 0, duration: 180 };
@@ -693,12 +704,30 @@ window.Eldervale = window.Eldervale || {};
     if (!run) return false;
     const item = DH.Data.ITEMS[itemId];
     if (!item || item.category !== 'potion') return false;
+    const now = Date.now();
+    const isHealPot = item.effect === 'heal' || item.effect === 'rejuv';
+    const isManaPot = item.effect === 'mana';
+    if (isHealPot && run.healCdUntil && now < run.healCdUntil) {
+      DH.UI.toast(`🧪 Heal recharging (${((run.healCdUntil - now) / 1000).toFixed(1)}s)…`, 'info');
+      return false;
+    }
+    if (isManaPot && run.manaCdUntil && now < run.manaCdUntil) {
+      DH.UI.toast(`🔵 Mana recharging (${((run.manaCdUntil - now) / 1000).toFixed(1)}s)…`, 'info');
+      return false;
+    }
     if (!removeBagItem(run, itemId, 1)) return false;
+    if (isHealPot) {
+      run.healCdTotal = 3000;
+      run.healCdUntil = now + run.healCdTotal;
+    }
+    if (isManaPot) {
+      run.manaCdTotal = 3000;
+      run.manaCdUntil = now + run.manaCdTotal;
+    }
 
     const b = DH.State.getStatBonuses();
     const durMult = 1 + b.potionDurationBonus; // CON lengthens potion duration!
     const healMult = (1 + b.foodHealBonus) * (1 + DH.State.getRingBonus('medic') / 100);
-    const now = Date.now();
 
     if (item.effect === 'heal') {
       const heal = Math.round(item.healFlat * healMult);
@@ -2320,6 +2349,7 @@ window.Eldervale = window.Eldervale || {};
   }
 
   function applyGuildRankToContract(c) {
+    c.accepted = false;
     const { cur } = getGuildRankInfo();
     const coinMult = 1 + (cur.coinBonus || 0);
     c.goldReward = Math.round((c.goldReward || 0) * coinMult);
@@ -2338,25 +2368,63 @@ window.Eldervale = window.Eldervale || {};
     return c;
   }
 
+  function fillAvailableOrders(board, targetCount) {
+    const types = ['harvest', 'artisan', 'bounty'];
+    const goal = Math.max(3, Math.min(6, targetCount || 4));
+    while (board.available.length < goal) {
+      // Ensure variety: pick the least-represented contract type first
+      const counts = { harvest: 0, artisan: 0, bounty: 0 };
+      for (const c of board.available) {
+        if (c && counts[c.slot] !== undefined) counts[c.slot] += 1;
+      }
+      const minCnt = Math.min(counts.harvest, counts.artisan, counts.bounty);
+      const candidates = types.filter((t) => counts[t] === minCnt);
+      const pickType = candidates[Math.floor(Math.random() * candidates.length)];
+      board.available.push(generateContract(pickType));
+    }
+    if (board.available.length > 6) {
+      board.available = board.available.slice(0, 6);
+    }
+  }
+
   function ensureContractsState() {
     const state = DH.State.get();
     if (!state.contracts) {
       state.contracts = {
-        slots: { harvest: null, artisan: null, bounty: null },
+        active: [],
+        available: [],
         nextFreeRefreshAt: 0,
         completedCount: 0,
       };
     }
-    if (!state.contracts.slots) state.contracts.slots = { harvest: null, artisan: null, bounty: null };
+    const board = state.contracts;
+    if (!Array.isArray(board.active)) board.active = [];
+    if (!Array.isArray(board.available)) board.available = [];
+
     let changed = false;
-    for (const slot of ['harvest', 'artisan', 'bounty']) {
-      if (!state.contracts.slots[slot]) {
-        state.contracts.slots[slot] = generateContract(slot);
-        changed = true;
+    // Migrate legacy { slots: { harvest, artisan, bounty } } cleanly
+    if (board.slots && typeof board.slots === 'object') {
+      for (const k of ['harvest', 'artisan', 'bounty']) {
+        const legacy = board.slots[k];
+        if (!legacy) continue;
+        if (legacy.accepted) board.active.push(legacy);
+        else board.available.push(legacy);
       }
+      delete board.slots;
+      changed = true;
     }
+
+    if (board.available.length < 3) {
+      const target = board.available.length === 0 ? (3 + Math.floor(Math.random() * 4)) : 3; // 3–6 fresh, min 3
+      fillAvailableOrders(board, target);
+      changed = true;
+    } else if (board.available.length > 6) {
+      board.available = board.available.slice(0, 6);
+      changed = true;
+    }
+
     if (changed) DH.State.save();
-    return state.contracts;
+    return board;
   }
 
   function generateContract(slotType) {
@@ -2488,21 +2556,66 @@ window.Eldervale = window.Eldervale || {};
 
   function recordContractProgress(goalType, amount = 1) {
     const state = DH.State.get();
-    if (!state.contracts || !state.contracts.slots) return;
-    const b = state.contracts.slots.bounty;
-    if (!b || b.kind !== 'bounty' || b.goalType !== goalType) return;
-    if ((b.progress || 0) >= b.target) return;
-    b.progress = Math.min(b.target, (b.progress || 0) + amount);
-    if (b.progress >= b.target) {
-      DH.UI.toast(`📜 Bounty Complete: ${b.title}! Claim at Campfire Contract Board!`, 'gold');
+    if (!state.contracts || !Array.isArray(state.contracts.active)) return;
+    for (const b of state.contracts.active) {
+      if (!b || b.kind !== 'bounty' || b.goalType !== goalType) continue;
+      if ((b.progress || 0) >= b.target) continue;
+      b.progress = Math.min(b.target, (b.progress || 0) + amount);
+      if (b.progress >= b.target) {
+        DH.UI.toast(`📜 Bounty Complete: ${b.title}! Claim at Campfire Contract Board!`, 'gold');
+      }
     }
   }
 
-  function claimContract(slotType) {
+  function getActiveContractCount() {
+    const board = ensureContractsState();
+    return board.active.length;
+  }
+
+  function acceptContract(uid) {
+    const board = ensureContractsState();
+    const idx = board.available.findIndex((c) => c && c.uid === uid);
+    if (idx === -1) return false;
+    const maxActive = getGuildRankInfo().cur.maxActive || 1;
+    if (board.active.length >= maxActive) {
+      DH.UI.toast(`Max ${maxActive} active contract${maxActive > 1 ? 's' : ''} at your Guild Rank! Complete or cancel one first.`, 'danger');
+      return false;
+    }
+    const [c] = board.available.splice(idx, 1);
+    c.accepted = true;
+    board.active.push(c);
+    // Keep at least 3 available orders on the board
+    if (board.available.length < 3) fillAvailableOrders(board, 3);
+    DH.UI.toast(`📜 Accepted: ${c.title}`, 'info');
+    DH.State.save();
+    return true;
+  }
+
+  function cancelContract(uid) {
+    const board = ensureContractsState();
+    const idx = board.active.findIndex((c) => c && c.uid === uid);
+    if (idx === -1) return false;
+    const prevRank = getGuildRankInfo(board.completedCount || 0).cur.rank;
+    const [c] = board.active.splice(idx, 1);
+    if ((board.completedCount || 0) > 0) {
+      board.completedCount = Math.max(0, (board.completedCount || 0) - 1);
+    }
+    const newInfo = getGuildRankInfo(board.completedCount || 0);
+    if (newInfo.cur.rank < prevRank) {
+      DH.UI.toast(`📉 Guild Demotion! Dropped to Rank ${newInfo.cur.rank}: ${newInfo.cur.name} (-1 Rep)`, 'danger');
+    } else {
+      DH.UI.toast(`📜 Cancelled ${c.title} (-1 Guild Rep)`, 'danger');
+    }
+    DH.State.save();
+    return true;
+  }
+
+  function claimContract(uid) {
     const state = DH.State.get();
     const board = ensureContractsState();
-    const c = board.slots[slotType];
-    if (!c) return false;
+    const idx = board.active.findIndex((c) => c && c.uid === uid);
+    if (idx === -1) return false;
+    const c = board.active[idx];
 
     if (c.kind === 'deliver') {
       const have = (state.bank && state.bank[c.reqItemId]) || 0;
@@ -2535,7 +2648,8 @@ window.Eldervale = window.Eldervale || {};
     const prevRank = getGuildRankInfo(board.completedCount || 0).cur.rank;
     board.completedCount = (board.completedCount || 0) + 1;
     const newRankInfo = getGuildRankInfo(board.completedCount);
-    board.slots[slotType] = generateContract(slotType);
+    board.active.splice(idx, 1);
+    if (board.available.length < 3) fillAvailableOrders(board, 3);
     const tokPart = c.tokenReward > 0 ? ` + ${c.tokenReward} Tokens` : '';
     const cachePart = cacheNotes.length > 0 ? ` • Cache: ${cacheNotes.join(', ')}` : '';
     DH.UI.toast(`📜 Contract Complete! +${DH.UI.formatMoneyText(c.goldReward)}${tokPart}${cachePart}`, 'gold');
@@ -2560,14 +2674,14 @@ window.Eldervale = window.Eldervale || {};
       }
       state.gold -= fee;
     }
-    board.slots.harvest = generateContract('harvest');
-    board.slots.artisan = generateContract('artisan');
-    board.slots.bounty = generateContract('bounty');
+    // Roll 3 to 6 fresh available orders while keeping all Active Contracts untouched!
+    board.available = [];
+    fillAvailableOrders(board, 3 + Math.floor(Math.random() * 4));
     if (free) {
       const refreshMin = getGuildRankInfo().cur.refreshMin || 5;
       board.nextFreeRefreshAt = now + refreshMin * 60 * 1000;
     }
-    DH.UI.toast(free ? '📜 Contract Board refreshed with new orders!' : `📜 Rerolled Contract Board (${DH.UI.formatMoneyText(fee)})!`, 'info');
+    DH.UI.toast(free ? `📜 Refreshed ${board.available.length} available orders (active kept)!` : `📜 Rerolled ${board.available.length} orders (${DH.UI.formatMoneyText(fee)})!`, 'info');
     DH.State.save();
     return true;
   }
@@ -3023,6 +3137,9 @@ window.Eldervale = window.Eldervale || {};
     ensureContractsState,
     getGuildRankInfo,
     recordContractProgress,
+    getActiveContractCount,
+    acceptContract,
+    cancelContract,
     claimContract,
     refreshContractBoard,
     startTownCraft,

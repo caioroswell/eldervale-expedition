@@ -66,11 +66,6 @@
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!hadController || refreshing) return;
         refreshing = true;
-        try {
-          if (window.Eldervale && window.Eldervale.State && window.Eldervale.State.save) {
-            window.Eldervale.State.save();
-          }
-        } catch (e) {}
         window.location.reload();
       });
 

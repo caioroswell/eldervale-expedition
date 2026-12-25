@@ -209,9 +209,10 @@ window.Eldervale = window.Eldervale || {};
         treePlot: null,
       },
 
-      // Campfire Contract & Bounty Board (3 active contracts: harvest, artisan, bounty)
+      // Campfire Contract & Bounty Board (Active contracts + 3–6 Available Orders)
       contracts: {
-        slots: { harvest: null, artisan: null, bounty: null },
+        active: [],
+        available: [],
         nextFreeRefreshAt: 0,
         completedCount: 0,
       },
@@ -857,8 +858,13 @@ window.Eldervale = window.Eldervale || {};
     }
   }
 
+  let hasLoaded = false;
+
   function save() {
+    if (!hasLoaded || !state) return;
     try {
+      if (!Number.isFinite(state.gold)) state.gold = 0;
+      if (!Number.isFinite(state.tokens)) state.tokens = 0;
       state.lastSavedAt = Date.now();
       localStorage.setItem(SAVE_KEY, JSON.stringify(state));
     } catch (err) {
@@ -867,6 +873,7 @@ window.Eldervale = window.Eldervale || {};
   }
 
   function load() {
+    hasLoaded = true;
     try {
       let raw = localStorage.getItem(SAVE_KEY);
       let fromLegacy = false;
@@ -952,11 +959,9 @@ window.Eldervale = window.Eldervale || {};
           treePlot: (parsed.garden && parsed.garden.treePlot) || null,
         },
         contracts: {
-          slots: {
-            harvest: (parsed.contracts && parsed.contracts.slots && parsed.contracts.slots.harvest) || null,
-            artisan: (parsed.contracts && parsed.contracts.slots && parsed.contracts.slots.artisan) || null,
-            bounty: (parsed.contracts && parsed.contracts.slots && parsed.contracts.slots.bounty) || null,
-          },
+          active: Array.isArray(parsed.contracts && parsed.contracts.active) ? parsed.contracts.active : [],
+          available: Array.isArray(parsed.contracts && parsed.contracts.available) ? parsed.contracts.available : [],
+          slots: (parsed.contracts && parsed.contracts.slots) || null,
           nextFreeRefreshAt: (parsed.contracts && parsed.contracts.nextFreeRefreshAt) || 0,
           completedCount: (parsed.contracts && parsed.contracts.completedCount) || 0,
         },
@@ -968,6 +973,8 @@ window.Eldervale = window.Eldervale || {};
         ui: { ...fresh.ui, ...(parsed.ui || {}) },
         records: { ...fresh.records, ...(parsed.records || {}) },
       };
+      if (!Number.isFinite(state.gold)) state.gold = fresh.gold;
+      if (!Number.isFinite(state.tokens)) state.tokens = fresh.tokens;
       delete state.binds;
       if (state.ui.townTab === 'binds') state.ui.townTab = 'loadout';
       if (state.run) {
@@ -1068,6 +1075,7 @@ window.Eldervale = window.Eldervale || {};
   function hardReset() {
     localStorage.removeItem(SAVE_KEY);
     state = createInitialState();
+    hasLoaded = true;
     save();
   }
 
@@ -1084,11 +1092,10 @@ window.Eldervale = window.Eldervale || {};
   }
 
   function getReadyContractsCount() {
-    if (!state || !state.contracts || !state.contracts.slots) return 0;
+    if (!state || !state.contracts || !Array.isArray(state.contracts.active)) return 0;
     const bank = state.bank || {};
     let ready = 0;
-    for (const key of ['harvest', 'artisan', 'bounty']) {
-      const c = state.contracts.slots[key];
+    for (const c of state.contracts.active) {
       if (!c) continue;
       if (c.kind === 'deliver') {
         if ((bank[c.reqItemId] || 0) >= c.reqQty) ready += 1;
@@ -1102,7 +1109,7 @@ window.Eldervale = window.Eldervale || {};
   function getArtisanCraftQuality(reqLvl) {
     const artLvl = getSkillLevel('artisan');
     const over = Math.max(0, artLvl - (reqLvl || 1));
-    return Math.min(0.30, Math.round(over * 25) / 1000);
+    return Math.min(0.20, Math.round(over * 20) / 1000);
   }
 
   DH.State = {
