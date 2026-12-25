@@ -1,0 +1,584 @@
+// ============================================================================
+// Eldervale Expedition — Clean Auto-Combat, 5 Stats + Gear Bonuses,
+// Boss Interactive Counter Mechanics & Safe Death
+// ============================================================================
+window.Eldervale = window.Eldervale || {};
+
+(function (DH) {
+  function pushSplat(text, kind) {
+    if (DH.UI && DH.UI.spawnSplat) {
+      DH.UI.spawnSplat(text, kind);
+    }
+  }
+
+  function getSplats() {
+    return [];
+  }
+
+  function getItemEffectiveStats(itemId) {
+    const state = DH.State.get();
+    const item = DH.Data.ITEMS[itemId];
+    if (!item) {
+      return { power: 0, armour: 0, hpBonus: 0, isMasterwork: false, gearStats: { atk: 0, str: 0, con: 0, int: 0, per: 0, gatherMultBonus: 0 } };
+    }
+    const isMw = !!state.masterwork[itemId];
+    const mwMult = isMw ? 1.15 : 1.0;
+    const strBonus = state.craftPowerBonus[itemId] || 0;
+    const gearStats = DH.State.getItemGearBonus(itemId);
+    return {
+      power: Math.round(((item.power || 0) + strBonus) * mwMult),
+      armour: Math.round((item.armour || 0) * mwMult),
+      hpBonus: Math.round((item.hpBonus || 0) * mwMult),
+      isMasterwork: isMw,
+      gearStats,
+    };
+  }
+
+  // Picks the equipped Ammo stack if it matches the weapon style, else the strongest matching stack in the bag
+  function getActiveAmmo(run, style) {
+    if (!run || !run.bag || (style !== 'ranged' && style !== 'magic')) return null;
+    const pref = run.equipment && run.equipment.ammo;
+    const prefIt = pref ? DH.Data.ITEMS[pref] : null;
+    if (prefIt && prefIt.ammoStyle === style && (run.bag[pref] || 0) > 0) return pref;
+    let best = null;
+    let bestPct = -1;
+    for (const id of Object.keys(run.bag)) {
+      const it = DH.Data.ITEMS[id];
+      if (!it || it.ammoStyle !== style || (run.bag[id] || 0) <= 0) continue;
+      if ((it.ammoBonusPct || 0) > bestPct) {
+        best = id;
+        bestPct = it.ammoBonusPct || 0;
+      }
+    }
+    return best;
+  }
+
+  function getPlayerStats(run) {
+    const state = DH.State.get();
+    const b = DH.State.getStatBonuses(); // Includes Base + Equipped Gear stats!
+    const combatLvl = DH.State.getCombatLevel();
+    const wep = run.equipment.weapon ? DH.Data.ITEMS[run.equipment.weapon] : null;
+    const style = wep ? wep.style : 'melee';
+
+    const styleLinearDmg = style === 'melee'
+      ? b.meleeMaxHitBonus
+      : style === 'magic'
+        ? b.magicDmgBonus
+        : b.rangedDmgBonus;
+
+    const bc = DH.Balance.combat;
+    let power = bc.basePlayerPower + combatLvl * bc.playerPowerPerCombatLv + styleLinearDmg;
+    let armour = bc.basePlayerArmour + b.defenceBonus + combatLvl * bc.playerArmourPerCombatLv;
+    let maxHp = b.baseMaxHp + (state.ringTiers.tank || 0) * 20;
+    let maxMana = b.maxMana;
+
+    const twoH = !!(wep && wep.handed === '2h');
+    for (const slot of DH.State.STAT_GEAR_SLOTS) {
+      const id = run.equipment[slot];
+      if (!id) continue;
+      if (slot === 'shield' && twoH) continue; // 2H weapons can't use an off-hand
+      const es = getItemEffectiveStats(id);
+      power += es.power;
+      armour += es.armour;
+      maxHp += es.hpBonus;
+    }
+
+    // Ammo & Runes: tiered damage bonus, or a weak fallback shot/cantrip at 0 ammo (never hard-locked!)
+    const usesAmmo = style === 'ranged' || style === 'magic';
+    const ammoId = usesAmmo ? getActiveAmmo(run, style) : null;
+    const noAmmo = usesAmmo && !ammoId;
+    if (ammoId) power *= 1 + (DH.Data.ITEMS[ammoId].ammoBonusPct || 14) / 100;
+    else if (noAmmo) power *= bc.noAmmoFallbackMult || 0.55;
+    const runeSave = style === 'magic' && wep ? (wep.runeSaveBonus || 0) : 0;
+
+    // Matching-Style Armour Set Synergy (+4% accuracy & damage per matching piece)
+    const synergy = DH.State.getSetSynergy(run.equipment);
+    power *= 1 + synergy.pct;
+    const hitChance = Math.min(0.98, b.hitChance * (1 + synergy.pct));
+
+    const styleRingMap = { melee: 'berserker', ranged: 'sniper', magic: 'blazer' };
+    power *= 1 + DH.State.getRingBonus(styleRingMap[style]) / 100;
+    const tankRingPct = DH.State.getRingBonus('tank');
+
+    const valorBonus = DH.State.getBlessingBonus('valor');
+    const wardBonus = DH.State.getBlessingBonus('ward');
+    if (valorBonus.dmgPct > 0) power *= 1 + valorBonus.dmgPct;
+    if (wardBonus.hpPct > 0) maxHp = Math.round(maxHp * (1 + wardBonus.hpPct));
+    if (state.rewards.chaotic_relic) power *= 1.15;
+    if (state.rewards.dg_cape) {
+      power *= 1.12;
+      armour *= 1.12;
+      maxHp = Math.round(maxHp * 1.12);
+    }
+
+    let prayerRed = 0;
+    let leechPct = 0;
+    if (run.activePrayers && run.mana > 0) {
+      if (run.activePrayers.includes('smite')) power *= 1.22;
+      if (run.activePrayers.includes('protect')) prayerRed = 0.22;
+      if (run.activePrayers.includes('soulsplit')) leechPct = 0.12;
+    }
+
+    const now = Date.now();
+    if (run.buffs.combatPotUntil && run.buffs.combatPotUntil > now) {
+      power *= 1.18;
+      armour *= 1.15;
+    }
+    if (run.familiar === 'bloodrager') power *= 1.14;
+    if (run.familiar === 'titan') {
+      armour *= 1.18;
+      maxHp = Math.round(maxHp * 1.12);
+    }
+
+    const dmgReduction = Math.min(bc.maxDmgReduction, (armour / (armour + bc.armourSoftCapDivisor)) * bc.armourDrFactor + tankRingPct / 100 + prayerRed);
+    const baseInterval = state.rewards.chaotic_relic ? bc.chaoticAttackIntervalSec : bc.attackIntervalSec;
+    const attackInterval = baseInterval * ((wep && wep.speedMult) || 1); // 1H swings faster, 2H hits harder
+
+    run.maxHp = Math.round(maxHp);
+    run.maxMana = Math.round(maxMana);
+    if (run.hp > run.maxHp) run.hp = run.maxHp;
+    if (run.mana > run.maxMana) run.mana = run.maxMana;
+
+    return {
+      style,
+      power: Math.round(power),
+      armour: Math.round(armour),
+      maxHp: run.maxHp,
+      maxMana: run.maxMana,
+      hitChance,
+      critChance: b.critChance,
+      dodgeChance: b.dodgeChance,
+      gatherYieldMult: b.gatherYieldMult,
+      dmgReduction,
+      leechPct,
+      attackInterval,
+      ammoId,
+      noAmmo,
+      runeSave,
+      synergy,
+      handed: wep ? (wep.handed || '1h') : null,
+    };
+  }
+
+  function styleMultiplier(attackerStyle, defenderStyle) {
+    const bc = DH.Balance.combat;
+    if (attackerStyle === 'melee' && defenderStyle === 'ranged') return bc.triangleAdvMult;
+    if (attackerStyle === 'ranged' && defenderStyle === 'magic') return bc.triangleAdvMult;
+    if (attackerStyle === 'magic' && defenderStyle === 'melee') return bc.triangleAdvMult;
+    if (attackerStyle === defenderStyle) return 1.0;
+    return bc.triangleDisadvMult;
+  }
+
+  function getCurrentRoom(run) {
+    return run && run.map ? run.map.rooms[run.currentKey] : null;
+  }
+
+  function getActiveTarget(run) {
+    const room = getCurrentRoom(run);
+    if (!room || !room.monsters || room.monsters.length === 0) return null;
+    const alive = room.monsters.filter((m) => m.hp > 0);
+    if (alive.length === 0) return null;
+    let t = alive.find((m) => m.uid === run.targetUid);
+    if (!t) {
+      t = alive[0];
+      run.targetUid = t.uid;
+    }
+    return t;
+  }
+
+  function selectTarget(uid) {
+    const run = DH.State.get().run;
+    if (!run) return;
+    run.targetUid = uid;
+    run.inCombat = true;
+  }
+
+  function togglePrayer(prayerId) {
+    const run = DH.State.get().run;
+    if (!run) return;
+    if (!run.activePrayers) run.activePrayers = [];
+    if (run.activePrayers.includes(prayerId)) {
+      run.activePrayers = run.activePrayers.filter((id) => id !== prayerId);
+    } else {
+      if (run.mana <= 0) {
+        DH.UI.toast('Out of Mana! Drink a Mana Draught or rest in Home Room.', 'danger');
+        return;
+      }
+      run.activePrayers.push(prayerId);
+    }
+  }
+
+  function handleEnemyDeath(run, room, enemy) {
+    const state = DH.State.get();
+    const b = DH.State.getStatBonuses();
+    enemy.hp = 0;
+    run.kills += 1;
+    state.records.totalKills += 1;
+
+    DH.State.addCombatXp(enemy.combatXp);
+
+    const coinMult = state.rewards.charming_imp ? 1.15 : 1.0;
+    const coins = Math.round(enemy.coins * coinMult);
+    run.coins += coins;
+
+    const bd = DH.Balance.drops;
+    const rareChance = (enemy.isBoss ? 1.0 : bd.mobRareMatBaseChance) + b.rareDropBonus * bd.mobRareMatPerScale;
+    if (enemy.rareMat && Math.random() < rareChance) {
+      const qty = enemy.isBoss ? 2 + (Math.random() < b.rareDropBonus ? 1 : 0) : 1;
+      room.loot.push({
+        uid: `rare_${Math.random().toString(36).slice(2, 8)}`,
+        type: 'item',
+        itemId: enemy.rareMat,
+        qty,
+      });
+    }
+
+    if (!enemy.isBoss && Math.random() < bd.mobLootBaseChance + b.rareDropBonus * 0.2) {
+      const tier = DH.Generator.getTierForLevel(enemy.level, room.isCritPath);
+      const dropRoll = Math.random();
+      let itemId;
+      if (dropRoll < 0.22) {
+        const seedKind = ['herb', 'crop', 'tree'][Math.floor(Math.random() * 3)];
+        itemId = `seed_${seedKind}_t${tier}`;
+      } else if (dropRoll < 0.44) itemId = `food_t${tier}`;
+      else if (dropRoll < 0.68) {
+        const st = ['melee', 'ranged', 'magic'][Math.floor(Math.random() * 3)];
+        const k = Math.random() < 0.55 ? 'wep' : 'arm';
+        itemId = `${st}_${k}_t${tier}`;
+      } else if (dropRoll < 0.86) {
+        const slots = ['head', 'legs', 'shield', 'gloves', 'boots', 'cape', 'neck'];
+        itemId = `${slots[Math.floor(Math.random() * slots.length)]}_t${tier}`;
+      } else if (dropRoll < 0.94) itemId = 'heal_pot_1';
+      else itemId = 'law_rune';
+
+      room.loot.push({
+        uid: `drop_${Math.random().toString(36).slice(2, 8)}`,
+        type: 'item',
+        itemId,
+        qty: itemId === 'law_rune' ? 3 : 1,
+      });
+    }
+
+    const remaining = room.monsters.filter((m) => m.hp > 0);
+    if (remaining.length === 0) {
+      room.cleared = true;
+      run.inCombat = false;
+      run.targetUid = null;
+      if (room.loot && room.loot.length > 0) {
+        room.lootRevealAt = Date.now();
+        if (DH.Audio) DH.Audio.play('loot');
+      }
+
+      let unlockedGuardian = false;
+      for (const dirKey of Object.keys(room.doors)) {
+        const dRef = room.doors[dirKey].ref;
+        if (dRef.type === 'guardian' && !dRef.unlocked && dRef.guardianRoomKey === room.key) {
+          dRef.unlocked = true;
+          unlockedGuardian = true;
+        }
+      }
+      if (unlockedGuardian) {
+        DH.UI.toast('⚔️ Room cleared! Guardian doors unlocked!', 'success');
+      }
+
+      if (enemy.isBoss) {
+        run.bossDefeated = true;
+        state.records.bossesDefeated += 1;
+        DH.UI.toast(`🏆 ${enemy.name} defeated! The Dungeon Peddler arrived in the Boss Room!`, 'gold');
+      } else if (DH.Dungeon && DH.Dungeon.checkRoomAutoMap) {
+        DH.Dungeon.checkRoomAutoMap(run);
+      }
+    } else {
+      run.targetUid = remaining[0].uid;
+    }
+  }
+
+  function handlePlayerDeath(run) {
+    const state = DH.State.get();
+    run.deaths += 1;
+    state.records.deaths += 1;
+    run.inCombat = false;
+    run.targetUid = null;
+    run.activeGather = null;
+    run.activePrayers = [];
+    run.hp = run.maxHp;
+    run.mana = run.maxMana;
+    run.currentKey = run.map.homeKey;
+
+    const totalPenalty = Math.min(24, run.deaths * 6);
+    if (DH.Audio) DH.Audio.play('death');
+    DH.UI.toast(
+      `💀 Safe Death! Respawned in Home Room with all gear. Floor XP penalty: -${totalPenalty}%`,
+      'danger'
+    );
+    DH.State.save();
+  }
+
+  function performAutoAttack(run, room, pStats) {
+    const target = getActiveTarget(run);
+    if (!target) return false;
+
+    // Ammo salvage (84–92% by tier) + Staff/Wand rune conservation
+    if (pStats.ammoId) {
+      const ammoIt = DH.Data.ITEMS[pStats.ammoId];
+      let consumeChance = 1 - (ammoIt.salvageRate || 0.85);
+      if (pStats.style === 'magic') consumeChance *= 1 - (pStats.runeSave || 0);
+      if (Math.random() < consumeChance) {
+        run.bag[pStats.ammoId] -= 1;
+        if (run.bag[pStats.ammoId] <= 0) {
+          delete run.bag[pStats.ammoId];
+          if (!getActiveAmmo(run, pStats.style)) {
+            DH.UI.toast(pStats.style === 'magic'
+              ? '✨ Out of Runes! Casting weak cantrips until you find more.'
+              : '➶ Out of Arrows! Firing weak basic shots until you find more.', 'danger');
+          }
+        }
+      }
+    }
+
+    // ATK Accuracy / Hit chance check
+    if (Math.random() > pStats.hitChance) {
+      pushSplat('MISS', 'block');
+      if (DH.Audio) DH.Audio.play('miss');
+      return true;
+    }
+
+    const bc = DH.Balance.combat;
+    const tri = styleMultiplier(pStats.style, target.style);
+    const vulnMult = target.vulnerableTimer > 0 ? bc.bossCounterVulnMult : 1.0;
+    const variance = 0.85 + Math.random() * 0.32;
+    const isCrit = Math.random() < (pStats.critChance + DH.State.getRingBonus('sniper') * 0.004);
+    const rawDmg = pStats.power * bc.autoAttackMult * tri * vulnMult * variance * (isCrit ? DH.Balance.stats.atk.critDmgMult : 1.0);
+    const mitigated = Math.max(4, Math.round(rawDmg * (100 / (100 + target.defence * 0.7))));
+
+    target.hp = Math.max(0, target.hp - mitigated);
+    pushSplat(`${isCrit ? '💥' : ''}${mitigated}`, isCrit ? 'crit' : 'hit');
+    if (DH.Audio) DH.Audio.play(isCrit ? 'crit' : 'hit');
+
+    if (pStats.leechPct > 0) {
+      const leech = Math.max(1, Math.round(mitigated * pStats.leechPct));
+      run.hp = Math.min(run.maxHp, run.hp + leech);
+    }
+
+    if (target.hp <= 0) {
+      handleEnemyDeath(run, room, target);
+    }
+    return true;
+  }
+
+  // Auto-Eat: eats the best food / healing potion when HP drops below the threshold set in Settings
+  function tryAutoEat(run) {
+    const state = DH.State.get();
+    const thr = typeof state.autoEatThreshold === 'number' ? state.autoEatThreshold : 0.35;
+    if (thr <= 0 || !run.maxHp || run.hp <= 0) return false;
+    if (run.hp / run.maxHp >= thr) return false;
+    const now = Date.now();
+    const cd = (DH.Balance.combat.autoEatCooldownSec || 1.5) * 1000;
+    if (run.autoEatAt && now - run.autoEatAt < cd) return false;
+    run.autoEatAt = now;
+    const hasHeal = Object.keys(run.bag).some((id) => {
+      const it = DH.Data.ITEMS[id];
+      return it && run.bag[id] > 0 && (it.category === 'food' || it.effect === 'heal');
+    });
+    if (!hasHeal) {
+      if (!run.autoEatWarned) {
+        run.autoEatWarned = true;
+        DH.UI.toast('🍖 Auto-Eat: no food or healing potions left in your bag!', 'danger');
+      }
+      return false;
+    }
+    run.autoEatWarned = false;
+    return DH.Dungeon.eatBestFood();
+  }
+
+  function counterBossMechanic() {
+    const run = DH.State.get().run;
+    if (!run) return;
+    const room = getCurrentRoom(run);
+    if (!room) return;
+    const boss = room.monsters.find((m) => m.isBoss && m.hp > 0 && m.mechanicActive);
+    if (!boss) return;
+
+    const bc = DH.Balance.combat;
+    boss.mechanicActive = false;
+    boss.mechanicWindow = 0;
+    boss.mechanicTimer = bc.bossMechIntervalSec + Math.random() * 2.5;
+    boss.stunTimer = bc.bossCounterStunSec;
+    boss.vulnerableTimer = bc.bossCounterVulnSec;
+    run.mana = Math.min(run.maxMana, run.mana + Math.round(run.maxMana * 0.15));
+    pushSplat('COUNTERED!', 'block');
+    if (DH.Audio) DH.Audio.play('bossCounter');
+    DH.UI.toast(`⚡ ${boss.mechanicSuccess}`, 'success');
+  }
+
+  function tick(dt) {
+    const state = DH.State.get();
+    const run = state.run;
+
+    if (!run) {
+      if (state.townAction && DH.Dungeon && DH.Dungeon.tickTownAction) {
+        return DH.Dungeon.tickTownAction(dt);
+      }
+      return false;
+    }
+
+    const room = getCurrentRoom(run);
+    if (!room) return false;
+
+    let dirty = false;
+
+    if (run.activeGather && DH.Dungeon && DH.Dungeon.tickGatherAction) {
+      if (DH.Dungeon.tickGatherAction(dt)) dirty = true;
+    }
+
+    if (room.kind === 'puzzle' && room.puzzle && !room.puzzle.solved) {
+      if (DH.Puzzles.tick(room, dt)) dirty = true;
+    }
+
+    if (room.kind === 'home') {
+      if (run.hp < run.maxHp) {
+        run.hp = Math.min(run.maxHp, run.hp + Math.ceil(run.maxHp * 0.25 * dt));
+        dirty = true;
+      }
+      if (run.mana < run.maxMana) {
+        run.mana = Math.min(run.maxMana, run.mana + Math.ceil(run.maxMana * 0.35 * dt));
+        dirty = true;
+      }
+    }
+
+    const alive = room.monsters ? room.monsters.filter((m) => m.hp > 0) : [];
+    if (run.activePrayers && run.activePrayers.length > 0 && alive.length > 0) {
+      let drain = 0;
+      for (const pid of run.activePrayers) {
+        const pDef = DH.Data.PRAYERS.find((p) => p.id === pid);
+        if (pDef) drain += pDef.manaPerSec;
+      }
+      run.mana = Math.max(0, run.mana - drain * dt);
+      if (run.mana <= 0) {
+        run.activePrayers = [];
+        DH.UI.toast('✨ Mana depleted! Monolith Prayers deactivated.', 'danger');
+      }
+      dirty = true;
+    } else if (room.kind !== 'home' && run.mana < run.maxMana) {
+      const regenMult = 1 + DH.State.getBlessingBonus('ward').manaRegenPct;
+      run.mana = Math.min(run.maxMana, run.mana + 1.1 * regenMult * dt);
+    }
+
+    if (alive.length === 0) return dirty;
+
+    run.inCombat = true;
+    const pStats = getPlayerStats(run);
+
+    // Deliberate Auto-Attack Cadence (controlled by DH.Balance.combat.attackIntervalSec)
+    run.attackTimer = (run.attackTimer ?? 1.0) - dt;
+    if (run.attackTimer <= 0) {
+      run.attackTimer = pStats.attackInterval;
+      if (performAutoAttack(run, room, pStats)) dirty = true;
+    }
+
+    // AI Party Companions
+    const target = getActiveTarget(run);
+    if (run.partySize > 1 && target && target.hp > 0) {
+      run.partyTimer = (run.partyTimer || 2.0) - dt;
+      if (run.partyTimer <= 0) {
+        run.partyTimer = 2.0;
+        const allies = run.partySize - 1;
+        const allyDmg = Math.max(4, Math.round(pStats.power * 0.34 * allies * (0.85 + Math.random() * 0.3)));
+        target.hp = Math.max(0, target.hp - allyDmg);
+        pushSplat(`Party ${allyDmg}`, 'party');
+        if (target.hp <= 0) handleEnemyDeath(run, room, target);
+        dirty = true;
+      }
+    }
+
+    // Enemy Attacks & Boss Mechanics
+    for (const foe of alive) {
+      if (foe.hp <= 0) continue;
+      if (foe.stunTimer > 0) foe.stunTimer = Math.max(0, foe.stunTimer - dt);
+      if (foe.weakenTimer > 0) foe.weakenTimer = Math.max(0, foe.weakenTimer - dt);
+      if (foe.vulnerableTimer > 0) foe.vulnerableTimer = Math.max(0, foe.vulnerableTimer - dt);
+
+      if (foe.isBoss && foe.mechanicName) {
+        if (foe.mechanicActive) {
+          foe.mechanicWindow -= dt;
+          dirty = true;
+          if (foe.mechanicWindow <= 0) {
+            const bc = DH.Balance.combat;
+            foe.mechanicActive = false;
+            foe.mechanicTimer = bc.bossMechIntervalSec;
+            if (foe.failEffect === 'heal' || foe.failEffect === 'both') {
+              const heal = Math.round(foe.maxHp * bc.bossFailHealPct);
+              foe.hp = Math.min(foe.maxHp, foe.hp + heal);
+              pushSplat(`+${heal} BOSS`, 'heal');
+            }
+            if (foe.failEffect === 'damage' || foe.failEffect === 'both') {
+              const nuke = Math.round(foe.maxHit * bc.bossFailNukeMult * (1 - pStats.dmgReduction));
+              run.hp = Math.max(0, run.hp - nuke);
+              pushSplat(`-${nuke}!`, 'boss');
+              if (run.hp <= 0) {
+                handlePlayerDeath(run);
+                return true;
+              }
+            }
+            DH.UI.toast(`⚠️ ${foe.mechanicFail}`, 'danger');
+          }
+        } else {
+          foe.mechanicTimer -= dt;
+          if (foe.mechanicTimer <= 0) {
+            foe.mechanicActive = true;
+            foe.mechanicWindow = DH.Balance.combat.bossMechWindowSec;
+            DH.UI.toast(`🚨 ${foe.name}: ${foe.mechanicName}! Tap Counter!`, 'danger');
+            dirty = true;
+          }
+        }
+      }
+
+      if (foe.stunTimer <= 0) {
+        foe.attackCd -= dt;
+        if (foe.attackCd <= 0) {
+          const bc = DH.Balance.combat;
+          const nextInterval = foe.isBoss ? bc.bossAttackIntervalSec : bc.mobAttackIntervalSec + Math.random() * 0.5;
+          foe.attackCd = nextInterval;
+          foe.attackMaxCd = nextInterval;
+          if (Math.random() < pStats.dodgeChance) {
+            pushSplat('DODGE!', 'block');
+            dirty = true;
+            continue;
+          }
+          const tri = styleMultiplier(foe.style, pStats.style);
+          const weakMult = foe.weakenTimer > 0 ? 0.85 : 1.0;
+          const hit = Math.max(
+            1,
+            Math.round((0.4 + Math.random() * 0.65) * foe.maxHit * tri * weakMult * (1 - pStats.dmgReduction))
+          );
+          run.hp = Math.max(0, run.hp - hit);
+          pushSplat(`-${hit}`, 'boss');
+          dirty = true;
+
+          if (run.hp <= 0) {
+            handlePlayerDeath(run);
+            return true;
+          }
+        }
+      }
+    }
+
+    if (tryAutoEat(run)) dirty = true;
+
+    return dirty;
+  }
+
+  DH.Combat = {
+    getItemEffectiveStats,
+    getPlayerStats,
+    getActiveAmmo,
+    styleMultiplier,
+    getActiveTarget,
+    selectTarget,
+    togglePrayer,
+    counterBossMechanic,
+    tick,
+    getSplats,
+    pushSplat,
+  };
+})(window.Eldervale);

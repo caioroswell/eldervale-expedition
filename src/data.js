@@ -1,0 +1,1427 @@
+// ============================================================================
+// Eldervale Expedition — Static Game Data (Base Camp + Dungeon + 5 Stats)
+// ============================================================================
+window.Eldervale = window.Eldervale || {};
+
+(function (DH) {
+  // --- Authentic RS3 1–120 XP Table ---
+  const XP_TABLE = [0, 0];
+  let acc = 0;
+  for (let lvl = 1; lvl < 120; lvl++) {
+    acc += Math.floor(lvl + 300 * Math.pow(2, lvl / 7));
+    XP_TABLE.push(Math.floor(acc / 4));
+  }
+
+  function levelForXp(xp, maxLevel = 99) {
+    let lo = 1;
+    let hi = Math.min(maxLevel, 120);
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (xp >= XP_TABLE[mid]) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo;
+  }
+
+  function xpForLevel(lvl) {
+    return XP_TABLE[Math.max(1, Math.min(120, lvl))] || 0;
+  }
+
+  // Combat Level XP curve (reads from DH.Balance)
+  function combatXpForLevel(lvl) {
+    if (lvl <= 1) return 0;
+    const bx = DH.Balance.xp;
+    return Math.floor(bx.combatCurveBase * Math.pow(lvl - 1, bx.combatCurveExp) + bx.combatCurveLinear * (lvl - 1));
+  }
+
+  function combatLevelForXp(xp) {
+    let lvl = 1;
+    while (lvl < 999 && xp >= combatXpForLevel(lvl + 1)) {
+      lvl++;
+    }
+    return lvl;
+  }
+
+  // --- The 5 Unbounded Stats & Diminishing Return Constants ---
+  const STAT_DEFS = [
+    {
+      id: 'atk',
+      name: 'ATK',
+      fullName: 'Attack',
+      icon: '🎯',
+      combatDesc: 'Accuracy & Crit chance (DR)',
+      gatherDesc: 'Double gathering-speed crit chance (DR)',
+      artisanDesc: 'Masterwork (+15% stats) craft chance (DR)',
+    },
+    {
+      id: 'str',
+      name: 'STR',
+      fullName: 'Strength',
+      icon: '💪',
+      combatDesc: 'Linear Melee Max Hit',
+      gatherDesc: 'Faster Mining/Woodcutting + bonus ore/logs',
+      artisanDesc: 'Faster Smithing/Woodworking + bonus gear power',
+    },
+    {
+      id: 'con',
+      name: 'CON',
+      fullName: 'Constitution',
+      icon: '❤️',
+      combatDesc: 'Max HP (100 + CON×10) & Defence',
+      gatherDesc: 'Reduced dungeon trap & hazard damage',
+      artisanDesc: 'Stronger food healing & longer potion duration',
+    },
+    {
+      id: 'int',
+      name: 'INT',
+      fullName: 'Intelligence',
+      icon: '🧠',
+      combatDesc: 'Linear Magic damage & Max Mana (20 + INT×5)',
+      gatherDesc: 'Bonus Gathering XP gain',
+      artisanDesc: 'Faster Cooking/Alchemy + save materials chance',
+    },
+    {
+      id: 'per',
+      name: 'PER',
+      fullName: 'Perception',
+      icon: '👁️',
+      combatDesc: 'Linear Ranged damage & Evasion (dodge)',
+      gatherDesc: 'Faster Fishing/Foraging + rare drop/key chance',
+      artisanDesc: '2× Extra output chance on consumables (food & potions)',
+    },
+  ];
+
+  // --- Always-Active 7-Slot Toolbelt (4 Gathering + 3 Artisan Tools) ---
+  const TOOL_SLOTS = [
+    { key: 'pickaxe', kind: 'gathering', discipline: 'mining',      name: 'Pickaxe',     icon: '⛏️', activity: 'Mining' },
+    { key: 'hatchet', kind: 'gathering', discipline: 'woodcutting', name: 'Hatchet',     icon: '🪓', activity: 'Woodcutting' },
+    { key: 'rod',     kind: 'gathering', discipline: 'fishing',     name: 'Fishing Rod', icon: '🎣', activity: 'Fishing' },
+    { key: 'sickle',  kind: 'gathering', discipline: 'foraging',    name: 'Sickle',      icon: '🌿', activity: 'Foraging' },
+    { key: 'hammer',  kind: 'artisan',   discipline: 'smithing',    name: 'Hammer',      icon: '🔨', activity: 'Smithing' },
+    { key: 'knife',   kind: 'artisan',   discipline: 'woodworking', name: 'Knife',       icon: '🔪', activity: 'Wood/Fletch' },
+    { key: 'pan',     kind: 'artisan',   discipline: 'cooking',     name: 'Alembic',     icon: '🍳', activity: 'Cook/Alch' },
+  ];
+
+  // --- Unified Skills (Gathering 1-99, Artisan 1-99, Dungeoneering 1-120) ---
+  const SKILLS = [
+    {
+      id: 'gathering',
+      name: 'Gathering',
+      icon: '⛏️',
+      maxLevel: 99,
+      countsInPlayerLevel: true,
+      desc: 'Covers Mining, Woodcutting, Fishing & Foraging. Unlocks higher dungeon resource tiers.',
+    },
+    {
+      id: 'artisan',
+      name: 'Artisan',
+      icon: '🔨',
+      maxLevel: 99,
+      countsInPlayerLevel: true,
+      desc: 'Covers Smithing, Fletching/Woodworking, Cooking & Alchemy. Unlocks higher-tier recipes.',
+    },
+    {
+      id: 'dungeoneering',
+      name: 'Expedition',
+      icon: '🧭',
+      maxLevel: 120,
+      countsInPlayerLevel: false,
+      desc: 'Unlocks Eldervale floors (1–60), Prestige & Quartermaster rewards.',
+    },
+  ];
+
+  // --- 6 Original Eldervale Zones across 60 Floors ---
+  const THEMES = [
+    {
+      id: 'frozen',
+      name: 'Glacial Depths',
+      icon: '❄️',
+      minFloor: 1,
+      maxFloor: 11,
+      rareMat: 'frost_shard',
+      desc: 'Frozen caverns of frost knights, rime weavers, and ice wisps.',
+      monsters: [
+        { id: 'ice_warrior', name: 'Frost Knight', icon: '🧊', style: 'melee' },
+        { id: 'frost_spider', name: 'Rime Weaver', icon: '🕷️', style: 'ranged' },
+        { id: 'icefiend', name: 'Ice Wisp', icon: '❄️', style: 'magic' },
+        { id: 'thrower_troll', name: 'Crag Troll', icon: '🧌', style: 'ranged' },
+        { id: 'forgotten_warrior', name: 'Lost Footman', icon: '⚔️', style: 'melee' },
+      ],
+      bosses: [
+        {
+          id: 'gluttonous_behemoth',
+          name: 'Ravenous Yeti',
+          icon: '🐗',
+          style: 'melee',
+          mechanicName: 'Ravenous Feast',
+          mechanicPrompt: 'The Yeti lunges toward a frozen meat pile to restore its health!',
+          mechanicAction: '🛡️ Block Feast!',
+          mechanicSuccess: 'You cut off the Yeti from the meat pile — heal interrupted!',
+          mechanicFail: 'The Yeti devoured its rations and healed 18% HP!',
+          failEffect: 'heal',
+        },
+        {
+          id: 'tokash',
+          name: 'Valkor the Frostwarden',
+          icon: '🥶',
+          style: 'magic',
+          mechanicName: 'Deep Freeze',
+          mechanicPrompt: 'Valkor is encasing the chamber in lethal glacial spires!',
+          mechanicAction: '🔥 Shatter Ice Spires!',
+          mechanicSuccess: 'You shattered the ice spires before the blast!',
+          mechanicFail: 'Glacial spires erupted for heavy frost damage!',
+          failEffect: 'damage',
+        },
+      ],
+    },
+    {
+      id: 'abandoned1',
+      name: 'Sunken Ruins',
+      icon: '🏚️',
+      minFloor: 12,
+      maxFloor: 17,
+      rareMat: 'dungeon_core',
+      desc: 'Crumbling stone vaults haunted by lost soldiers and stone colossi.',
+      monsters: [
+        { id: 'zombie', name: 'Crypt Walker', icon: '🧟', style: 'melee' },
+        { id: 'forgotten_ranger', name: 'Ruin Marksman', icon: '🏹', style: 'ranged' },
+        { id: 'forgotten_mage', name: 'Ruin Arcanist', icon: '🧙', style: 'magic' },
+        { id: 'giant_skeleton', name: 'Bone Goliath', icon: '💀', style: 'melee' },
+        { id: 'shade', name: 'Hollow Shade', icon: '👻', style: 'magic' },
+      ],
+      bosses: [
+        {
+          id: 'stomp',
+          name: 'Granite Titan',
+          icon: '🗿',
+          style: 'melee',
+          mechanicName: 'Runic Crystals',
+          mechanicPrompt: 'The Titan hurled glowing runestones across the floor before its quake!',
+          mechanicAction: '💎 Seat Crystals!',
+          mechanicSuccess: 'Crystals seated! The Granite Titan is vulnerable and stunned!',
+          mechanicFail: 'The Titan absorbed the loose crystals, healing & smashing the floor!',
+          failEffect: 'both',
+        },
+        {
+          id: 'luminescent_icefiend',
+          name: 'Prismatic Wisp',
+          icon: '💠',
+          style: 'magic',
+          mechanicName: 'Icicle Barrage',
+          mechanicPrompt: 'Razor crystal shards lock onto your position!',
+          mechanicAction: '💨 Sprint & Evade!',
+          mechanicSuccess: 'You dashed clean past the crystal barrage!',
+          mechanicFail: 'Razor crystals struck you for heavy damage!',
+          failEffect: 'damage',
+        },
+      ],
+    },
+    {
+      id: 'furnished',
+      name: 'Gilded Halls',
+      icon: '🕯️',
+      minFloor: 18,
+      maxFloor: 29,
+      rareMat: 'dungeon_core',
+      desc: 'Once-grand halls lined with tapestries, braziers, and dark sentinels.',
+      monsters: [
+        { id: 'anim_book', name: 'Grimoire Mimic', icon: '📕', style: 'magic' },
+        { id: 'merc_adventurer', name: 'Sellsword Revenant', icon: '🗡️', style: 'melee' },
+        { id: 'pyrefiend', name: 'Cinder Wisp', icon: '🔥', style: 'magic' },
+        { id: 'hobgoblin', name: 'Goblin Geomancer', icon: '👹', style: 'ranged' },
+        { id: 'hellhound', name: 'Ashen Hound', icon: '🐺', style: 'melee' },
+      ],
+      bosses: [
+        {
+          id: 'night_gazer',
+          name: 'Umbral Watcher',
+          icon: '👁️',
+          style: 'magic',
+          mechanicName: 'Snuffed Braziers',
+          mechanicPrompt: 'The Watcher snuffed the four light braziers — its gaze grows lethal!',
+          mechanicAction: '🔥 Relight Braziers!',
+          mechanicSuccess: 'Braziers ablaze! The Umbral Watcher takes bonus damage!',
+          mechanicFail: 'Engulfed in darkness — blinding blast dealt heavy damage!',
+          failEffect: 'damage',
+        },
+        {
+          id: 'skeletal_horde',
+          name: 'Bone Legion',
+          icon: '☠️',
+          style: 'ranged',
+          mechanicName: 'Crypt Tunnels',
+          mechanicPrompt: 'Reinforcements pour out of the fractured wall tunnels!',
+          mechanicAction: '🧱 Collapse Tunnels!',
+          mechanicSuccess: 'Tunnels sealed — the legion weakens!',
+          mechanicFail: 'Fresh skeletons rallied and restored legion HP!',
+          failEffect: 'heal',
+        },
+      ],
+    },
+    {
+      id: 'abandoned2',
+      name: 'Blighted Catacombs',
+      icon: '🕸️',
+      minFloor: 30,
+      maxFloor: 35,
+      rareMat: 'occult_essence',
+      desc: 'Overgrown lower catacombs corrupted by shadow-forged magic.',
+      monsters: [
+        { id: 'shadow_spider', name: 'Gloom Stalker', icon: '🕷️', style: 'ranged' },
+        { id: 'brute', name: 'Crypt Brute', icon: '🦍', style: 'melee' },
+        { id: 'necromancer', name: 'Dread Necromancer', icon: '🧛', style: 'magic' },
+        { id: 'flesh_spoiler', name: 'Blight Crawler', icon: '🪲', style: 'melee' },
+        { id: 'mystic_guard', name: 'Phantom Archer', icon: '🎯', style: 'ranged' },
+      ],
+      bosses: [
+        {
+          id: 'shadow_forger',
+          name: 'Eclipsed Forgeguard',
+          icon: '🌑',
+          style: 'magic',
+          mechanicName: 'Blinding Nova',
+          mechanicPrompt: 'The Forgeguard charges a blinding nova across the open arena!',
+          mechanicAction: '🏛️ Hide Behind Pillar!',
+          mechanicSuccess: 'Safe behind the pillar! You counter-attack cleanly!',
+          mechanicFail: 'Caught in the blinding nova — massive damage!',
+          failEffect: 'damage',
+        },
+        {
+          id: 'cursebearer',
+          name: 'Plaguewarden',
+          icon: '🩸',
+          style: 'melee',
+          mechanicName: 'Wither Hex',
+          mechanicPrompt: 'Dark hex stacks are draining your vitality!',
+          mechanicAction: '⛲ Cleanse at Font!',
+          mechanicSuccess: 'Hex purged at the cleansing font!',
+          mechanicFail: 'The hex detonated and healed the Plaguewarden!',
+          failEffect: 'both',
+        },
+      ],
+    },
+    {
+      id: 'occult',
+      name: 'Eldritch Sanctum',
+      icon: '🔮',
+      minFloor: 36,
+      maxFloor: 47,
+      rareMat: 'occult_essence',
+      desc: 'Eldritch sanctuaries of abyssal fiends, liches, and crackling ritual circles.',
+      monsters: [
+        { id: 'lesser_demon', name: 'Abyssal Fiend', icon: '😈', style: 'melee' },
+        { id: 'bloodveld', name: 'Flesh Horror', icon: '👾', style: 'melee' },
+        { id: 'infernal_mage', name: 'Infernal Warlock', icon: '🔮', style: 'magic' },
+        { id: 'soulgazer', name: 'Void Gaze', icon: '👁️‍🗨️', style: 'ranged' },
+        { id: 'reborn_mage', name: 'Arcane Revenant', icon: '⚡', style: 'magic' },
+      ],
+      bosses: [
+        {
+          id: 'necrolord',
+          name: 'Dread Lich',
+          icon: '💀',
+          style: 'magic',
+          mechanicName: 'Bone Ritual',
+          mechanicPrompt: 'The Dread Lich channels dark runes to raise skeletal mages!',
+          mechanicAction: '⚡ Disrupt Ritual!',
+          mechanicSuccess: 'Ritual broken! The Dread Lich is stunned!',
+          mechanicFail: 'Summoned mages barraged you and mended the Dread Lich!',
+          failEffect: 'both',
+        },
+        {
+          id: 'yklagor',
+          name: 'Voltaris the Stormlord',
+          icon: '⛈️',
+          style: 'magic',
+          mechanicName: 'Tempest Slam',
+          mechanicPrompt: 'Lightning arcs violently across the entire sanctuary!',
+          mechanicAction: '🛡️ Take Pillar Cover!',
+          mechanicSuccess: 'You sheltered behind the pillar as lightning roared past!',
+          mechanicFail: 'Tempest shockwave dealt heavy AoE damage!',
+          failEffect: 'damage',
+        },
+      ],
+    },
+    {
+      id: 'warped',
+      name: 'Rift Abyss',
+      icon: '🌀',
+      minFloor: 48,
+      maxFloor: 60,
+      rareMat: 'warped_crystal',
+      desc: 'The deepest rift beneath Eldervale where space, time, and power fracture.',
+      monsters: [
+        { id: 'edimmu', name: 'Soul Wraith', icon: '👻', style: 'magic' },
+        { id: 'kalgerion', name: 'Rift Demon', icon: '👹', style: 'melee' },
+        { id: 'warped_gulega', name: 'Phase Stalker', icon: '🦎', style: 'ranged' },
+        { id: 'frost_dragon', name: 'Abyssal Drake', icon: '🐉', style: 'magic' },
+        { id: 'primal_guard', name: 'Aether Sentinel', icon: '🛡️', style: 'melee' },
+      ],
+      bosses: [
+        {
+          id: 'blink',
+          name: 'Vex the Phaseblade',
+          icon: '💨',
+          style: 'ranged',
+          mechanicName: 'Rift Dash',
+          mechanicPrompt: 'Vex vanishes into a rift and sprints straight down the lane!',
+          mechanicAction: '🪨 Raise Pillar!',
+          mechanicSuccess: 'SMACK! Vex crashed into the pillar and is stunned!',
+          mechanicFail: 'Vex dashed straight through you for heavy damage!',
+          failEffect: 'damage',
+        },
+        {
+          id: 'kalger',
+          name: 'Malakor the Warlord',
+          icon: '🔥',
+          style: 'melee',
+          mechanicName: "Warlord's Arsenal",
+          mechanicPrompt: 'Malakor roars and draws a devastating Aetherium greatsword!',
+          mechanicAction: '⚔️ Counter Stance!',
+          mechanicSuccess: "You parried Malakor's assault and broke his guard!",
+          mechanicFail: 'Malakor unleashed a brutal warcry combo!',
+          failEffect: 'both',
+        },
+      ],
+    },
+  ];
+
+  function getThemeForFloor(floor) {
+    return THEMES.find((t) => floor >= t.minFloor && floor <= t.maxFloor) || THEMES[0];
+  }
+
+  function getFloorUnlockLevel(floor) {
+    if (floor <= 1) return 1;
+    return Math.max(1, (floor - 1) * 2 - 1);
+  }
+
+  // --- Dungeon Sizes (4x4, 4x8, 8x8) ---
+  const SIZES = {
+    small: { id: 'small', name: 'Small', cols: 4, rows: 4, minRooms: 10, maxRooms: 16, xpBonusPct: 0, desc: '4×4 grid • 10–16 rooms • +0% XP' },
+    medium: { id: 'medium', name: 'Medium', cols: 4, rows: 8, minRooms: 23, maxRooms: 32, xpBonusPct: 250, desc: '4×8 grid • 23–32 rooms • +250% XP' },
+    large: { id: 'large', name: 'Large', cols: 8, rows: 8, minRooms: 50, maxRooms: 64, xpBonusPct: 500, desc: '8×8 grid • 50–64 rooms • +500% XP (Requires C6)' },
+  };
+
+  // --- Complexity Tiers (C1–C6, progressively unlocked by clearing floors!) ---
+  const COMPLEXITIES = [
+    { level: 1, tierLabel: 'Combat', name: 'C1 • Pure Combat', xpModPct: -75, hasGuardian: true, hasKeys: false, hasSkilling: false, hasSkillDoors: false, hasPuzzles: false, hasSmuggler: false, hasCrafting: false, hasSummoning: false, desc: 'Combat & Guardian doors only. -75% XP penalty.' },
+    { level: 2, tierLabel: 'Keys', name: 'C2 • Key Vaults', xpModPct: -50, hasGuardian: true, hasKeys: true, hasSkilling: false, hasSkillDoors: false, hasPuzzles: false, hasSmuggler: false, hasCrafting: false, hasSummoning: false, desc: 'Adds 48 shaped Key Doors & Key Pouch. -50% XP.' },
+    { level: 3, tierLabel: 'Gather', name: 'C3 • Expedition', xpModPct: -35, hasGuardian: true, hasKeys: true, hasSkilling: true, hasSkillDoors: false, hasPuzzles: false, hasSmuggler: true, hasCrafting: true, hasSummoning: false, desc: 'Adds Gathering Nodes, Dungeon Peddler & Home crafting. -35% XP.' },
+    { level: 4, tierLabel: 'Skills', name: 'C4 • Delver', xpModPct: -20, hasGuardian: true, hasKeys: true, hasSkilling: true, hasSkillDoors: true, hasPuzzles: false, hasSmuggler: true, hasCrafting: true, hasSummoning: false, desc: 'Adds Skill Doors (Gathering/Artisan/Combat). -20% XP.' },
+    { level: 5, tierLabel: 'Puzzles', name: 'C5 • Masterwork', xpModPct: -10, hasGuardian: true, hasKeys: true, hasSkilling: true, hasSkillDoors: true, hasPuzzles: true, hasSmuggler: true, hasCrafting: true, hasSummoning: false, desc: 'Adds all 6 interactive Puzzle Rooms. -10% XP.' },
+    { level: 6, tierLabel: 'Full', name: 'C6 • Full Eldervale', xpModPct: 0, hasGuardian: true, hasKeys: true, hasSkilling: true, hasSkillDoors: true, hasPuzzles: true, hasSmuggler: true, hasCrafting: true, hasSummoning: true, desc: 'Full dungeon! Adds Summoning Obelisk, Large 8×8 & 0% XP penalty.' },
+  ];
+
+  // --- 48 Shaped Dungeon Keys (8 Shapes × 6 Colors) ---
+  const KEY_SHAPES = [
+    { id: 'corner', name: 'Corner', glyph: '⌜' },
+    { id: 'crescent', name: 'Crescent', glyph: '☾' },
+    { id: 'diamond', name: 'Diamond', glyph: '◆' },
+    { id: 'pentagon', name: 'Pentagon', glyph: '⬟' },
+    { id: 'rectangle', name: 'Rectangle', glyph: '▬' },
+    { id: 'shield', name: 'Shield', glyph: '🛡' },
+    { id: 'triangle', name: 'Triangle', glyph: '▲' },
+    { id: 'wedge', name: 'Wedge', glyph: '◣' },
+  ];
+  const KEY_COLORS = [
+    { id: 'crimson', name: 'Crimson', hex: '#ef4444' },
+    { id: 'blue', name: 'Blue', hex: '#3b82f6' },
+    { id: 'gold', name: 'Gold', hex: '#f59e0b' },
+    { id: 'green', name: 'Green', hex: '#10b981' },
+    { id: 'purple', name: 'Purple', hex: '#a855f7' },
+    { id: 'silver', name: 'Silver', hex: '#cbd5e1' },
+  ];
+  const KEYS_48 = [];
+  for (const color of KEY_COLORS) {
+    for (const shape of KEY_SHAPES) {
+      KEYS_48.push({
+        id: `${color.id}_${shape.id}`,
+        name: `${color.name} ${shape.name} Key`,
+        shortName: `${color.name} ${shape.name}`,
+        color: color.hex,
+        glyph: shape.glyph,
+      });
+    }
+  }
+  const KEY_BY_ID = Object.fromEntries(KEYS_48.map((k) => [k.id, k]));
+
+  // --- 8 Impactful Original Tiers of Eldervale Progression (Lv.1 -> Lv.99) ---
+  const TIERS = [
+    { tier: 1, req: 1,  metal: 'Copper',     wood: 'Ashwood',   cloth: 'Linen',       fish: 'Cave Perch',    herb: 'Silverleaf',  heal: 40,  value: 40,   rareReq: null },
+    { tier: 2, req: 12, metal: 'Iron',       wood: 'Frostpine', cloth: 'Woolweave',   fish: 'Glacier Trout', herb: 'Frostmint',   heal: 68,  value: 95,   rareReq: 'frost_shard' },
+    { tier: 3, req: 25, metal: 'Steel',      wood: 'Redoak',    cloth: 'Duskcloth',   fish: 'Cavern Eel',    herb: 'Emberroot',   heal: 108, value: 185,  rareReq: 'frost_shard' },
+    { tier: 4, req: 40, metal: 'Cobalt',     wood: 'Ironbark',  cloth: 'Shadowsilk',  fish: 'Deep Flounder', herb: 'Gloompetal',  heal: 165, value: 330,  rareReq: 'dungeon_core' },
+    { tier: 5, req: 55, metal: 'Mythril',    wood: 'Crimsonwood', cloth: 'Spellweave',  fish: 'Abyssal Pike',  herb: 'Starbloom',   heal: 240, value: 580,  rareReq: 'dungeon_core' },
+    { tier: 6, req: 70, metal: 'Orichalcum', wood: 'Gloomwood',   cloth: 'Astralweave', fish: 'Magma Carp',    herb: 'Nightshade',  heal: 345, value: 980,  rareReq: 'occult_essence' },
+    { tier: 7, req: 85, metal: 'Starsteel',  wood: 'Ancientwood', cloth: 'Celestia',    fish: 'Phantom Ray',   herb: 'Sunspire',    heal: 490, value: 1750, rareReq: 'warped_crystal' },
+    { tier: 8, req: 99, metal: 'Aetherium',  wood: 'Worldtree', cloth: 'Voidweave',   fish: 'Leviathan Fin', herb: 'Aetherbloom', heal: 680, value: 3000, rareReq: 'warped_crystal' },
+  ];
+
+  // --- Standardized Item Tag Registry & Helpers ---
+  const ITEM_FILTER_GROUPS = [
+    { id: 'all',        label: 'All',         icon: '📦' },
+    { id: 'equipment',  label: 'Gear',        icon: '⚔️' },
+    { id: 'tool',       label: 'Tools',       icon: '🧰' },
+    { id: 'consumable', label: 'Consumables', icon: '🧪' },
+    { id: 'ammo',       label: 'Ammo/Runes',  icon: '➶' },
+    { id: 'material',   label: 'Materials',   icon: '🪨' },
+    { id: 'rare',       label: 'Rare',        icon: '✨' },
+  ];
+
+  const ITEMS = {};
+  function deriveBaseTags(item) {
+    const set = new Set(Array.isArray(item.tags) ? item.tags : []);
+    if (item.category === 'weapon') {
+      set.add('equipment');
+      set.add('weapon');
+    } else if (item.category === 'armour') {
+      set.add('equipment');
+      set.add(item.slot === 'neck' || item.slot === 'ring' ? 'jewelry' : (item.slot === 'shield' ? 'offhand' : 'armour'));
+    } else if (item.category === 'jewelry') {
+      set.add('equipment');
+      set.add('jewelry');
+    } else if (item.category === 'tool') {
+      set.add('tool');
+      set.add(item.toolKind === 'artisan' ? 'artisan_tool' : 'gathering_tool');
+    } else if (item.category === 'food') {
+      set.add('consumable');
+      set.add('food');
+      set.add('healing');
+    } else if (item.category === 'potion') {
+      set.add('consumable');
+      set.add('potion');
+      if (item.effect === 'heal' || item.effect === 'mana' || item.effect === 'rejuv') set.add('healing');
+      else set.add('buff');
+    } else if (item.category === 'ammo') {
+      set.add('ammo');
+      if (item.ammoStyle) set.add(item.ammoStyle);
+    } else if (item.category === 'material') {
+      set.add('material');
+    } else if (item.category === 'seed') {
+      set.add('material');
+      set.add('seed');
+      set.add('dungeon_only');
+    } else if (item.category === 'dungeon_mat') {
+      set.add('material');
+      set.add('dungeon_only');
+      set.add('rare');
+    }
+    if (item.slot === 'ring') set.add('ring');
+    if (item.slot === 'neck') set.add('amulet');
+    if (item.style === 'melee' || item.style === 'ranged' || item.style === 'magic') set.add(item.style);
+    if (item.style === 'all') set.add('neutral');
+    if (item.handed === '2h') set.add('2h');
+    if (item.handed === '1h') set.add('1h');
+    return Array.from(set);
+  }
+
+  function regItem(item) {
+    item.tags = deriveBaseTags(item);
+    ITEMS[item.id] = item;
+  }
+
+  function hasTag(itemOrId, tag) {
+    const it = typeof itemOrId === 'string' ? ITEMS[itemOrId] : itemOrId;
+    return Boolean(it && Array.isArray(it.tags) && it.tags.includes(tag));
+  }
+
+  for (const t of TIERS) {
+    const bg = DH.Balance.gear;
+    const atkPower = Math.round(bg.wepPowerBase + t.tier * bg.wepPowerLinear + t.tier * t.tier * bg.wepPowerQuad);
+    const armPower = Math.round(bg.armDefBase + t.tier * bg.armDefLinear + t.tier * t.tier * bg.armDefQuad);
+    const hpBonus = Math.round(t.tier * bg.hpBonusPerTier);
+    const mainStat = Math.round(bg.mainStatBase + t.tier * bg.mainStatPerTier);
+    const secStat = Math.round(bg.secStatBase + t.tier * bg.secStatPerTier);
+    const allStat = Math.round(bg.allStatBase + t.tier * bg.allStatPerTier);
+    const wepGather = Number((bg.wepGatherBase + t.tier * bg.wepGatherPerTier).toFixed(2));
+    const armGather = Number((bg.armGatherBase + t.tier * bg.armGatherPerTier).toFixed(2));
+    const neckGather = Number((bg.neckGatherBase + t.tier * bg.neckGatherPerTier).toFixed(2));
+    const subStat = Math.max(1, Math.round(secStat * 0.78));
+    const subGather = Number((armGather * 0.65).toFixed(2));
+    const runeSavePct = Math.min(35, 5 + (t.tier - 1) * 4);
+
+    // 1. WEAPONS (2H Burst & 1H Fast/Offhand-Compatible across Melee, Ranged & Magic)
+    regItem({
+      id: `melee_wep_t${t.tier}`,
+      name: `${t.metal} Greatsword`,
+      icon: '⚔️',
+      category: 'weapon',
+      slot: 'weapon',
+      style: 'melee',
+      handed: '2h',
+      speedMult: 1.04,
+      tier: t.tier,
+      req: t.req,
+      power: Math.round(atkPower * 1.84),
+      armour: 0,
+      statBonus: { atk: secStat, str: mainStat },
+      gatherMultBonus: wepGather,
+      bindable: true,
+      bindType: 'gear',
+      tags: ['metal'],
+      price: t.value * 2,
+      guide: `T${t.tier} 2H Melee (+${mainStat} STR, +${secStat} ATK, high burst power).`,
+    });
+    regItem({
+      id: `melee_1h_t${t.tier}`,
+      name: `${t.metal} Longsword`,
+      icon: '🗡️',
+      category: 'weapon',
+      slot: 'weapon',
+      style: 'melee',
+      handed: '1h',
+      speedMult: 0.92,
+      tier: t.tier,
+      req: t.req,
+      power: Math.round(atkPower * 1.06),
+      armour: 0,
+      statBonus: { atk: mainStat, str: secStat },
+      gatherMultBonus: Number((wepGather * 0.9).toFixed(2)),
+      bindable: true,
+      bindType: 'gear',
+      tags: ['metal'],
+      price: Math.round(t.value * 1.75),
+      guide: `T${t.tier} 1H Melee (fast swing, pairs with Off-hand Shield).`,
+    });
+    regItem({
+      id: `ranged_wep_t${t.tier}`,
+      name: `${t.wood} Longbow`,
+      icon: '🏹',
+      category: 'weapon',
+      slot: 'weapon',
+      style: 'ranged',
+      handed: '2h',
+      speedMult: 1.02,
+      tier: t.tier,
+      req: t.req,
+      power: Math.round(atkPower * 1.60),
+      armour: 0,
+      statBonus: { atk: secStat, per: mainStat },
+      gatherMultBonus: wepGather,
+      bindable: true,
+      bindType: 'gear',
+      tags: ['wood'],
+      price: t.value * 2,
+      guide: `T${t.tier} 2H Ranged (fires Arrows; weak basic shot at 0 ammo).`,
+    });
+    regItem({
+      id: `ranged_1h_t${t.tier}`,
+      name: `${t.wood} Crossbow`,
+      icon: '🎯',
+      category: 'weapon',
+      slot: 'weapon',
+      style: 'ranged',
+      handed: '1h',
+      speedMult: 0.94,
+      tier: t.tier,
+      req: t.req,
+      power: Math.round(atkPower * 0.90),
+      armour: 0,
+      statBonus: { atk: mainStat, per: secStat },
+      gatherMultBonus: Number((wepGather * 0.9).toFixed(2)),
+      bindable: true,
+      bindType: 'gear',
+      tags: ['wood'],
+      price: Math.round(t.value * 1.75),
+      guide: `T${t.tier} 1H Ranged (fast bolts, pairs with Off-hand Buckler/Shield).`,
+    });
+    regItem({
+      id: `magic_wep_t${t.tier}`,
+      name: `${t.cloth} Staff`,
+      icon: '🪄',
+      category: 'weapon',
+      slot: 'weapon',
+      style: 'magic',
+      handed: '2h',
+      speedMult: 1.02,
+      runeSaveBonus: runeSavePct / 100,
+      tier: t.tier,
+      req: t.req,
+      power: Math.round(atkPower * 1.60),
+      armour: 0,
+      statBonus: { atk: secStat, int: mainStat },
+      gatherMultBonus: wepGather,
+      bindable: true,
+      bindType: 'gear',
+      tags: ['wood', 'cloth'],
+      price: t.value * 2,
+      guide: `T${t.tier} 2H Magic (+${runeSavePct}% extra Rune conservation; weak cantrip at 0 runes).`,
+    });
+    regItem({
+      id: `magic_1h_t${t.tier}`,
+      name: `${t.cloth} Wand`,
+      icon: '✨',
+      category: 'weapon',
+      slot: 'weapon',
+      style: 'magic',
+      handed: '1h',
+      speedMult: 0.90,
+      runeSaveBonus: Number(((runeSavePct * 0.6) / 100).toFixed(2)),
+      tier: t.tier,
+      req: t.req,
+      power: Math.round(atkPower * 0.88),
+      armour: 0,
+      statBonus: { atk: mainStat, int: secStat },
+      gatherMultBonus: Number((wepGather * 0.9).toFixed(2)),
+      bindable: true,
+      bindType: 'gear',
+      tags: ['wood', 'cloth'],
+      price: Math.round(t.value * 1.75),
+      guide: `T${t.tier} 1H Magic (fast cast, pairs with Off-hand Spellbook).`,
+    });
+
+    // 2. STYLE-MATCHED ARMOUR (Head, Body, Legs, Off-Hand -> +4% Set Synergy per matching piece!)
+    // -- Melee Plate --
+    regItem({
+      id: `head_t${t.tier}`,
+      name: `${t.metal} Greathelm`,
+      icon: '🪖',
+      category: 'armour',
+      slot: 'head',
+      style: 'melee',
+      tier: t.tier,
+      req: t.req,
+      power: Math.round(atkPower * 0.10),
+      armour: Math.round(armPower * 0.62),
+      hpBonus: Math.round(hpBonus * 0.55),
+      statBonus: { con: subStat, str: subStat },
+      gatherMultBonus: subGather,
+      bindable: true,
+      bindType: 'gear',
+      tags: ['metal'],
+      price: Math.round(t.value * 1.4),
+      guide: `T${t.tier} Melee Greathelm (High Def, +4% Melee Set Synergy).`,
+    });
+    regItem({
+      id: `melee_arm_t${t.tier}`,
+      name: `${t.metal} Cuirass`,
+      icon: '🛡️',
+      category: 'armour',
+      slot: 'body',
+      style: 'melee',
+      tier: t.tier,
+      req: t.req,
+      power: Math.round(atkPower * 0.16),
+      armour: Math.round(armPower * 1.05),
+      hpBonus,
+      statBonus: { con: mainStat, str: secStat },
+      gatherMultBonus: armGather,
+      bindable: true,
+      bindType: 'gear',
+      tags: ['metal'],
+      price: Math.round(t.value * 1.9),
+      guide: `T${t.tier} Melee Cuirass (High Def & HP, +4% Melee Set Synergy).`,
+    });
+    regItem({
+      id: `legs_t${t.tier}`,
+      name: `${t.metal} Legplates`,
+      icon: '🩳',
+      category: 'armour',
+      slot: 'legs',
+      style: 'melee',
+      tier: t.tier,
+      req: t.req,
+      power: Math.round(atkPower * 0.12),
+      armour: Math.round(armPower * 0.76),
+      hpBonus: Math.round(hpBonus * 0.65),
+      statBonus: { con: subStat, str: subStat },
+      gatherMultBonus: subGather,
+      bindable: true,
+      bindType: 'gear',
+      tags: ['metal'],
+      price: Math.round(t.value * 1.6),
+      guide: `T${t.tier} Melee Legplates (+4% Melee Set Synergy).`,
+    });
+    regItem({
+      id: `shield_t${t.tier}`,
+      name: `${t.metal} Tower Shield`,
+      icon: '🛡️',
+      category: 'armour',
+      slot: 'shield',
+      style: 'melee',
+      tier: t.tier,
+      req: t.req,
+      power: Math.round(atkPower * 0.10),
+      armour: Math.round(armPower * 0.88),
+      hpBonus: Math.round(hpBonus * 0.55),
+      statBonus: { con: secStat, atk: Math.max(1, Math.round(allStat * 0.7)) },
+      gatherMultBonus: subGather,
+      bindable: true,
+      bindType: 'gear',
+      tags: ['metal'],
+      price: Math.round(t.value * 1.55),
+      guide: `T${t.tier} Melee Shield (1H Off-hand, high Defence, +4% Melee Synergy).`,
+    });
+
+    // -- Ranged Leather --
+    regItem({
+      id: `ranged_head_t${t.tier}`,
+      name: `${t.wood} Hood`,
+      icon: '🎩',
+      category: 'armour',
+      slot: 'head',
+      style: 'ranged',
+      tier: t.tier,
+      req: t.req,
+      power: Math.round(atkPower * 0.12),
+      armour: Math.round(armPower * 0.52),
+      hpBonus: Math.round(hpBonus * 0.45),
+      statBonus: { per: subStat, con: subStat },
+      gatherMultBonus: subGather,
+      bindable: true,
+      bindType: 'gear',
+      tags: ['wood'],
+      price: Math.round(t.value * 1.4),
+      guide: `T${t.tier} Ranged Hood (Evasion & PER, +4% Ranged Set Synergy).`,
+    });
+    regItem({
+      id: `ranged_arm_t${t.tier}`,
+      name: `${t.wood} Tunic`,
+      icon: '🦺',
+      category: 'armour',
+      slot: 'body',
+      style: 'ranged',
+      tier: t.tier,
+      req: t.req,
+      power: Math.round(atkPower * 0.20),
+      armour: Math.round(armPower * 0.88),
+      hpBonus: Math.round(hpBonus * 0.90),
+      statBonus: { per: mainStat, con: secStat },
+      gatherMultBonus: armGather,
+      bindable: true,
+      bindType: 'gear',
+      tags: ['wood'],
+      price: Math.round(t.value * 1.9),
+      guide: `T${t.tier} Ranged Tunic (Balanced Def & PER, +4% Ranged Set Synergy).`,
+    });
+    regItem({
+      id: `ranged_legs_t${t.tier}`,
+      name: `${t.wood} Leggings`,
+      icon: '👖',
+      category: 'armour',
+      slot: 'legs',
+      style: 'ranged',
+      tier: t.tier,
+      req: t.req,
+      power: Math.round(atkPower * 0.14),
+      armour: Math.round(armPower * 0.64),
+      hpBonus: Math.round(hpBonus * 0.55),
+      statBonus: { per: subStat, atk: subStat },
+      gatherMultBonus: subGather,
+      bindable: true,
+      bindType: 'gear',
+      tags: ['wood'],
+      price: Math.round(t.value * 1.6),
+      guide: `T${t.tier} Ranged Leggings (+4% Ranged Set Synergy).`,
+    });
+    regItem({
+      id: `ranged_off_t${t.tier}`,
+      name: `${t.wood} Buckler`,
+      icon: '🥏',
+      category: 'armour',
+      slot: 'shield',
+      style: 'ranged',
+      tier: t.tier,
+      req: t.req,
+      power: Math.round(atkPower * 0.18),
+      armour: Math.round(armPower * 0.68),
+      hpBonus: Math.round(hpBonus * 0.40),
+      statBonus: { per: secStat, con: Math.max(1, Math.round(allStat * 0.7)) },
+      gatherMultBonus: subGather,
+      bindable: true,
+      bindType: 'gear',
+      tags: ['wood'],
+      price: Math.round(t.value * 1.55),
+      guide: `T${t.tier} Ranged Off-hand (1H Crossbow pair, Evasion +4% Ranged Synergy).`,
+    });
+
+    // -- Magic Robes & Spellbook Focus --
+    regItem({
+      id: `magic_head_t${t.tier}`,
+      name: `${t.cloth} Wizard Hat`,
+      icon: '🧙',
+      category: 'armour',
+      slot: 'head',
+      style: 'magic',
+      tier: t.tier,
+      req: t.req,
+      power: Math.round(atkPower * 0.15),
+      armour: Math.round(armPower * 0.44),
+      hpBonus: Math.round(hpBonus * 0.38),
+      statBonus: { int: subStat, atk: subStat },
+      gatherMultBonus: subGather,
+      bindable: true,
+      bindType: 'gear',
+      tags: ['cloth'],
+      price: Math.round(t.value * 1.4),
+      guide: `T${t.tier} Magic Hat (+INT & Max Mana, +4% Magic Set Synergy).`,
+    });
+    regItem({
+      id: `magic_arm_t${t.tier}`,
+      name: `${t.cloth} Vestments`,
+      icon: '👘',
+      category: 'armour',
+      slot: 'body',
+      style: 'magic',
+      tier: t.tier,
+      req: t.req,
+      power: Math.round(atkPower * 0.24),
+      armour: Math.round(armPower * 0.76),
+      hpBonus: Math.round(hpBonus * 0.78),
+      statBonus: { int: mainStat, con: secStat },
+      gatherMultBonus: armGather,
+      bindable: true,
+      bindType: 'gear',
+      tags: ['cloth'],
+      price: Math.round(t.value * 1.9),
+      guide: `T${t.tier} Magic Vestments (+INT, Max Mana & +4% Magic Set Synergy).`,
+    });
+    regItem({
+      id: `magic_legs_t${t.tier}`,
+      name: `${t.cloth} Trousers`,
+      icon: '👗',
+      category: 'armour',
+      slot: 'legs',
+      style: 'magic',
+      tier: t.tier,
+      req: t.req,
+      power: Math.round(atkPower * 0.16),
+      armour: Math.round(armPower * 0.56),
+      hpBonus: Math.round(hpBonus * 0.45),
+      statBonus: { int: subStat, con: subStat },
+      gatherMultBonus: subGather,
+      bindable: true,
+      bindType: 'gear',
+      tags: ['cloth'],
+      price: Math.round(t.value * 1.6),
+      guide: `T${t.tier} Magic Trousers (+4% Magic Set Synergy).`,
+    });
+    regItem({
+      id: `magic_off_t${t.tier}`,
+      name: `${t.cloth} Spellbook`,
+      icon: '📖',
+      category: 'armour',
+      slot: 'shield',
+      style: 'magic',
+      tier: t.tier,
+      req: t.req,
+      power: Math.round(atkPower * 0.24),
+      armour: Math.round(armPower * 0.45),
+      hpBonus: Math.round(hpBonus * 0.30),
+      statBonus: { int: secStat, atk: Math.max(1, Math.round(allStat * 0.7)) },
+      gatherMultBonus: subGather,
+      bindable: true,
+      bindType: 'gear',
+      tags: ['cloth'],
+      price: Math.round(t.value * 1.55),
+      guide: `T${t.tier} Magic Focus (1H Wand pair, +Spell Power & +4% Magic Synergy).`,
+    });
+
+    // 3. SHARED NEUTRAL SLOTS (Gloves, Boots, Cape & Amulet — fit ALL 3 styles cleanly!)
+    regItem({
+      id: `neck_t${t.tier}`,
+      name: `${t.metal} Vanguard Amulet`,
+      icon: '📿',
+      category: 'jewelry',
+      slot: 'neck',
+      style: 'all',
+      tier: t.tier,
+      req: t.req,
+      power: Math.round(atkPower * 0.22),
+      armour: Math.round(armPower * 0.28),
+      hpBonus: Math.round(hpBonus * 0.40),
+      statBonus: { atk: allStat, str: allStat, con: allStat, int: allStat, per: allStat },
+      gatherMultBonus: neckGather,
+      bindable: true,
+      bindType: 'gear',
+      tags: ['metal'],
+      price: Math.round(t.value * 2.2),
+      guide: `T${t.tier} Amulet (+${allStat} ALL Stats, +${Math.round(neckGather * 100)}% Gather yield).`,
+    });
+    regItem({
+      id: `gloves_t${t.tier}`,
+      name: `${t.metal} Gauntlets`,
+      icon: '🧤',
+      category: 'armour',
+      slot: 'gloves',
+      style: 'all',
+      tier: t.tier,
+      req: t.req,
+      power: Math.round(atkPower * 0.14),
+      armour: Math.round(armPower * 0.36),
+      hpBonus: Math.round(hpBonus * 0.25),
+      statBonus: { atk: subStat, per: subStat },
+      gatherMultBonus: Number((armGather * 0.85).toFixed(2)),
+      bindable: true,
+      bindType: 'gear',
+      tags: ['metal'],
+      price: Math.round(t.value * 1.15),
+      guide: `T${t.tier} Neutral Gloves (Fits all styles; +${subStat} ATK/PER).`,
+    });
+    regItem({
+      id: `boots_t${t.tier}`,
+      name: `${t.metal} Boots`,
+      icon: '🥾',
+      category: 'armour',
+      slot: 'boots',
+      style: 'all',
+      tier: t.tier,
+      req: t.req,
+      power: Math.round(atkPower * 0.10),
+      armour: Math.round(armPower * 0.40),
+      hpBonus: Math.round(hpBonus * 0.30),
+      statBonus: { per: subStat, con: subStat },
+      gatherMultBonus: subGather,
+      bindable: true,
+      bindType: 'gear',
+      tags: ['metal'],
+      price: Math.round(t.value * 1.15),
+      guide: `T${t.tier} Neutral Boots (Fits all styles; +${subStat} PER/CON).`,
+    });
+    regItem({
+      id: `cape_t${t.tier}`,
+      name: `${t.cloth} Cloak`,
+      icon: '🧥',
+      category: 'armour',
+      slot: 'cape',
+      style: 'all',
+      tier: t.tier,
+      req: t.req,
+      power: Math.round(atkPower * 0.12),
+      armour: Math.round(armPower * 0.36),
+      hpBonus: Math.round(hpBonus * 0.30),
+      statBonus: { int: subStat, per: subStat },
+      gatherMultBonus: subGather,
+      bindable: true,
+      bindType: 'gear',
+      tags: ['cloth'],
+      price: Math.round(t.value * 1.25),
+      guide: `T${t.tier} Neutral Cloak (Fits all styles; +${subStat} INT/PER).`,
+    });
+
+    // 4. TIERED AMMO & COMBAT RUNES (~85% salvage rate; weak fallback at 0 ammo!)
+    const ammoBonusPct = 8 + (t.tier - 1) * 2; // T1 +8% .. T8 +22%
+    const salvageRate = Number(Math.min(0.92, 0.84 + (t.tier - 1) * 0.01).toFixed(2));
+    regItem({
+      id: `arrows_t${t.tier}`,
+      name: `${t.metal} Arrows`,
+      icon: '➶',
+      category: 'ammo',
+      slot: 'ammo',
+      ammoStyle: 'ranged',
+      ammoBonusPct,
+      salvageRate,
+      stackable: true,
+      tier: t.tier,
+      req: t.req,
+      bindable: true,
+      bindType: 'ammo',
+      tags: ['metal'],
+      price: Math.max(12, Math.round(t.value * 0.22)),
+      guide: `T${t.tier} Ranged Ammo (+${ammoBonusPct}% Ranged dmg • ${Math.round(salvageRate * 100)}% salvage rate).`,
+    });
+    regItem({
+      id: `runes_t${t.tier}`,
+      name: `${t.cloth} Runes`,
+      icon: '✨',
+      category: 'ammo',
+      slot: 'ammo',
+      ammoStyle: 'magic',
+      ammoBonusPct,
+      salvageRate,
+      stackable: true,
+      tier: t.tier,
+      req: t.req,
+      bindable: true,
+      bindType: 'ammo',
+      tags: ['cloth'],
+      price: Math.max(12, Math.round(t.value * 0.22)),
+      guide: `T${t.tier} Combat Runes (+${ammoBonusPct}% Magic dmg • ${Math.round(salvageRate * 100)}% salvage rate).`,
+    });
+
+    // 5. TOOLBELT TOOLS (4 Gathering Tools + 3 Artisan Tools, T1..T8!)
+    const toolSpeed = Number((0.08 + (t.tier - 1) * 0.08).toFixed(2)); // T1 +8% .. T8 +64%
+    const toolYield = Number((0.06 + (t.tier - 1) * 0.08).toFixed(2)); // T1 +6% .. T8 +62%
+    const artToolBonus = Number((0.03 + (t.tier - 1) * 0.025).toFixed(3)); // T1 +3% .. T8 +20.5% MW/Save
+    const spdPct = Math.round(toolSpeed * 100);
+    const yldPct = Math.round(toolYield * 100);
+    const artPct = Math.round(artToolBonus * 100);
+
+    regItem({
+      id: `pickaxe_t${t.tier}`,
+      name: `${t.metal} Pickaxe`,
+      icon: '⛏️',
+      category: 'tool',
+      toolKind: 'gathering',
+      toolType: 'pickaxe',
+      tier: t.tier,
+      req: t.req,
+      gatherSpeedBonus: toolSpeed,
+      gatherYieldBonus: toolYield,
+      tags: ['metal'],
+      price: Math.round(t.value * 1.45),
+      guide: `T${t.tier} Mining Tool (+${spdPct}% Mining speed, +${yldPct}% ore yield). Equips to Toolbelt.`,
+    });
+    regItem({
+      id: `hatchet_t${t.tier}`,
+      name: `${t.metal} Hatchet`,
+      icon: '🪓',
+      category: 'tool',
+      toolKind: 'gathering',
+      toolType: 'hatchet',
+      tier: t.tier,
+      req: t.req,
+      gatherSpeedBonus: toolSpeed,
+      gatherYieldBonus: toolYield,
+      tags: ['metal'],
+      price: Math.round(t.value * 1.45),
+      guide: `T${t.tier} Woodcutting Tool (+${spdPct}% Woodcutting speed, +${yldPct}% log yield). Equips to Toolbelt.`,
+    });
+    regItem({
+      id: `rod_t${t.tier}`,
+      name: `${t.wood} Fishing Rod`,
+      icon: '🎣',
+      category: 'tool',
+      toolKind: 'gathering',
+      toolType: 'rod',
+      tier: t.tier,
+      req: t.req,
+      gatherSpeedBonus: toolSpeed,
+      gatherYieldBonus: toolYield,
+      tags: ['wood'],
+      price: Math.round(t.value * 1.35),
+      guide: `T${t.tier} Fishing Tool (+${spdPct}% Fishing speed, +${yldPct}% fish yield). Equips to Toolbelt.`,
+    });
+    regItem({
+      id: `sickle_t${t.tier}`,
+      name: `${t.metal} Sickle`,
+      icon: '🌿',
+      category: 'tool',
+      toolKind: 'gathering',
+      toolType: 'sickle',
+      tier: t.tier,
+      req: t.req,
+      gatherSpeedBonus: toolSpeed,
+      gatherYieldBonus: toolYield,
+      tags: ['metal'],
+      price: Math.round(t.value * 1.35),
+      guide: `T${t.tier} Foraging Tool (+${spdPct}% Foraging speed, +${yldPct}% herb yield). Equips to Toolbelt.`,
+    });
+    regItem({
+      id: `hammer_t${t.tier}`,
+      name: `${t.metal} Hammer`,
+      icon: '🔨',
+      category: 'tool',
+      toolKind: 'artisan',
+      toolType: 'hammer',
+      tier: t.tier,
+      req: t.req,
+      artisanSpeedBonus: toolSpeed,
+      masterworkBonus: artToolBonus,
+      tags: ['metal'],
+      price: Math.round(t.value * 1.4),
+      guide: `T${t.tier} Smithing Tool (+${spdPct}% Smith/Tool speed, +${artPct}% Masterwork chance).`,
+    });
+    regItem({
+      id: `knife_t${t.tier}`,
+      name: `${t.metal} Carving Knife`,
+      icon: '🔪',
+      category: 'tool',
+      toolKind: 'artisan',
+      toolType: 'knife',
+      tier: t.tier,
+      req: t.req,
+      artisanSpeedBonus: toolSpeed,
+      masterworkBonus: artToolBonus,
+      tags: ['metal'],
+      price: Math.round(t.value * 1.4),
+      guide: `T${t.tier} Wood/Fletch Tool (+${spdPct}% Wood/Magic speed, +${artPct}% Masterwork chance).`,
+    });
+    regItem({
+      id: `pan_t${t.tier}`,
+      name: `${t.metal} Alembic`,
+      icon: '🍳',
+      category: 'tool',
+      toolKind: 'artisan',
+      toolType: 'pan',
+      tier: t.tier,
+      req: t.req,
+      artisanSpeedBonus: toolSpeed,
+      saveMatBonus: artToolBonus,
+      tags: ['metal'],
+      price: Math.round(t.value * 1.4),
+      guide: `T${t.tier} Cook/Alch Tool (+${spdPct}% Cook/Brew speed, +${artPct}% Save Materials chance).`,
+    });
+
+    regItem({ id: `raw_fish_t${t.tier}`, name: `Raw ${t.fish}`, icon: '🐟', category: 'material', tier: t.tier, req: t.req, price: Math.round(t.value * 0.25), guide: `Cook via Artisan to restore ${t.heal}+ HP.` });
+    regItem({ id: `food_t${t.tier}`, name: t.fish, icon: '🍖', category: 'food', tier: t.tier, req: 1, heal: t.heal, price: Math.round(t.value * 0.45), guide: `Restores ${t.heal} base HP (boosted by CON & Medic Relic).` });
+    regItem({ id: `ore_t${t.tier}`, name: `${t.metal} Ore`, icon: '🪨', category: 'material', tier: t.tier, req: t.req, tags: ['metal'], price: Math.round(t.value * 0.35), guide: `Smelt & smith into Tier ${t.tier} melee gear & tools.` });
+    regItem({ id: `log_t${t.tier}`, name: `${t.wood} Logs`, icon: '🪵', category: 'material', tier: t.tier, req: t.req, tags: ['wood'], price: Math.round(t.value * 0.35), guide: `Craft into Tier ${t.tier} bows, leather, staves & rods.` });
+    regItem({ id: `herb_t${t.tier}`, name: t.herb, icon: '🌿', category: 'material', tier: t.tier, req: t.req, price: Math.round(t.value * 0.4), guide: `Brew at Camp Apothecary into potions.` });
+
+    const cropNames = ['Sunroot', 'Frostberry', 'Ember Squash', 'Mire Truffle', 'Moonmelon', 'Shadowyam', 'Starfruit', 'Aether Peach'];
+    const mealNames = ['Sunroot Stew', 'Frostberry Tart', 'Roasted Squash', 'Truffle Broth', 'Spiced Moonmelon', 'Braised Shadowyam', 'Starfruit Feast', 'Aether Ambrosia'];
+    const cName = cropNames[t.tier - 1] || `T${t.tier} Crop`;
+    const mName = mealNames[t.tier - 1] || `T${t.tier} Meal`;
+    const mealHeal = Math.round(t.heal * 1.12);
+    regItem({ id: `crop_t${t.tier}`, name: cName, icon: '🥕', category: 'material', tier: t.tier, req: t.req, price: Math.round(t.value * 0.30), guide: `Farmed at Camp Garden. Cook at Camp Kitchen into ${mName} (${mealHeal}+ HP).` });
+    regItem({ id: `meal_t${t.tier}`, name: mName, icon: '🍲', category: 'food', tier: t.tier, req: 1, heal: mealHeal, price: Math.round(t.value * 0.50), guide: `Hearty farmed meal restoring ${mealHeal} base HP (+CON & Medic Relic).` });
+
+    const herbGrowSec = 60 + (t.tier - 1) * 18;
+    const treeGrowSec = 90 + (t.tier - 1) * 25;
+    const seedXp = DH.Balance.getTierGatherXp(t.tier);
+    regItem({
+      id: `seed_herb_t${t.tier}`, name: `${t.herb} Seed`, icon: '🌱', category: 'seed', seedType: 'herb',
+      tier: t.tier, req: t.req, yieldId: `herb_t${t.tier}`, baseYield: 4, growSec: herbGrowSec, xp: Math.round(seedXp * 1.4),
+      price: Math.round(t.value * 0.45), guide: `Dungeon-only seed. Plant in Camp Garden (${herbGrowSec}s) to harvest ${t.herb}.`,
+    });
+    regItem({
+      id: `seed_crop_t${t.tier}`, name: `${cName} Seed`, icon: '🌾', category: 'seed', seedType: 'crop',
+      tier: t.tier, req: t.req, yieldId: `crop_t${t.tier}`, baseYield: 4, growSec: herbGrowSec, xp: Math.round(seedXp * 1.4),
+      price: Math.round(t.value * 0.40), guide: `Dungeon-only seed. Plant in Camp Garden (${herbGrowSec}s) to harvest ${cName} for Camp Kitchen.`,
+    });
+    regItem({
+      id: `seed_tree_t${t.tier}`, name: `${t.wood} Acorn`, icon: '🌰', category: 'seed', seedType: 'tree',
+      tier: t.tier, req: t.req, yieldId: `log_t${t.tier}`, baseYield: 5, growSec: treeGrowSec, xp: Math.round(seedXp * 1.8),
+      price: Math.round(t.value * 0.50), guide: `Dungeon-only tree seed. Plant in Camp Garden Tree Patch (${treeGrowSec}s) to harvest ${t.wood} Logs.`,
+    });
+  }
+
+  // 6. SWAPPABLE UTILITY RINGS (Paperdoll Ring Slot — Ring of Kinship is now a Passive Relic!)
+  const UTILITY_RINGS = [
+    { id: 'ring_crit_t1',    name: "Berserker's Signet",  icon: '💍', tier: 1, req: 1,  power: 4,  armour: 2,  hpBonus: 10, statBonus: { atk: 2, str: 2 }, ringEffect: { critBonus: 0.04 },                         price: 120,  guide: 'Utility Ring: +4% Crit Chance & +2 ATK/STR.' },
+    { id: 'ring_crit_t2',    name: "Ravager's Signet",    icon: '💍', tier: 4, req: 35, power: 14, armour: 6,  hpBonus: 35, statBonus: { atk: 6, str: 6 }, ringEffect: { critBonus: 0.08 },                         price: 680,  guide: 'Utility Ring: +8% Crit Chance & +6 ATK/STR.' },
+    { id: 'ring_crit_t3',    name: 'Apex Signet',         icon: '💍', tier: 7, req: 75, power: 28, armour: 12, hpBonus: 70, statBonus: { atk: 12, str: 12 }, ringEffect: { critBonus: 0.12 },                       price: 2600, guide: 'Utility Ring: +12% Crit Chance & +12 ATK/STR.' },
+    { id: 'ring_wealth_t1',  name: 'Ring of Fortune',     icon: '💍', tier: 1, req: 1,  power: 2,  armour: 2,  hpBonus: 10, statBonus: { per: 3 },         ringEffect: { goldFindBonus: 0.15, rareDropBonus: 0.06 }, price: 140,  guide: 'Utility Ring: +15% Coin Find & +6% Rare Drop Chance.' },
+    { id: 'ring_wealth_t2',  name: 'Ring of Prosperity',  icon: '💍', tier: 4, req: 35, power: 8,  armour: 6,  hpBonus: 30, statBonus: { per: 8 },         ringEffect: { goldFindBonus: 0.30, rareDropBonus: 0.12 }, price: 760,  guide: 'Utility Ring: +30% Coin Find & +12% Rare Drop Chance.' },
+    { id: 'ring_wealth_t3',  name: 'Sovereign Band',      icon: '💍', tier: 7, req: 75, power: 16, armour: 12, hpBonus: 60, statBonus: { per: 15 },        ringEffect: { goldFindBonus: 0.45, rareDropBonus: 0.18 }, price: 2900, guide: 'Utility Ring: +45% Coin Find & +18% Rare Drop Chance.' },
+    { id: 'ring_gather_t1',  name: "Forager's Band",      icon: '💍', tier: 1, req: 1,  power: 1,  armour: 2,  hpBonus: 10, statBonus: { per: 2, str: 2 }, gatherMultBonus: 0.12, ringEffect: { gatherSpeedBonus: 0.10 }, price: 130,  guide: 'Utility Ring: +10% Gather Speed & +12% Gather Yield.' },
+    { id: 'ring_gather_t2',  name: "Harvester's Band",    icon: '💍', tier: 4, req: 35, power: 6,  armour: 6,  hpBonus: 30, statBonus: { per: 6, str: 6 }, gatherMultBonus: 0.24, ringEffect: { gatherSpeedBonus: 0.20 }, price: 720,  guide: 'Utility Ring: +20% Gather Speed & +24% Gather Yield.' },
+    { id: 'ring_gather_t3',  name: "Nature's Band",       icon: '💍', tier: 7, req: 75, power: 14, armour: 12, hpBonus: 60, statBonus: { per: 12, str: 12 }, gatherMultBonus: 0.38, ringEffect: { gatherSpeedBonus: 0.32 }, price: 2700, guide: 'Utility Ring: +32% Gather Speed & +38% Gather Yield.' },
+    { id: 'ring_artisan_t1', name: "Tinker's Ring",       icon: '💍', tier: 1, req: 1,  power: 2,  armour: 2,  hpBonus: 10, statBonus: { int: 3 },         ringEffect: { saveMatBonus: 0.05, masterworkBonus: 0.04 }, price: 130,  guide: 'Utility Ring: +5% Save Materials & +4% Masterwork Chance.' },
+    { id: 'ring_artisan_t2', name: "Master's Ring",       icon: '💍', tier: 4, req: 35, power: 8,  armour: 6,  hpBonus: 30, statBonus: { int: 8 },         ringEffect: { saveMatBonus: 0.10, masterworkBonus: 0.08 }, price: 720,  guide: 'Utility Ring: +10% Save Materials & +8% Masterwork Chance.' },
+    { id: 'ring_artisan_t3', name: "Grandmaster's Ring",  icon: '💍', tier: 7, req: 75, power: 16, armour: 12, hpBonus: 60, statBonus: { int: 15 },        ringEffect: { saveMatBonus: 0.16, masterworkBonus: 0.12 }, price: 2700, guide: 'Utility Ring: +16% Save Materials & +12% Masterwork Chance.' },
+    { id: 'ring_ward_t1',    name: 'Ironclad Ring',       icon: '💍', tier: 1, req: 1,  power: 1,  armour: 8,  hpBonus: 25, statBonus: { con: 3 },         ringEffect: { drBonus: 0.04 },                           price: 130,  guide: 'Utility Ring: +4% Damage Reduction, +25 HP & +3 CON.' },
+    { id: 'ring_ward_t2',    name: 'Bulwark Ring',        icon: '💍', tier: 4, req: 35, power: 5,  armour: 26, hpBonus: 80, statBonus: { con: 8 },         ringEffect: { drBonus: 0.08 },                           price: 720,  guide: 'Utility Ring: +8% Damage Reduction, +80 HP & +8 CON.' },
+    { id: 'ring_ward_t3',    name: 'Aegis Ring',          icon: '💍', tier: 7, req: 75, power: 12, armour: 55, hpBonus: 160, statBonus: { con: 15 },       ringEffect: { drBonus: 0.12 },                           price: 2800, guide: 'Utility Ring: +12% Damage Reduction, +160 HP & +15 CON.' },
+  ];
+  for (const r of UTILITY_RINGS) {
+    regItem({
+      ...r,
+      category: 'jewelry',
+      slot: 'ring',
+      style: 'all',
+      bindable: true,
+      bindType: 'gear',
+      tags: ['metal'],
+    });
+  }
+
+  // Dungeon-Exclusive Rare Crafting Materials (dropped in Dungeons!)
+  const RARE_MATERIALS = [
+    { id: 'frost_shard',    name: 'Frost Shard',    icon: '❄️', category: 'dungeon_mat', tier: 2, price: 95,   guide: 'Found in Glacial Depths. Forges T2–T3 gear & Greater Healing Pots.' },
+    { id: 'dungeon_core',   name: 'Abyssal Core',   icon: '🔶', category: 'dungeon_mat', tier: 4, price: 240,  guide: 'Found in Sunken Ruins & Gilded Halls. Forges T4–T5 gear & Super Healing Pots.' },
+    { id: 'occult_essence', name: 'Occult Essence', icon: '🔮', category: 'dungeon_mat', tier: 6, price: 520,  guide: 'Found in Blighted Catacombs & Eldritch Sanctum. Forges T6 gear & Elixirs.' },
+    { id: 'warped_crystal', name: 'Rift Crystal',   icon: '💠', category: 'dungeon_mat', tier: 7, price: 1100, guide: 'Found in Rift Abyss. Required to forge T7–T8 Aetherium gear!' },
+    { id: 'gem_shard',      name: 'Gem Shard',      icon: '💎', category: 'dungeon_mat', tier: 1, price: 24,   guide: 'Mined from Dungeon Ore Veins. Imbue at Apothecary to craft Combat & Teleport Runes!' },
+    { id: 'empty_vial',     name: 'Crystal Vial',   icon: '🫙', category: 'material',    tier: 1, price: 18,   guide: 'Bought from Merchant. Base container for brewing healing & buff potions.' },
+    { id: 'rune_essence',   name: 'Arcane Dust',    icon: '💎', category: 'material',    tier: 1, price: 14,   guide: 'Craft into Teleport Runes & Tiered Combat Runes.' },
+  ];
+  for (const m of RARE_MATERIALS) regItem(m);
+
+  // Teleport Rune (Waystone utility ammo)
+  regItem({ id: 'law_rune', name: 'Teleport Rune', icon: '🌀', category: 'ammo', slot: 'ammo', ammoStyle: 'utility', stackable: true, price: 32, guide: 'Casts Personal Waystones (1st drop free, then 3 Teleport Runes).' });
+
+  // Apothecary Healing Potions + Buff Potions (8-tier herb alignment!)
+  const POTIONS = [
+    { id: 'heal_pot_1',   name: 'Minor Healing Potion',   icon: '🧪', category: 'potion', effect: 'heal',          healFlat: 65,  price: 55,  artisanReq: 1,  herbTier: 1, rareMat: null,             baseTime: 2.0, guide: 'Instantly restores 65 HP (+CON bonus). Brewed at Camp Apothecary.' },
+    { id: 'heal_pot_2',   name: 'Greater Healing Potion', icon: '❤️‍🩹', category: 'potion', effect: 'heal',          healFlat: 165, price: 145, artisanReq: 15, herbTier: 2, rareMat: 'frost_shard',    baseTime: 2.6, guide: 'Instantly restores 165 HP (+CON bonus). Requires Frost Shard.' },
+    { id: 'heal_pot_3',   name: 'Super Healing Potion',   icon: '🍷', category: 'potion', effect: 'heal',          healFlat: 340, price: 330, artisanReq: 40, herbTier: 4, rareMat: 'dungeon_core',   baseTime: 3.2, guide: 'Instantly restores 340 HP (+CON bonus). Requires Abyssal Core.' },
+    { id: 'heal_pot_4',   name: 'Eldervale Elixir',       icon: '⚗️', category: 'potion', effect: 'rejuv',         healPct: 75,   manaPct: 75, price: 680, artisanReq: 70, herbTier: 6, rareMat: 'occult_essence', baseTime: 4.0, guide: 'Restores 75% HP & 75% Mana instantly!' },
+    { id: 'pot_mana',     name: 'Mana Draught',           icon: '🔵', category: 'potion', effect: 'mana',          manaFlat: 45,  price: 70,  artisanReq: 5,  herbTier: 1, rareMat: null,             baseTime: 2.2, guide: 'Instantly restores 45 Mana in dungeons.' },
+    { id: 'pot_combat',   name: 'Strong Combat Potion',   icon: '🔥', category: 'potion', effect: 'combat',        duration: 90,  powerPct: 18, price: 180, artisanReq: 12, herbTier: 2, rareMat: null,             baseTime: 2.8, guide: '+18% combat damage & defence (duration scales with CON).' },
+    { id: 'pot_gatherer', name: "Gatherer's Potion",      icon: '🟢', category: 'potion', effect: 'skill_boost',   boostAmount: 8, duration: 120, price: 160, artisanReq: 14, herbTier: 2, rareMat: null,             baseTime: 2.8, guide: '+8 Gathering & Skill Door boost (duration scales with CON).' },
+    { id: 'pot_artisan',  name: "Artisan's Potion",       icon: '🟣', category: 'potion', effect: 'artisan_boost', boostAmount: 8, duration: 120, price: 160, artisanReq: 14, herbTier: 2, rareMat: null,             baseTime: 2.8, guide: '+8 Artisan crafting & Skill Door boost.' },
+    { id: 'pot_rejuv',    name: 'Rejuvenation Potion',    icon: '💖', category: 'potion', effect: 'rejuv',         healPct: 55,   manaPct: 50, price: 220, artisanReq: 25, herbTier: 3, rareMat: 'frost_shard',    baseTime: 3.0, guide: 'Restores 55% HP & 50% Mana!' },
+  ];
+  for (const p of POTIONS) regItem(p);
+
+  // --- Town Altar Prayers (Active Mana/Prayer Toggles in Dungeon) & Blessings ---
+  const PRAYERS = [
+    { id: 'protect', name: 'Ward of Iron', icon: '🛡️', manaPerSec: 1.8, dmgRedPct: 22, desc: '-22% incoming damage (1.8 Mana/s)' },
+    { id: 'smite', name: 'Monolith Fury', icon: '⚡', manaPerSec: 2.2, dmgBoostPct: 22, desc: '+22% all combat damage (2.2 Mana/s)' },
+    { id: 'soulsplit', name: 'Soul Leech', icon: '🩸', manaPerSec: 2.5, leechPct: 12, desc: 'Heal 12% of damage dealt (2.5 Mana/s)' },
+  ];
+
+  const ALTAR_BLESSINGS = [
+    { id: 'valor',   name: 'Blessing of Valor',     icon: '⚔️', cost: 60, maxTier: 5, baseDmg: 0.08, stepDmg: 0.02, baseCbtXp: 0.10, stepCbtXp: 0.025, desc: 'Boosts Combat XP (+10% → +20%) & Damage (+8% → +16%) in dungeons.' },
+    { id: 'ward',    name: 'Blessing of Vitality',  icon: '❤️', cost: 60, maxTier: 5, baseHp: 0.15, stepHp: 0.05, baseManaRegen: 0.30, stepManaRegen: 0.10, desc: 'Boosts Max HP (+15% → +35%) & Mana Regen (+30% → +70%) in dungeons.' },
+    { id: 'fortune', name: 'Blessing of Fortune',   icon: '💎', cost: 80, maxTier: 5, baseRare: 0.20, stepRare: 0.05, baseGatherXp: 0.15, stepGatherXp: 0.05, desc: 'Boosts Rare Material drops (+20% → +40%) & Gathering XP (+15% → +35%).' },
+    { id: 'craft',   name: 'Blessing of the Forge', icon: '🔨', cost: 80, maxTier: 5, baseCraft: 0.10, stepCraft: 0.025, desc: 'Boosts Masterwork gear & 2× Consumables (+10% → +20%) at Camp stations.' },
+  ];
+
+  // --- Camp Farm Plot Upgrades (4 Corner Patches + 1 Center Tree + Perimeter Stations) ---
+  const GARDEN_PLOT_COSTS = [0, 150, 500, 1500];
+  const GARDEN_TREE_COST = 250;
+  const GARDEN_WELL_TIERS = [
+    { tier: 0, name: 'Dry Well',         speedCut: 0,    cost: 0,    desc: 'Base growth time.' },
+    { tier: 1, name: 'Stone Well',       speedCut: 0.10, cost: 200,  desc: '-10% growth time across all patches.' },
+    { tier: 2, name: 'Copper Pump Well', speedCut: 0.20, cost: 750,  desc: '-20% growth time across all patches.' },
+    { tier: 3, name: 'Arcane Aqueduct',  speedCut: 0.30, cost: 2200, desc: '-30% growth time across all patches.' },
+  ];
+  const GARDEN_SCARECROW_TIERS = [
+    { tier: 0, name: 'No Scarecrow',      yieldBonus: 0,    cost: 0,    desc: 'Unprotected crops.' },
+    { tier: 1, name: 'Straw Scarecrow',   yieldBonus: 0.08, cost: 180,  desc: 'Protects crops & +8% harvest yield.' },
+    { tier: 2, name: 'Ironwood Guardian', yieldBonus: 0.16, cost: 650,  desc: 'Full blight guard & +16% harvest yield.' },
+    { tier: 3, name: 'Rune Ward Totem',   yieldBonus: 0.25, cost: 1900, desc: 'Arcane protection & +25% harvest yield.' },
+  ];
+  const COMPOST_DEFS = [
+    { id: 'compost_1', name: 'Compost',      icon: '🪣', yieldBonus: 0.25, matQty: 2, desc: '+25% harvest yield on planted patch.' },
+    { id: 'compost_2', name: 'Rich Compost', icon: '🌿', yieldBonus: 0.50, matQty: 4, desc: '+50% harvest yield on planted patch.' },
+    { id: 'compost_3', name: 'Arcane Mulch', icon: '✨', yieldBonus: 1.00, matQty: 6, desc: '+100% harvest yield (2×) on planted patch!' },
+  ];
+
+  // --- Town Market Catalog (Dynamic: stocks low-tier T1 + materials up to 2 tiers below highest unlocked!) ---
+  const MARKET_STOCK = [
+    { id: 'heal_pot_1', qty: 1 },
+    { id: 'heal_pot_1', qty: 5 },
+    { id: 'heal_pot_2', qty: 1 },
+    { id: 'pot_mana', qty: 2 },
+    { id: 'empty_vial', qty: 5 },
+    { id: 'ore_t1', qty: 5 },
+    { id: 'log_t1', qty: 5 },
+    { id: 'herb_t1', qty: 5 },
+    { id: 'raw_fish_t1', qty: 5 },
+    { id: 'food_t1', qty: 5 },
+    { id: 'rune_essence', qty: 10 },
+    { id: 'law_rune', qty: 10 },
+    { id: 'runes_t1', qty: 30 },
+    { id: 'arrows_t1', qty: 30 },
+    { id: 'ring_crit_t1', qty: 1 },
+    { id: 'ring_wealth_t1', qty: 1 },
+    { id: 'ring_gather_t1', qty: 1 },
+    { id: 'ring_artisan_t1', qty: 1 },
+    { id: 'ring_ward_t1', qty: 1 },
+  ];
+
+  function getMerchantStock(maxMatTier = 1) {
+    const cap = Math.max(1, Math.min(6, Number(maxMatTier) || 1));
+    const stock = [
+      { id: 'heal_pot_1', qty: 1 },
+      { id: 'heal_pot_1', qty: 5 },
+      { id: 'heal_pot_2', qty: 1 },
+      { id: 'pot_mana', qty: 2 },
+      { id: 'empty_vial', qty: 5 },
+      { id: 'food_t1', qty: 5 },
+    ];
+    for (let t = 1; t <= cap; t++) {
+      const bundle = t === 1 ? 5 : (t <= 3 ? 3 : 2);
+      stock.push({ id: `ore_t${t}`, qty: bundle });
+      stock.push({ id: `log_t${t}`, qty: bundle });
+      stock.push({ id: `herb_t${t}`, qty: bundle });
+      stock.push({ id: `raw_fish_t${t}`, qty: bundle });
+    }
+    stock.push(
+      { id: 'rune_essence', qty: 10 },
+      { id: 'law_rune', qty: 10 },
+      { id: 'runes_t1', qty: 30 },
+      { id: 'arrows_t1', qty: 30 },
+      { id: 'ring_crit_t1', qty: 1 },
+      { id: 'ring_wealth_t1', qty: 1 },
+      { id: 'ring_gather_t1', qty: 1 },
+      { id: 'ring_artisan_t1', qty: 1 },
+      { id: 'ring_ward_t1', qty: 1 }
+    );
+    return stock;
+  }
+
+  // --- Ring of Kinship Passive Classes ---
+  const RING_CLASSES = [
+    { id: 'berserker', name: 'Berserker', icon: '⚔️', desc: '+4% Melee damage & accuracy per tier.', bonusPerTier: 4, maxTier: 10 },
+    { id: 'sniper', name: 'Sniper', icon: '🏹', desc: '+4% Ranged damage & crit per tier.', bonusPerTier: 4, maxTier: 10 },
+    { id: 'blazer', name: 'Blazer', icon: '🔥', desc: '+4% Magic damage & burn per tier.', bonusPerTier: 4, maxTier: 10 },
+    { id: 'tank', name: 'Tank', icon: '🛡️', desc: '-3% incoming damage & +20 HP per tier.', bonusPerTier: 3, maxTier: 10 },
+    { id: 'gatherer', name: 'Gatherer', icon: '⛏️', desc: '+6% extra resource yield & Gathering XP per tier.', bonusPerTier: 6, maxTier: 10 },
+    { id: 'artisan', name: 'Artisan', icon: '🔨', desc: '+5% chance to save materials & roll Masterwork.', bonusPerTier: 5, maxTier: 10 },
+    { id: 'medic', name: 'Medic', icon: '❤️', desc: '+5% extra healing from all food & healing pots.', bonusPerTier: 5, maxTier: 10 },
+  ];
+
+  // --- Quartermaster Orin Rewards (Token costs scaled to match 20% floor XP curve!) ---
+  const MARMAROS_REWARDS = [
+    { id: 'loadout_slot_1',  name: 'Loadout Preset I',      icon: '📋', cost: 200,    reqDg: 1,  desc: 'Unlocks Loadout Preset Slot 1 in Stash to save & 1-tap swap a full 11-slot gear set + Relic class.' },
+    { id: 'charming_imp',    name: 'Coin Sprite',           icon: '🧚', cost: 400,    reqDg: 1,  desc: 'Auto-loots Dungeon Coins & +15% Coin/Gold drops.' },
+    { id: 'gatestone_pouch', name: 'Waystone Satchel',      icon: '🌀', cost: 900,    reqDg: 10, desc: 'Start every floor with +15 free Teleport Runes & free Waystone.' },
+    { id: 'loadout_slot_2',  name: 'Loadout Preset II',     icon: '📋', cost: 1200,   reqDg: 10, desc: 'Unlocks Loadout Preset Slot 2 (great for a 2nd style like Ranged or Magic!).' },
+    { id: 'scroll_cleansing', name: "Artisan's Codex",      icon: '📜', cost: 2200,   reqDg: 20, desc: '+15% extra chance to preserve materials when crafting.' },
+    { id: 'loadout_slot_3',  name: 'Loadout Preset III',    icon: '📋', cost: 3500,   reqDg: 20, desc: 'Unlocks Loadout Preset Slot 3 so you can swap freely across Melee, Ranged & Magic!' },
+    { id: 'chaotic_relic',   name: 'Fury Talisman',         icon: '⚡', cost: 16000,  reqDg: 45, desc: '+15% global combat damage & +15% faster auto-attack speed.' },
+    { id: 'eldervale_aura',  name: 'Eldervale Aura',        icon: '🌟', cost: 65000,  reqDg: 65, desc: '+10% Floor XP & +3 Skill Door mastery.' },
+    { id: 'dg_cape',         name: 'Grand Expedition Cloak', icon: '🧣', cost: 450000, reqDg: 99, desc: '+12% all combat power, +15% Floor XP & permanent carry.' },
+  ];
+
+  // --- Companion Roster ---
+  const PARTY_ROSTER = [
+    { id: 'thok',   name: 'Bram',  role: 'Berserker', icon: '🪓', style: 'melee',  desc: 'Frontline smasher — boosts room DPS.' },
+    { id: 'linza',  name: 'Kira',  role: 'Ranger',    icon: '🏹', style: 'ranged', desc: 'Swift scout — helps clear mobs & spot keys.' },
+    { id: 'ariane', name: 'Lyra',  role: 'Blazer',    icon: '🔮', style: 'magic',  desc: 'Arcane caster — splashes elemental AoE.' },
+    { id: 'ozan',   name: 'Vance', role: 'Skiller',   icon: '🗝️', style: 'ranged', desc: 'Grants +3 effective Gathering & Artisan levels for Skill Doors!' },
+  ];
+
+  // --- Skill Doors (Aligned with Unified Gathering, Artisan & Combat!) ---
+  const SKILL_DOORS = [
+    { skill: 'gathering', name: 'Collapsed Ore Vein', icon: '⛏️', verb: 'Mine rubble' },
+    { skill: 'gathering', name: 'Tangled Demon Roots', icon: '🪓', verb: 'Chop roots' },
+    { skill: 'gathering', name: 'Flooded Chasm', icon: '🎣', verb: 'Navigate rapids' },
+    { skill: 'artisan', name: 'Rusted Gear Lock', icon: '🔨', verb: 'Repair mechanism' },
+    { skill: 'artisan', name: 'Alchemical Seal', icon: '🧪', verb: 'Dissolve barrier' },
+    { skill: 'artisan', name: 'Runic Ward', icon: '🔮', verb: 'Imbue seal' },
+    { skill: 'combat', name: 'Barred Iron Gate', icon: '💪', verb: 'Force gate' },
+  ];
+
+  const SMUGGLER_GUIDE = [
+    { title: 'Base Camp vs. Dungeon', body: 'Prepare at Camp (Campfire, Monolith, Artificer, Apothecary, Stash & Merchant), load supplies from your Stash into your Dungeon Pack, then delve Eldervale for XP, Tokens, and Dungeon-only materials!' },
+    { title: 'Three Level Systems', body: 'Gathering (1–99) & Artisan (1–99) sum to your Player Level. Combat Level rises strictly from slaying monsters and awards +3 Stat Points every level-up!' },
+    { title: 'Gear, 5 Stats & Toolbelt', body: 'Equipped Weapons, Armour, Rings & Amulets boost your 5 Stats (ATK, STR, CON, INT, PER) and Gathering Yield. Your 7-slot Toolbelt stays active permanently for Mining, Woodcutting, Fishing, Foraging & Artisan!' },
+    { title: 'Combat-Scaled Dungeons', body: 'Regular mobs spawn at Dungeon Level -2 to +1; Bosses spawn at +2 to +4. Gathering nodes scale to your Gathering Level so you are never locked out!' },
+    { title: 'Doors, Keys & Waystones', body: 'Collect up to 48 shaped keys in your Key Pouch, unlock Guardian/Skill doors, solve 6 puzzle rooms, and drop Waystones to teleport cleanly!' },
+  ];
+
+  DH.Data = {
+    XP_TABLE,
+    levelForXp,
+    xpForLevel,
+    combatXpForLevel,
+    combatLevelForXp,
+    STAT_DEFS,
+    TOOL_SLOTS,
+    SKILLS,
+    THEMES,
+    getThemeForFloor,
+    getFloorUnlockLevel,
+    SIZES,
+    COMPLEXITIES,
+    KEYS_48,
+    KEY_BY_ID,
+    TIERS,
+    ITEM_FILTER_GROUPS,
+    ITEMS,
+    hasTag,
+    UTILITY_RINGS,
+    RARE_MATERIALS,
+    POTIONS,
+    PRAYERS,
+    ALTAR_BLESSINGS,
+    GARDEN_PLOT_COSTS,
+    GARDEN_TREE_COST,
+    GARDEN_WELL_TIERS,
+    GARDEN_SCARECROW_TIERS,
+    COMPOST_DEFS,
+    MARKET_STOCK,
+    getMerchantStock,
+    RING_CLASSES,
+    MARMAROS_REWARDS,
+    PARTY_ROSTER,
+    SKILL_DOORS,
+    SMUGGLER_GUIDE,
+  };
+})(window.Eldervale);

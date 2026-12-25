@@ -1,0 +1,62 @@
+// ============================================================================
+// Eldervale Expedition — Main Loop (Ticks Dungeon Combat/Gathering & Camp Crafting)
+// ============================================================================
+(function (DH) {
+  let lastFrame = performance.now();
+  let liveUiAccum = 0;
+  let saveAccum = 0;
+
+  function loop(now) {
+    const dt = Math.min(0.25, Math.max(0, (now - lastFrame) / 1000));
+    lastFrame = now;
+
+    const state = DH.State.get();
+    const dirty = DH.Combat.tick(dt);
+    liveUiAccum += dt;
+    if (dirty || (state.run && liveUiAccum >= 0.05) || (state.townAction && liveUiAccum >= 0.05)) {
+      liveUiAccum = 0;
+      DH.UI.renderLive();
+    }
+
+    saveAccum += dt;
+    if (saveAccum >= 12) {
+      saveAccum = 0;
+      DH.State.save();
+    }
+
+    requestAnimationFrame(loop);
+  }
+
+  function bindShortcuts() {
+    window.addEventListener('keydown', (e) => {
+      const state = DH.State.get();
+      if (!state.run) return;
+      if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+
+      if (e.key === 'w' || e.key === 'ArrowUp') {
+        if (DH.Dungeon.moveDirection('n')) DH.UI.render();
+      } else if (e.key === 'd' || e.key === 'ArrowRight') {
+        if (DH.Dungeon.moveDirection('e')) DH.UI.render();
+      } else if (e.key === 's' || e.key === 'ArrowDown') {
+        if (DH.Dungeon.moveDirection('s')) DH.UI.render();
+      } else if (e.key === 'a' || e.key === 'ArrowLeft') {
+        if (DH.Dungeon.moveDirection('w')) DH.UI.render();
+      } else if (e.key === 'f' || e.key === ' ') {
+        e.preventDefault();
+        if (DH.Dungeon.eatBestFood()) DH.UI.renderLive();
+      } else if (e.key === 'g') {
+        DH.Dungeon.usePersonalGatestone(false);
+        DH.UI.render();
+      }
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    DH.State.load();
+    DH.UI.initDom();
+    bindShortcuts();
+    DH.UI.render();
+    lastFrame = performance.now();
+    requestAnimationFrame(loop);
+  });
+})(window.Eldervale);

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1A1918" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Eldervale" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Eldervale Expedition — Mobile Dungeon RPG</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-theme="frozen">
+  <div id="phone-stage">
+    <div id="app" class="app-shell">
+      <!-- Top HUD (changes dynamically between Camp and Active Dungeon) -->
+      <header id="top-hud" class="top-hud"></header>
+
+      <!-- Main Scrollable Playfield -->
+      <main id="main-content" class="main-content"></main>
+
+      <!-- Sticky Combat & Gatestone Action Dock (visible during dungeon runs) -->
+      <section id="action-dock" class="action-dock hidden"></section>
+
+      <!-- Bottom Navigation Bar -->
+      <nav id="bottom-nav" class="bottom-nav"></nav>
+
+      <!-- Floating Toasts -->
+      <div id="toast-layer" class="toast-layer" aria-live="polite"></div>
+
+      <!-- Modal / Bottom Sheet Overlay -->
+      <div id="sheet-backdrop" class="sheet-backdrop hidden">
+        <div id="sheet-card" class="sheet-card" role="dialog" aria-modal="true">
+          <div class="sheet-header">
+            <h2 id="sheet-title" class="sheet-title">Details</h2>
+            <button id="sheet-close" class="icon-btn" aria-label="Close">✕</button>
+          </div>
+          <div id="sheet-body" class="sheet-body"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ordered scripts so opening index.html directly via file:// or static server works with zero build step -->
+  <script defer src="src/balance.js"></script>
+  <script defer src="src/data.js"></script>
+  <script defer src="src/state.js"></script>
+  <script defer src="src/generator.js"></script>
+  <script defer src="src/puzzles.js"></script>
+  <script defer src="src/combat.js"></script>
+  <script defer src="src/dungeon.js"></script>
+  <script defer src="src/audio.js"></script>
+  <script defer src="src/ui.js"></script>
+  <script defer src="src/main.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

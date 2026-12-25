@@ -1,0 +1,2557 @@
+// ============================================================================
+// Eldervale Expedition — Floor Lifecycle, Doors, Waystones, Peddler,
+// Timed Gathering, Artificer, Apothecary, Camp Kitchen, Stash & Merchant
+// ============================================================================
+window.Eldervale = window.Eldervale || {};
+
+(function (DH) {
+  function canStartLarge(setup) {
+    return setup.complexity >= 6;
+  }
+
+  // ==========================================================================
+  // DUNGEON FLOOR LIFECYCLE
+  // ==========================================================================
+  function startFloor() {
+    const state = DH.State.get();
+    const setup = state.setup;
+
+    if (!DH.State.isFloorUnlocked(setup.floor)) {
+      const req = DH.Data.getFloorUnlockLevel(setup.floor);
+      DH.UI.toast(`Floor ${setup.floor} requires Expedition Lv.${req} and Floor ${setup.floor - 1} cleared.`, 'danger');
+      return false;
+    }
+
+    if (!DH.State.isComplexityUnlocked(setup.complexity)) {
+      DH.UI.toast(`Complexity C${setup.complexity} is locked! Clear a floor on C${state.maxComplexityUnlocked} first.`, 'danger');
+      return false;
+    }
+
+    if (setup.size === 'large' && !canStartLarge(setup)) {
+      DH.UI.toast('Large (8×8) floors require High Complexity (C6)!', 'danger');
+      return false;
+    }
+    setup.partySize = 1;
+
+    // Cancel any active town crafting action when delving
+    state.townAction = null;
+
+    const map = DH.Generator.generateFloor(setup);
+    const theme = DH.Data.getThemeForFloor(setup.floor);
+
+    // Load Active 11-Slot Camp Loadout + pre-packed supplies withdrawn from Stash!
+    const eqSrc = state.equipment || DH.State.createEmptyEquipment();
+    const equipment = { ...DH.State.createEmptyEquipment(), ...eqSrc };
+    const bag = {};
+
+    // Merge supplies pre-loaded from Town Bank (`dungeonPack`)
+    for (const itemId of Object.keys(state.dungeonPack || {})) {
+      const qty = state.dungeonPack[itemId] || 0;
+      if (qty > 0 && DH.Data.ITEMS[itemId]) {
+        const it = DH.Data.ITEMS[itemId];
+        const offhandBlocked = it.slot === 'shield' && DH.State.isTwoHanded(equipment.weapon);
+        if (it.slot && !equipment[it.slot] && qty === 1 && !offhandBlocked) {
+          equipment[it.slot] = itemId;
+        } else {
+          bag[itemId] = (bag[itemId] || 0) + qty;
+        }
+      }
+    }
+    // Consume the withdrawn pack so duplicates aren't created (unused items bank back on return!)
+    state.dungeonPack = {};
+
+    // Equipped Ammo/Runes auto-carry: the whole equipped stack travels with you (unused ammo banks back on return)
+    const ammoPtr = equipment.ammo;
+    if (ammoPtr && (state.bank[ammoPtr] || 0) > 0) {
+      const q = state.bank[ammoPtr];
+      DH.State.removeBankItem(ammoPtr, q);
+      bag[ammoPtr] = (bag[ammoPtr] || 0) + q;
+    }
+
+    if (state.rewards.gatestone_pouch) {
+      bag.law_rune = (bag.law_rune || 0) + 15;
+    }
+
+    const bonuses = DH.State.getStatBonuses();
+    const baseMaxHp = bonuses.baseMaxHp + (state.ringTiers.tank || 0) * 20;
+    const baseMaxMana = bonuses.maxMana;
+
+    state.run = {
+      floor: setup.floor,
+      dungeonLevel: map.dungeonLevel,
+      themeId: theme.id,
+      size: setup.size,
+      complexity: setup.complexity,
+      partySize: setup.partySize,
+      startedAt: Date.now(),
+
+      map,
+      currentKey: map.homeKey,
+      lastSafeKey: map.homeKey,
+      starterTableClaimed: false,
+
+      hp: baseMaxHp,
+      maxHp: baseMaxHp,
+      mana: baseMaxMana,
+      maxMana: baseMaxMana,
+      activePrayers: [],
+      inCombat: false,
+      targetUid: null,
+      attackTimer: 0.5,
+      partyTimer: 1.8,
+      activeGather: null,
+
+      equipment,
+      bag,
+      coins: 0,
+      keys: [],
+      pgsKey: null,
+      ggsKey: null,
+      freePgsUsed: false,
+      familiar: null,
+      buffs: {},
+
+      kills: 0,
+      deaths: 0,
+      puzzlesSolved: 0,
+      bossDefeated: false,
+      summary: null,
+    };
+
+    DH.Combat.getPlayerStats(state.run);
+    state.run.hp = state.run.maxHp;
+    state.run.mana = state.run.maxMana;
+    state.ui.runTab = 'room';
+    state.ui.homeSubTab = 'table';
+
+    document.body.setAttribute('data-theme', theme.id);
+    DH.State.save();
+    DH.UI.toast(
+      `Entered Floor ${setup.floor} (${theme.name} • Dungeon Lv.${map.dungeonLevel} • ${DH.Data.SIZES[setup.size].name})!`,
+      'success'
+    );
+    return true;
+  }
+
+  function claimStarterTable() {
+    const run = DH.State.get().run;
+    if (!run || run.starterTableClaimed) return;
+    run.starterTableClaimed = true;
+
+    const tier = DH.Generator.getTierForLevel(run.dungeonLevel, false);
+    const foodId = `food_t${tier}`;
+    run.bag[foodId] = (run.bag[foodId] || 0) + 4;
+    run.bag.law_rune = (run.bag.law_rune || 0) + 6;
+    run.coins += 120 + run.dungeonLevel * 15;
+
+    if (!run.equipment.weapon) {
+      run.equipment.weapon = 'melee_wep_t1';
+      DH.Combat.getPlayerStats(run);
+    }
+
+    DH.UI.toast(`📦 Claimed Starter Table: 4× ${DH.Data.ITEMS[foodId].name}, 6× Teleport Runes & Coins!`, 'success');
+    DH.State.save();
+  }
+
+  function addBagItem(run, itemId, qty = 1) {
+    run.bag[itemId] = (run.bag[itemId] || 0) + qty;
+  }
+
+  function removeBagItem(run, itemId, qty = 1) {
+    if ((run.bag[itemId] || 0) < qty) return false;
+    run.bag[itemId] -= qty;
+    if (run.bag[itemId] <= 0) delete run.bag[itemId];
+    return true;
+  }
+
+  // Deposit gathered materials, dungeon reagents, spare loot & gold into Town Bank on exit
+  function extractRunToBank(run, completed) {
+    const state = DH.State.get();
+    if (!run) return { bankedCount: 0, goldGained: 0 };
+
+    let bankedCount = 0;
+    for (const itemId of Object.keys(run.bag || {})) {
+      const qty = run.bag[itemId] || 0;
+      const item = DH.Data.ITEMS[itemId];
+      if (!item || qty <= 0) continue;
+      DH.State.addBankItem(itemId, qty);
+      bankedCount += qty;
+    }
+
+    // Bank any equipped dungeon upgrades that differ from your persistent Camp loadout
+    const campEq = state.equipment || {};
+    for (const slot of DH.State.STAT_GEAR_SLOTS) {
+      const id = run.equipment[slot];
+      if (id && campEq[slot] !== id) {
+        DH.State.addBankItem(id, 1);
+        bankedCount += 1;
+      }
+    }
+
+    const goldGained = Math.round((run.coins || 0) * (completed ? 1.0 : DH.Balance.economy.abandonGoldRetention));
+    state.gold += goldGained;
+    return { bankedCount, goldGained };
+  }
+
+  // A room is completed (safe) when explored and nothing more can be done in it
+  function isRoomCompleted(run, room) {
+    if (!room || !room.explored) return false;
+    if (room.kind === 'home') return true;
+    if (room.monsters && room.monsters.some((m) => m.hp > 0)) return false;
+    if (room.kind === 'puzzle' && room.puzzle && !room.puzzle.solved) return false;
+    if (room.loot && room.loot.length > 0) return false;
+    if (room.nodes && room.nodes.some((n) => n.charges > 0)) return false;
+    return true;
+  }
+
+  let autoMapTimer = null;
+
+  function clearAutoMapTimer() {
+    if (autoMapTimer) {
+      clearTimeout(autoMapTimer);
+      autoMapTimer = null;
+    }
+  }
+
+  function checkRoomAutoMap(run) {
+    if (!run || !run.map) return;
+    const state = DH.State.get();
+    const room = run.map.rooms[run.currentKey];
+    if (!room || room.kind === 'home' || room.kind === 'boss' || room.autoMapDone) return;
+    if (!isRoomCompleted(run, room)) return;
+
+    run.lastSafeKey = room.key;
+    room.autoMapDone = true;
+    clearAutoMapTimer();
+    const roomKey = room.key;
+    autoMapTimer = setTimeout(() => {
+      autoMapTimer = null;
+      const curState = DH.State.get();
+      const curRun = curState.run;
+      if (!curRun || curRun.currentKey !== roomKey || curState.ui.runTab !== 'room') return;
+      const curRoom = curRun.map && curRun.map.rooms[roomKey];
+      if (!curRoom || !isRoomCompleted(curRun, curRoom)) return;
+      curState.ui.runTab = 'map';
+      if (DH.UI && DH.UI.render) DH.UI.render();
+    }, 900);
+  }
+
+  function updateLastSafeRoom(run) {
+    if (!run || !run.map) return;
+    const cur = run.map.rooms[run.currentKey];
+    if (cur && isRoomCompleted(run, cur)) {
+      run.lastSafeKey = cur.key;
+    }
+  }
+
+  function fleeToSafeRoom() {
+    const run = DH.State.get().run;
+    if (!run || !run.map) return false;
+    const cur = run.map.rooms[run.currentKey];
+    const hasEnemies = !!(cur && cur.monsters && cur.monsters.some((m) => m.hp > 0));
+    if (!hasEnemies) {
+      DH.UI.toast('No enemies here — you are already safe!', 'info');
+      return false;
+    }
+
+    let safeKey = run.lastSafeKey || run.map.homeKey;
+    const safeRoom = run.map.rooms[safeKey];
+    if (!safeRoom || safeKey === run.currentKey || !isRoomCompleted(run, safeRoom)) {
+      safeKey = run.map.homeKey;
+    }
+    const dest = run.map.rooms[safeKey];
+    clearAutoMapTimer();
+    run.currentKey = safeKey;
+    run.inCombat = false;
+    run.targetUid = null;
+    run.activeGather = null;
+    const label = safeKey === run.map.homeKey
+      ? 'Home Room'
+      : `completed room (${dest.x}, ${dest.y})`;
+    DH.UI.toast(`🏃 Fled safely to ${label}!`, 'gold');
+    DH.State.save();
+    return true;
+  }
+
+  // ==========================================================================
+  // MOVEMENT, DOORS & GATESTONES
+  // ==========================================================================
+  function moveDirection(dirKey) {
+    const run = DH.State.get().run;
+    if (!run) return false;
+    const room = run.map.rooms[run.currentKey];
+    const doorEntry = room.doors[dirKey];
+    if (!doorEntry) return false;
+
+    const dRef = doorEntry.ref;
+    const targetRoom = run.map.rooms[doorEntry.toKey];
+
+    if (room.kind === 'puzzle' && room.puzzle && !room.puzzle.solved && doorEntry.toKey !== room.parentKey) {
+      DH.UI.toast('🧩 Solve the puzzle first to unlock deeper doors!', 'danger');
+      return false;
+    }
+
+    if (!dRef.unlocked) {
+      if (dRef.type === 'guardian') {
+        const alive = room.monsters.filter((m) => m.hp > 0);
+        if (alive.length > 0 && dRef.guardianRoomKey === room.key) {
+          DH.UI.toast('⚔️ Guardian Door! Defeat all monsters in this room first.', 'danger');
+          return false;
+        }
+        dRef.unlocked = true;
+      } else if (dRef.type === 'key') {
+        const keyDef = DH.Data.KEY_BY_ID[dRef.keyId];
+        if (!run.keys.includes(dRef.keyId)) {
+          DH.UI.toast(`🔑 Locked! Requires ${keyDef ? keyDef.name : dRef.keyId}.`, 'danger');
+          return false;
+        }
+        run.keys = run.keys.filter((k) => k !== dRef.keyId);
+        dRef.unlocked = true;
+        DH.UI.toast(`🔓 Unlocked door with ${keyDef.name}!`, 'gold');
+      } else if (dRef.type === 'skill') {
+        const effLvl = DH.State.getEffectiveSkillLevel(dRef.skill);
+        if (effLvl < dRef.req) {
+          DH.UI.toast(
+            `${dRef.icon} Requires ${dRef.skill} Lv.${dRef.req} (You: ${effLvl}). Drink a Gatherer/Artisan potion to boost!`,
+            'danger'
+          );
+          return false;
+        }
+        dRef.unlocked = true;
+        const xp = Math.round(38 + dRef.req * 9);
+        DH.State.addSkillXp(dRef.skill, xp);
+        DH.UI.toast(`${dRef.icon} Cleared ${dRef.doorName}! (+${xp} ${dRef.skill} XP)`, 'success');
+      }
+    }
+
+    // Record current room as last safe room if completely finished before leaving
+    updateLastSafeRoom(run);
+    clearAutoMapTimer();
+
+    run.currentKey = targetRoom.key;
+    run.inCombat = false;
+    run.targetUid = null;
+    run.activeGather = null;
+    if (!targetRoom.explored) {
+      targetRoom.explored = true;
+      if (targetRoom.kind === 'boss') {
+        DH.UI.toast(`💀 BOSS ROOM: ${targetRoom.monsters[0].name} (Lv.${targetRoom.monsters[0].level}) awaits!`, 'danger');
+      }
+    }
+    updateLastSafeRoom(run);
+    DH.State.save();
+    return true;
+  }
+
+  function fastTravelToRoom(destKey) {
+    const run = DH.State.get().run;
+    if (!run || destKey === run.currentKey) return false;
+    const currentRoom = run.map.rooms[run.currentKey];
+
+    for (const dirKey of Object.keys(currentRoom.doors)) {
+      if (currentRoom.doors[dirKey].toKey === destKey) {
+        return moveDirection(dirKey);
+      }
+    }
+
+    const dest = run.map.rooms[destKey];
+    if (!dest || !dest.explored) {
+      DH.UI.toast('Explore adjacent doors to reach unexplored rooms.', 'danger');
+      return false;
+    }
+
+    const visited = new Set([run.currentKey]);
+    const queue = [run.currentKey];
+    let reachable = false;
+    while (queue.length > 0) {
+      const k = queue.shift();
+      if (k === destKey) {
+        reachable = true;
+        break;
+      }
+      const r = run.map.rooms[k];
+      for (const dirKey of Object.keys(r.doors)) {
+        const d = r.doors[dirKey];
+        if (!d.ref.unlocked) continue;
+        if (!run.map.rooms[d.toKey].explored) continue;
+        if (!visited.has(d.toKey)) {
+          visited.add(d.toKey);
+          queue.push(d.toKey);
+        }
+      }
+    }
+
+    if (!reachable) {
+      DH.UI.toast('No unlocked path to that room — use a Waystone or clear doors!', 'danger');
+      return false;
+    }
+
+    run.currentKey = destKey;
+    run.inCombat = false;
+    run.targetUid = null;
+    run.activeGather = null;
+    return true;
+  }
+
+  function usePersonalGatestone(forceDrop = false) {
+    const state = DH.State.get();
+    const run = state.run;
+    if (!run) return;
+
+    if (!forceDrop && run.pgsKey && run.pgsKey !== run.currentKey) {
+      run.currentKey = run.pgsKey;
+      run.inCombat = false;
+      run.targetUid = null;
+      run.activeGather = null;
+      DH.UI.toast('🌀 Teleported to Personal Waystone!', 'success');
+      return;
+    }
+
+    const free = !run.freePgsUsed || !!state.rewards.gatestone_pouch;
+    const cost = free ? 0 : 3;
+    if (cost > 0 && (run.bag.law_rune || 0) < cost) {
+      DH.UI.toast('Need 3 Teleport Runes to re-drop Personal Waystone.', 'danger');
+      return;
+    }
+    if (cost > 0) removeBagItem(run, 'law_rune', cost);
+    run.freePgsUsed = true;
+    run.pgsKey = run.currentKey;
+    DH.UI.toast('🌀 Dropped Personal Waystone in this room!', 'success');
+    DH.State.save();
+  }
+
+  function useGroupGatestone(forceDrop = false) {
+    const run = DH.State.get().run;
+    if (!run) return;
+
+    if (!forceDrop && run.ggsKey && run.ggsKey !== run.currentKey) {
+      run.currentKey = run.ggsKey;
+      run.inCombat = false;
+      run.targetUid = null;
+      run.activeGather = null;
+      DH.UI.toast('🟡 Teleported to Anchor Waystone!', 'gold');
+      return;
+    }
+
+    run.ggsKey = run.currentKey;
+    DH.UI.toast('🟡 Placed Anchor Waystone in this room!', 'gold');
+    DH.State.save();
+  }
+
+  function teleportHome() {
+    const run = DH.State.get().run;
+    if (!run) return;
+    if (run.currentKey === run.map.homeKey) {
+      DH.UI.toast('Already in the Home Room!', 'info');
+      return;
+    }
+    run.currentKey = run.map.homeKey;
+    run.inCombat = false;
+    run.targetUid = null;
+    run.activeGather = null;
+    DH.UI.toast('🏠 Teleported back to Home Room (Peddler & Crafting)!', 'success');
+  }
+
+  // ==========================================================================
+  // LOOT & TIMED DUNGEON GATHERING (Uses 5 Stat Speed/Crit/Bonus Formulas!)
+  // ==========================================================================
+  function pickupLoot(uid) {
+    const run = DH.State.get().run;
+    if (!run) return;
+    const room = run.map.rooms[run.currentKey];
+    const idx = room.loot.findIndex((l) => l.uid === uid);
+    if (idx === -1) return;
+    const entry = room.loot[idx];
+    room.loot.splice(idx, 1);
+
+    if (entry.type === 'coins') {
+      run.coins += entry.amount;
+      DH.UI.toast(`🪙 Collected ${DH.UI.formatMoneyText(entry.amount)}`, 'gold');
+    } else if (entry.type === 'key') {
+      if (!run.keys.includes(entry.keyId)) run.keys.push(entry.keyId);
+      DH.UI.toast(`🔑 Added ${entry.name} to Shared Key Pouch!`, 'gold');
+    } else if (entry.type === 'item') {
+      addBagItem(run, entry.itemId, entry.qty || 1);
+      const item = DH.Data.ITEMS[entry.itemId];
+      DH.UI.toast(`🎒 Looted ${entry.qty > 1 ? entry.qty + '× ' : ''}${item ? item.name : entry.itemId}`, 'success');
+    }
+    checkRoomAutoMap(run);
+    DH.State.save();
+  }
+
+  function lootAllInRoom() {
+    const run = DH.State.get().run;
+    if (!run) return;
+    const room = run.map.rooms[run.currentKey];
+    const ids = room.loot.map((l) => l.uid);
+    for (const id of ids) pickupLoot(id);
+  }
+
+  function gatherNode(uid) {
+    const run = DH.State.get().run;
+    if (!run) return;
+    const room = run.map.rooms[run.currentKey];
+    const node = room.nodes.find((n) => n.uid === uid);
+    if (!node || node.charges <= 0) return;
+
+    const effLvl = DH.State.getEffectiveSkillLevel('gathering');
+    if (effLvl < node.req) {
+      DH.UI.toast(`Requires Gathering Lv.${node.req} (You: ${effLvl})!`, 'danger');
+      return;
+    }
+
+    const b = DH.State.getStatBonuses();
+    const tool = DH.State.getActiveToolForDiscipline(node.discipline);
+    const isStrDisc = node.discipline === 'mining' || node.discipline === 'woodcutting';
+    const speedBonus = (isStrDisc ? b.mineWoodSpeed : b.fishForageSpeed) + tool.speedBonus;
+    // ATK Crit Gathering = 2x speed!
+    const critSpeed = Math.random() < b.gatherCritChance;
+    const finalTime = DH.State.getActionTime(node.baseTime || 2.0, speedBonus) * (critSpeed ? 0.5 : 1.0);
+
+    run.activeGather = {
+      uid: node.uid,
+      name: node.name,
+      icon: tool.item ? tool.item.icon : node.icon,
+      toolLabel: tool.item ? `${tool.isMasterwork ? '★' : ''}T${tool.tier} ${tool.slotDef.name}` : 'Bare Hands',
+      progress: 0,
+      duration: finalTime,
+      critSpeed,
+    };
+  }
+
+  function tickGatherAction(dt) {
+    const run = DH.State.get().run;
+    if (!run || !run.activeGather) return false;
+    const room = run.map.rooms[run.currentKey];
+    const node = room && room.nodes ? room.nodes.find((n) => n.uid === run.activeGather.uid) : null;
+    if (!node || node.charges <= 0) {
+      run.activeGather = null;
+      return true;
+    }
+
+    run.activeGather.progress += dt;
+    if (run.activeGather.progress >= run.activeGather.duration) {
+      const b = DH.State.getStatBonuses();
+      const tool = DH.State.getActiveToolForDiscipline(node.discipline);
+      const isStrDisc = node.discipline === 'mining' || node.discipline === 'woodcutting';
+      node.charges -= 1;
+
+      // Apply Combined Gear + Toolbelt Gathering Yield Multiplier!
+      const mult = Number(((b.gatherYieldMult || 1) + tool.yieldBonus).toFixed(2));
+      const baseYield = Math.floor(mult);
+      const fracChance = mult - baseYield;
+      let qty = baseYield + (Math.random() < fracChance ? 1 : 0);
+
+      const bonusRoll = isStrDisc ? b.bonusOreLogChance : (DH.State.getRingBonus('gatherer') / 100);
+      if (Math.random() < bonusRoll + (run.familiar === 'forager' ? 0.2 : 0)) qty += 1;
+      addBagItem(run, node.itemId, qty);
+
+      // PER rare drop bonus: chance to unearth rare dungeon crafting material!
+      let rareMsg = '';
+      const bd = DH.Balance.drops;
+      if (node.rareMat && Math.random() < bd.nodeRareMatBaseChance + b.rareDropBonus * bd.nodeRareMatPerScale) {
+        addBagItem(run, node.rareMat, 1);
+        const rm = DH.Data.ITEMS[node.rareMat];
+        rareMsg = ` + 1× ${rm ? rm.name : node.rareMat}!`;
+      }
+
+      // Mineable Gem Shards (Mining) & Dungeon-Only Seeds (Foraging / Woodcutting)!
+      let extraFindMsg = '';
+      const nodeTier = (DH.Data.ITEMS[node.itemId] && DH.Data.ITEMS[node.itemId].tier) || 1;
+      if (node.discipline === 'mining') {
+        if (node.charges <= 0 || Math.random() < 0.65) {
+          const shards = 1 + Math.floor(nodeTier / 2);
+          addBagItem(run, 'gem_shard', shards);
+          extraFindMsg += ` + ${shards}× 💎 Gem Shard`;
+        }
+      } else if (node.discipline === 'foraging') {
+        if (node.charges <= 0 || Math.random() < 0.55) {
+          const seedId = Math.random() < 0.55 ? `seed_herb_t${nodeTier}` : `seed_crop_t${nodeTier}`;
+          addBagItem(run, seedId, 1);
+          const sIt = DH.Data.ITEMS[seedId];
+          extraFindMsg += ` + 1× ${sIt ? sIt.icon + ' ' + sIt.name : seedId}`;
+        }
+      } else if (node.discipline === 'woodcutting') {
+        if (node.charges <= 0 || Math.random() < 0.40) {
+          const seedId = `seed_tree_t${nodeTier}`;
+          addBagItem(run, seedId, 1);
+          const sIt = DH.Data.ITEMS[seedId];
+          extraFindMsg += ` + 1× ${sIt ? sIt.icon + ' ' + sIt.name : seedId}`;
+        }
+      }
+
+      DH.State.addSkillXp('gathering', node.xp);
+      const item = DH.Data.ITEMS[node.itemId];
+      const toolTag = tool.item ? ` • ${tool.item.icon}T${tool.tier}` : '';
+      DH.UI.toast(
+        `${node.icon} Gathered ${qty}× ${item ? item.name : node.itemId}${mult > 1 ? ` (${mult}×${toolTag})` : ''}${run.activeGather.critSpeed ? ' ⚡Crit' : ''}${rareMsg}${extraFindMsg}`,
+        'success'
+      );
+
+      if (node.charges <= 0) {
+        room.nodes = room.nodes.filter((n) => n.uid !== node.uid);
+        run.activeGather = null;
+        checkRoomAutoMap(run);
+      } else {
+        // Automatically continue next swing until node depletes!
+        gatherNode(node.uid);
+      }
+      DH.State.save();
+      if (DH.UI && DH.UI.render) DH.UI.render();
+    }
+    return true;
+  }
+
+  // ==========================================================================
+  // FOOD, POTIONS (CON HEALING & DURATION BONUSES), EQUIPPING & BINDING
+  // ==========================================================================
+  function eatBestFood() {
+    const run = DH.State.get().run;
+    if (!run) return false;
+    // Prefer Healing Potions or highest-healing food!
+    const healPots = Object.keys(run.bag)
+      .filter((id) => DH.Data.ITEMS[id] && DH.Data.ITEMS[id].effect === 'heal' && run.bag[id] > 0)
+      .map((id) => DH.Data.ITEMS[id])
+      .sort((a, b) => b.healFlat - a.healFlat);
+    const foods = Object.keys(run.bag)
+      .filter((id) => DH.Data.ITEMS[id] && DH.Data.ITEMS[id].category === 'food' && run.bag[id] > 0)
+      .map((id) => DH.Data.ITEMS[id])
+      .sort((a, b) => b.heal - a.heal);
+
+    if (healPots.length > 0 && (foods.length === 0 || healPots[0].healFlat >= foods[0].heal)) {
+      return drinkPotion(healPots[0].id);
+    }
+    if (foods.length > 0) {
+      return eatFood(foods[0].id);
+    }
+    DH.UI.toast('No food or healing potions in bag! Cook at Camp Kitchen, brew at Apothecary, or buy from Dungeon Peddler.', 'danger');
+    return false;
+  }
+
+  function eatFood(itemId) {
+    const run = DH.State.get().run;
+    if (!run) return false;
+    const item = DH.Data.ITEMS[itemId];
+    if (!item || item.category !== 'food') return false;
+    if (!removeBagItem(run, itemId, 1)) return false;
+
+    const conHeal = 1 + DH.State.getStatBonuses().foodHealBonus;
+    const medicBonus = 1 + DH.State.getRingBonus('medic') / 100;
+    const heal = Math.round(item.heal * conHeal * medicBonus);
+    run.hp = Math.min(run.maxHp, run.hp + heal);
+    DH.Combat.pushSplat(`+${heal} HP`, 'heal');
+    return true;
+  }
+
+  function drinkPotion(itemId) {
+    const run = DH.State.get().run;
+    if (!run) return false;
+    const item = DH.Data.ITEMS[itemId];
+    if (!item || item.category !== 'potion') return false;
+    if (!removeBagItem(run, itemId, 1)) return false;
+
+    const b = DH.State.getStatBonuses();
+    const durMult = 1 + b.potionDurationBonus; // CON lengthens potion duration!
+    const healMult = (1 + b.foodHealBonus) * (1 + DH.State.getRingBonus('medic') / 100);
+    const now = Date.now();
+
+    if (item.effect === 'heal') {
+      const heal = Math.round(item.healFlat * healMult);
+      run.hp = Math.min(run.maxHp, run.hp + heal);
+      DH.Combat.pushSplat(`+${heal} HP`, 'heal');
+      DH.UI.toast(`🧪 ${item.name} restored ${heal} HP!`, 'success');
+    } else if (item.effect === 'mana') {
+      const gain = Math.round(item.manaFlat * (1 + b.foodHealBonus * 0.5));
+      run.mana = Math.min(run.maxMana, run.mana + gain);
+      DH.Combat.pushSplat(`+${gain} MP`, 'block');
+      DH.UI.toast(`🔵 Restored ${gain} Mana/Prayer!`, 'success');
+    } else if (item.effect === 'combat') {
+      const sec = Math.round(item.duration * durMult);
+      run.buffs.combatPotUntil = now + sec * 1000;
+      DH.UI.toast(`🔥 Combat Potion active for ${sec}s (+18% Dmg, +15% Arm)!`, 'success');
+    } else if (item.effect === 'skill_boost') {
+      const sec = Math.round(item.duration * durMult);
+      run.buffs.skillBoostUntil = now + sec * 1000;
+      run.buffs.skillBoostAmt = item.boostAmount;
+      DH.UI.toast(`🟢 Gatherer's Potion active for ${sec}s (+${item.boostAmount} Gathering)!`, 'success');
+    } else if (item.effect === 'artisan_boost') {
+      const sec = Math.round(item.duration * durMult);
+      run.buffs.artisanBoostUntil = now + sec * 1000;
+      run.buffs.artisanBoostAmt = item.boostAmount;
+      DH.UI.toast(`🟣 Artisan's Potion active for ${sec}s (+${item.boostAmount} Artisan)!`, 'success');
+    } else if (item.effect === 'rejuv') {
+      const heal = Math.round(run.maxHp * (item.healPct / 100));
+      const mana = Math.round(run.maxMana * ((item.manaPct || 50) / 100));
+      run.hp = Math.min(run.maxHp, run.hp + heal);
+      run.mana = Math.min(run.maxMana, run.mana + mana);
+      DH.Combat.pushSplat(`+${heal} HP`, 'heal');
+      DH.UI.toast(`⚗️ Restored ${heal} HP & ${mana} Mana!`, 'success');
+    }
+    DH.Combat.getPlayerStats(run);
+    return true;
+  }
+
+  function equipItem(itemId) {
+    const run = DH.State.get().run;
+    if (!run) return false;
+    const item = DH.Data.ITEMS[itemId];
+    if (!item || !item.slot) return false;
+
+    const combatLvl = DH.State.getCombatLevel();
+    if (combatLvl < (item.req || 1)) {
+      DH.UI.toast(`Requires Combat Lv.${item.req} to equip ${item.name}!`, 'danger');
+      return false;
+    }
+    if (item.slot === 'ammo') {
+      run.equipment.ammo = itemId;
+      DH.UI.toast(`➶ Equipped ${item.name} in Ammo slot!`, 'success');
+      DH.State.save();
+      return true;
+    }
+    if (item.slot === 'shield' && DH.State.isTwoHanded(run.equipment.weapon)) {
+      DH.UI.toast(`✋ Your 2H ${DH.Data.ITEMS[run.equipment.weapon].name} needs both hands — equip a 1H weapon first!`, 'danger');
+      return false;
+    }
+    if (!removeBagItem(run, itemId, 1)) return false;
+
+    const prev = run.equipment[item.slot];
+    if (prev) addBagItem(run, prev, 1);
+    run.equipment[item.slot] = itemId;
+    const stowedRun = DH.State.enforceHandedRules(run.equipment, (id) => addBagItem(run, id, 1));
+    DH.Combat.getPlayerStats(run);
+    DH.UI.toast(`🛡️ Equipped ${item.name}!${stowedRun ? ` (2H — ${DH.Data.ITEMS[stowedRun].name} stowed in Bag)` : ''}`, 'success');
+    DH.State.save();
+    return true;
+  }
+
+  function unequipRunSlot(slot) {
+    const run = DH.State.get().run;
+    if (!run || !run.equipment || !run.equipment[slot]) return false;
+    const prev = run.equipment[slot];
+    run.equipment[slot] = null;
+    if (slot !== 'ammo') addBagItem(run, prev, 1);
+    DH.Combat.getPlayerStats(run);
+    const it = DH.Data.ITEMS[prev];
+    DH.UI.toast(`🎒 Unequipped ${it ? it.name : prev}`, 'info');
+    DH.State.save();
+    return true;
+  }
+
+  function equipFromStash(itemId) {
+    const state = DH.State.get();
+    const item = DH.Data.ITEMS[itemId];
+    if (!item || !item.slot) return false;
+
+    const combatLvl = DH.State.getCombatLevel();
+    if (combatLvl < (item.req || 1)) {
+      DH.UI.toast(`Requires Combat Lv.${item.req} to equip ${item.name}!`, 'danger');
+      return false;
+    }
+    if (!state.equipment) state.equipment = DH.State.createEmptyEquipment();
+
+    // Ammo stacks stay in Stash/Pack; equipping sets the active ammo slot pointer!
+    if (item.slot === 'ammo') {
+      state.equipment.ammo = itemId;
+      DH.UI.toast(`➶ Active Ammo set to ${item.name}!`, 'success');
+      DH.State.save();
+      return true;
+    }
+
+    if (item.slot === 'shield' && DH.State.isTwoHanded(state.equipment.weapon)) {
+      DH.UI.toast(`✋ Your 2H ${DH.Data.ITEMS[state.equipment.weapon].name} needs both hands — equip a 1H weapon first!`, 'danger');
+      return false;
+    }
+    if (!DH.State.removeBankItem(itemId, 1)) return false;
+    const prev = state.equipment[item.slot];
+    if (prev && prev !== itemId) {
+      DH.State.addBankItem(prev, 1);
+    }
+    state.equipment[item.slot] = itemId;
+    const stowed = DH.State.enforceHandedRules(state.equipment, (id) => DH.State.addBankItem(id, 1));
+    syncActiveLoadoutPreset();
+    DH.UI.toast(`🛡️ Equipped ${item.name}!${stowed ? ` (2H — ${DH.Data.ITEMS[stowed].name} stowed in Stash)` : ''}`, 'success');
+    DH.State.save();
+    return true;
+  }
+
+  function unequipToStash(slot) {
+    const state = DH.State.get();
+    if (!state.equipment || !state.equipment[slot]) return false;
+    const prev = state.equipment[slot];
+    state.equipment[slot] = null;
+    if (slot !== 'ammo') DH.State.addBankItem(prev, 1);
+    syncActiveLoadoutPreset();
+    const item = DH.Data.ITEMS[prev];
+    DH.UI.toast(`📦 Unequipped ${item ? item.name : prev} → Stash`, 'info');
+    DH.State.save();
+    return true;
+  }
+
+  function syncActiveLoadoutPreset() {
+    const state = DH.State.get();
+    const idx = state.activeLoadoutIndex;
+    if (typeof idx !== 'number' || !DH.State.isLoadoutUnlocked(idx)) return;
+    const eq = state.equipment || DH.State.createEmptyEquipment();
+    const wep = eq.weapon ? DH.Data.ITEMS[eq.weapon] : null;
+    const style = wep ? wep.style : 'melee';
+    const existing = state.loadouts[idx];
+    const defaultName = `Loadout ${idx + 1}`;
+    state.loadouts[idx] = {
+      name: (existing && existing.customName) ? existing.name : defaultName,
+      customName: !!(existing && existing.customName),
+      customIcon: (existing && existing.customIcon) || null,
+      style,
+      ringClass: state.ringActiveClass,
+      equipment: { ...DH.State.createEmptyEquipment(), ...eq },
+    };
+  }
+
+  function switchLoadoutPreset(idx) {
+    const state = DH.State.get();
+    if (!DH.State.isLoadoutUnlocked(idx)) {
+      const rewardDef = DH.Data.MARMAROS_REWARDS.find((r) => r.id === `loadout_slot_${idx + 1}`);
+      state.ui.townTab = 'rewards';
+      DH.UI.toast(
+        `🔒 Unlock Loadout #${idx + 1} at Quartermaster Orin (${rewardDef ? rewardDef.cost.toLocaleString() : '?'} Tokens)!`,
+        'info'
+      );
+      return true;
+    }
+
+    if (state.activeLoadoutIndex === idx) {
+      syncActiveLoadoutPreset();
+      DH.State.save();
+      return true;
+    }
+
+    // Auto-save current active loadout before switching
+    if (typeof state.activeLoadoutIndex === 'number' && DH.State.isLoadoutUnlocked(state.activeLoadoutIndex)) {
+      syncActiveLoadoutPreset();
+    }
+
+    state.activeLoadoutIndex = idx;
+    const preset = state.loadouts[idx];
+    if (!state.equipment) state.equipment = DH.State.createEmptyEquipment();
+
+    // Return currently equipped gear cleanly to Stash
+    for (const sl of DH.State.STAT_GEAR_SLOTS) {
+      const cur = state.equipment[sl];
+      if (cur) {
+        DH.State.addBankItem(cur, 1);
+        state.equipment[sl] = null;
+      }
+    }
+    state.equipment.ammo = null;
+
+    if (!preset) {
+      // Brand new empty preset ready to build!
+      syncActiveLoadoutPreset();
+      DH.UI.toast(`📋 Switched to Loadout #${idx + 1} — equip gear from Stash to build it!`, 'gold');
+      DH.State.save();
+      return true;
+    }
+
+    const combatLvl = DH.State.getCombatLevel();
+    let equippedCount = 0;
+    const missing = [];
+    for (const sl of DH.State.STAT_GEAR_SLOTS) {
+      const targetId = preset.equipment && preset.equipment[sl];
+      if (!targetId) continue;
+      const it = DH.Data.ITEMS[targetId];
+      if (!it) continue;
+      if (combatLvl < (it.req || 1)) {
+        missing.push(it.name);
+        continue;
+      }
+      if (DH.State.removeBankItem(targetId, 1)) {
+        state.equipment[sl] = targetId;
+        equippedCount++;
+      } else {
+        missing.push(it.name);
+      }
+    }
+    if (preset.equipment && preset.equipment.ammo) {
+      state.equipment.ammo = preset.equipment.ammo;
+    }
+    if (preset.ringClass) {
+      state.ringActiveClass = preset.ringClass;
+    }
+
+    if (missing.length > 0) {
+      DH.UI.toast(`⚡ Loadout #${idx + 1}: "${preset.name}" (${equippedCount} equipped; missing: ${missing.slice(0, 2).join(', ')})`, 'gold');
+    } else {
+      DH.UI.toast(`⚡ Switched to "${preset.name}" (${equippedCount} pieces)!`, 'success');
+    }
+    DH.State.save();
+    return true;
+  }
+
+  function saveLoadoutPreset(idx) {
+    const state = DH.State.get();
+    if (!DH.State.isLoadoutUnlocked(idx)) {
+      DH.UI.toast(`Unlock Loadout Preset ${idx + 1} at Quartermaster Orin first!`, 'danger');
+      return false;
+    }
+    const eq = DH.State.getEquippedGearIds();
+    const wep = eq.weapon ? DH.Data.ITEMS[eq.weapon] : null;
+    const style = wep ? wep.style : 'melee';
+    const existing = state.loadouts[idx];
+    const defaultName = `Loadout ${idx + 1}`;
+
+    state.loadouts[idx] = {
+      name: (existing && existing.customName) ? existing.name : defaultName,
+      customName: !!(existing && existing.customName),
+      customIcon: (existing && existing.customIcon) || null,
+      style,
+      ringClass: state.ringActiveClass,
+      equipment: { ...DH.State.createEmptyEquipment(), ...eq },
+    };
+    DH.UI.toast(`💾 Saved "${state.loadouts[idx].name}" to Slot ${idx + 1}!`, 'gold');
+    DH.State.save();
+    return true;
+  }
+
+  function applyLoadoutPreset(idx) {
+    const state = DH.State.get();
+    if (!DH.State.isLoadoutUnlocked(idx)) {
+      DH.UI.toast(`Unlock Loadout Preset ${idx + 1} at Quartermaster Orin first!`, 'danger');
+      return false;
+    }
+    const preset = state.loadouts[idx];
+    if (!preset) {
+      DH.UI.toast(`Preset ${idx + 1} is empty — tap Save to store your current gear!`, 'info');
+      return false;
+    }
+    if (!state.equipment) state.equipment = DH.State.createEmptyEquipment();
+
+    // 1. Return all currently equipped non-ring/non-ammo items cleanly into Stash first
+    for (const sl of DH.State.STAT_GEAR_SLOTS) {
+      const cur = state.equipment[sl];
+      if (cur) {
+        DH.State.addBankItem(cur, 1);
+        state.equipment[sl] = null;
+      }
+    }
+    state.equipment.ammo = null;
+
+    // 2. Equip every saved item available in Stash (meeting Combat Lv req)
+    const combatLvl = DH.State.getCombatLevel();
+    let equippedCount = 0;
+    const missing = [];
+
+    for (const sl of DH.State.STAT_GEAR_SLOTS) {
+      const targetId = preset.equipment && preset.equipment[sl];
+      if (!targetId) continue;
+      const it = DH.Data.ITEMS[targetId];
+      if (!it) continue;
+      if (combatLvl < (it.req || 1)) {
+        missing.push(it.name);
+        continue;
+      }
+      if (DH.State.removeBankItem(targetId, 1)) {
+        state.equipment[sl] = targetId;
+        equippedCount++;
+      } else {
+        missing.push(it.name);
+      }
+    }
+
+    // Restore ammo pointer if saved
+    if (preset.equipment && preset.equipment.ammo) {
+      state.equipment.ammo = preset.equipment.ammo;
+    }
+
+    // Restore active Ring of Kinship class
+    if (preset.ringClass) {
+      state.ringActiveClass = preset.ringClass;
+    }
+
+    if (missing.length > 0) {
+      DH.UI.toast(`⚡ Loaded "${preset.name}" (${equippedCount} equipped; missing: ${missing.slice(0, 2).join(', ')})`, 'gold');
+    } else {
+      DH.UI.toast(`⚡ Loaded "${preset.name}" (${equippedCount} pieces + Ring)!`, 'success');
+    }
+    DH.State.save();
+    return true;
+  }
+
+  function setLoadoutPresetIcon(idx, icon) {
+    const state = DH.State.get();
+    if (!DH.State.isLoadoutUnlocked(idx)) return;
+    if (!state.loadouts[idx]) syncActiveLoadoutPreset();
+    if (!state.loadouts[idx]) return;
+    state.loadouts[idx].customIcon = icon || null;
+    DH.State.save();
+  }
+
+  function equipToolFromStash(itemId) {
+    const state = DH.State.get();
+    const item = DH.Data.ITEMS[itemId];
+    if (!item || !item.toolType) return false;
+    const isArt = item.toolKind === 'artisan';
+    const reqSkill = isArt ? 'artisan' : 'gathering';
+    const curLvl = DH.State.getSkillLevel(reqSkill);
+    if (curLvl < (item.req || 1)) {
+      DH.UI.toast(`Requires ${isArt ? 'Artisan' : 'Gathering'} Lv.${item.req} to equip ${item.name}!`, 'danger');
+      return false;
+    }
+    if (!DH.State.removeBankItem(itemId, 1)) return false;
+    if (!state.toolbelt) state.toolbelt = DH.State.createDefaultToolbelt();
+    const prev = state.toolbelt[item.toolType];
+    if (prev) DH.State.addBankItem(prev, 1);
+    state.toolbelt[item.toolType] = itemId;
+    DH.UI.toast(`🧰 Equipped ${item.icon} ${item.name} onto your Toolbelt!`, 'success');
+    DH.State.save();
+    return true;
+  }
+
+  function unequipToolToStash(toolKey) {
+    const state = DH.State.get();
+    if (!state.toolbelt || !state.toolbelt[toolKey]) return false;
+    const prev = state.toolbelt[toolKey];
+    state.toolbelt[toolKey] = null;
+    DH.State.addBankItem(prev, 1);
+    const it = DH.Data.ITEMS[prev];
+    DH.UI.toast(`📦 Stored ${it ? it.name : prev} in Stash`, 'info');
+    DH.State.save();
+    return true;
+  }
+
+  function equipToolFromRun(itemId) {
+    const state = DH.State.get();
+    const run = state.run;
+    if (!run) return false;
+    const item = DH.Data.ITEMS[itemId];
+    if (!item || !item.toolType) return false;
+    const gatherLvl = DH.State.getEffectiveSkillLevel('gathering');
+    if (gatherLvl < (item.req || 1)) {
+      DH.UI.toast(`Requires Gathering Lv.${item.req} to equip ${item.name}!`, 'danger');
+      return false;
+    }
+    if (!removeBagItem(run, itemId, 1)) return false;
+    if (!state.toolbelt) state.toolbelt = DH.State.createDefaultToolbelt();
+    const prev = state.toolbelt[item.toolType];
+    if (prev) DH.State.addBankItem(prev, 1);
+    state.toolbelt[item.toolType] = itemId;
+    DH.UI.toast(`🧰 Upgraded Toolbelt: ${item.icon} ${item.name}!`, 'success');
+    DH.State.save();
+    return true;
+  }
+
+  function renameLoadoutPreset(idx, newName) {
+    const state = DH.State.get();
+    if (!state.loadouts[idx]) return;
+    const clean = String(newName || '').trim().slice(0, 22);
+    if (!clean) return;
+    state.loadouts[idx].name = clean;
+    state.loadouts[idx].customName = true;
+    DH.State.save();
+  }
+
+  // ==========================================================================
+  // TOWN: BANK, MARKET, ALTAR, CRAFTER (ARTISAN) & APOTHECARY
+  // ==========================================================================
+  function packFromBank(itemId, qty = 1) {
+    const state = DH.State.get();
+    const avail = state.bank[itemId] || 0;
+    const move = Math.min(avail, qty);
+    if (move <= 0) return;
+    DH.State.removeBankItem(itemId, move);
+    state.dungeonPack[itemId] = (state.dungeonPack[itemId] || 0) + move;
+    DH.State.save();
+  }
+
+  function unpackToBank(itemId, qty = 1) {
+    const state = DH.State.get();
+    const avail = state.dungeonPack[itemId] || 0;
+    const move = Math.min(avail, qty);
+    if (move <= 0) return;
+    state.dungeonPack[itemId] -= move;
+    if (state.dungeonPack[itemId] <= 0) delete state.dungeonPack[itemId];
+    DH.State.addBankItem(itemId, move);
+    DH.State.save();
+  }
+
+  function buyFromMarket(itemId, qty = 1) {
+    const state = DH.State.get();
+    const item = DH.Data.ITEMS[itemId];
+    if (!item) return;
+    const cost = Math.round(item.price * qty);
+    if (state.gold < cost) {
+      DH.UI.toast(`Need ${DH.UI.formatMoneyText(cost)} (have ${DH.UI.formatMoneyText(state.gold)}).`, 'danger');
+      return;
+    }
+    state.gold -= cost;
+    DH.State.addBankItem(itemId, qty);
+    DH.UI.toast(`⚖️ Bought ${qty}× ${item.name} → sent to Stash!`, 'success');
+    DH.State.save();
+  }
+
+  function sellFromBank(itemId, qty = 1) {
+    const state = DH.State.get();
+    const item = DH.Data.ITEMS[itemId];
+    const avail = state.bank[itemId] || 0;
+    const count = Math.min(avail, qty);
+    if (!item || count <= 0) return;
+    DH.State.removeBankItem(itemId, count);
+    const ec = DH.Balance.economy;
+    const mwMult = state.masterwork[itemId] ? ec.masterworkSellMult : 1.0;
+    const goldGain = Math.max(5, Math.round((item.price || 20) * ec.merchantSellRatio * mwMult)) * count;
+    state.gold += goldGain;
+    DH.UI.toast(`🪙 Sold ${count}× ${item.name} for ${DH.UI.formatMoneyText(goldGain)}!`, 'gold');
+    DH.State.save();
+  }
+
+  function activateAltarBlessing(blessingId) {
+    const state = DH.State.get();
+    const def = DH.Data.ALTAR_BLESSINGS.find((b) => b.id === blessingId);
+    if (!def) return false;
+    const tier = DH.State.getBlessingTier(blessingId);
+    if (tier <= 0) {
+      return upgradeAltarBlessing(blessingId);
+    }
+    if (state.altarBlessing === blessingId) {
+      DH.UI.toast(`${def.name} is already active!`, 'info');
+      return false;
+    }
+    state.altarBlessing = blessingId;
+    DH.UI.toast(`🗿 Activated ${def.name} (T${tier})!`, 'gold');
+    DH.State.save();
+    return true;
+  }
+
+  function upgradeAltarBlessing(blessingId) {
+    const state = DH.State.get();
+    const def = DH.Data.ALTAR_BLESSINGS.find((b) => b.id === blessingId);
+    if (!def) return false;
+    if (!state.blessingTiers) state.blessingTiers = { valor: 0, ward: 0, fortune: 0, craft: 0 };
+    const cur = state.blessingTiers[blessingId] || 0;
+    const maxTier = def.maxTier || 5;
+    if (cur >= maxTier) {
+      DH.UI.toast(`${def.name} is already Max Tier (T${maxTier})!`, 'info');
+      return false;
+    }
+    const cost = DH.State.getBlessingUpgradeCost(blessingId);
+    if (state.gold < cost) {
+      DH.UI.toast(`Need ${DH.UI.formatMoneyText(cost)} for ${def.name} T${cur + 1}.`, 'danger');
+      return false;
+    }
+    state.gold -= cost;
+    state.blessingTiers[blessingId] = cur + 1;
+    if (cur === 0 || !state.altarBlessing) {
+      state.altarBlessing = blessingId;
+    }
+    DH.UI.toast(`🗿 ${def.name} upgraded to T${cur + 1}/${maxTier}!`, 'gold');
+    DH.State.save();
+    return true;
+  }
+
+  // Build Camp Crafting Recipes:
+  // Artificer (STR): melee | ranged | arrows | tools
+  // Apothecary (INT): magic | runes (+ getApothecaryRecipes for potions)
+  // Camp Kitchen (INT): cooking
+  function getTownCraftRecipes(category) {
+    const cat = category === 'smithing' ? 'melee' : (category === 'woodworking' ? 'ranged' : category);
+    const recipes = [];
+
+    if (cat === 'runes') {
+      recipes.push({
+        id: 'ammo_law',
+        category: 'runes',
+        speedStat: 'INT',
+        outId: 'law_rune',
+        outQty: 5,
+        req: 1,
+        baseTime: 1.6,
+        xp: 26,
+        isGear: false,
+        inputs: [
+          { id: 'rune_essence', qty: 1 },
+          { id: 'gem_shard', qty: 1 },
+        ],
+      });
+    }
+
+    for (const td of DH.Data.TIERS) {
+      const gearXp = DH.Balance.getTierArtisanXp(td.tier, 1.0);
+      const armXp = DH.Balance.getTierArtisanXp(td.tier, 1.12);
+      const cookXp = DH.Balance.getTierArtisanXp(td.tier, DH.Balance.xp.cookXpMult);
+      const ammoXp = DH.Balance.getTierArtisanXp(td.tier, 0.65);
+
+      if (cat === 'melee') {
+        recipes.push({
+          id: `smith_wep_${td.tier}`,
+          category: 'melee',
+          speedStat: 'STR',
+          outId: `melee_wep_t${td.tier}`,
+          req: td.req,
+          baseTime: 2.2 + td.tier * 0.3,
+          xp: gearXp,
+          isGear: true,
+          inputs: [
+            { id: `ore_t${td.tier}`, qty: 2 },
+            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
+          ],
+        });
+        recipes.push({
+          id: `smith_1h_${td.tier}`,
+          category: 'melee',
+          speedStat: 'STR',
+          outId: `melee_1h_t${td.tier}`,
+          req: td.req,
+          baseTime: 2.0 + td.tier * 0.26,
+          xp: Math.round(gearXp * 0.92),
+          isGear: true,
+          inputs: [
+            { id: `ore_t${td.tier}`, qty: 2 },
+            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
+          ],
+        });
+        recipes.push({
+          id: `smith_arm_${td.tier}`,
+          category: 'melee',
+          speedStat: 'STR',
+          outId: `melee_arm_t${td.tier}`,
+          req: td.req,
+          baseTime: 2.5 + td.tier * 0.32,
+          xp: armXp,
+          isGear: true,
+          inputs: [
+            { id: `ore_t${td.tier}`, qty: 3 },
+            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
+          ],
+        });
+        recipes.push({
+          id: `smith_head_${td.tier}`,
+          category: 'melee',
+          speedStat: 'STR',
+          outId: `head_t${td.tier}`,
+          req: td.req,
+          baseTime: 2.0 + td.tier * 0.25,
+          xp: Math.round(gearXp * 0.85),
+          isGear: true,
+          inputs: [{ id: `ore_t${td.tier}`, qty: 2 }],
+        });
+        recipes.push({
+          id: `smith_legs_${td.tier}`,
+          category: 'melee',
+          speedStat: 'STR',
+          outId: `legs_t${td.tier}`,
+          req: td.req,
+          baseTime: 2.3 + td.tier * 0.28,
+          xp: Math.round(gearXp * 0.95),
+          isGear: true,
+          inputs: [{ id: `ore_t${td.tier}`, qty: 2 }],
+        });
+        recipes.push({
+          id: `smith_shield_${td.tier}`,
+          category: 'melee',
+          speedStat: 'STR',
+          outId: `shield_t${td.tier}`,
+          req: td.req,
+          baseTime: 2.2 + td.tier * 0.28,
+          xp: Math.round(gearXp * 0.92),
+          isGear: true,
+          inputs: [{ id: `ore_t${td.tier}`, qty: 2 }],
+        });
+        recipes.push({
+          id: `smith_gloves_${td.tier}`,
+          category: 'melee',
+          speedStat: 'STR',
+          outId: `gloves_t${td.tier}`,
+          req: td.req,
+          baseTime: 1.8 + td.tier * 0.22,
+          xp: Math.round(gearXp * 0.78),
+          isGear: true,
+          inputs: [{ id: `ore_t${td.tier}`, qty: 1 }],
+        });
+        recipes.push({
+          id: `smith_boots_${td.tier}`,
+          category: 'melee',
+          speedStat: 'STR',
+          outId: `boots_t${td.tier}`,
+          req: td.req,
+          baseTime: 1.8 + td.tier * 0.22,
+          xp: Math.round(gearXp * 0.78),
+          isGear: true,
+          inputs: [{ id: `ore_t${td.tier}`, qty: 1 }],
+        });
+        recipes.push({
+          id: `smith_neck_${td.tier}`,
+          category: 'melee',
+          speedStat: 'STR',
+          outId: `neck_t${td.tier}`,
+          req: td.req,
+          baseTime: 2.2 + td.tier * 0.26,
+          xp: Math.round(gearXp * 0.96),
+          isGear: true,
+          inputs: [
+            { id: `ore_t${td.tier}`, qty: 2 },
+            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
+          ],
+        });
+      } else if (cat === 'ranged') {
+        recipes.push({
+          id: `wood_bow_${td.tier}`,
+          category: 'ranged',
+          speedStat: 'STR',
+          outId: `ranged_wep_t${td.tier}`,
+          req: td.req,
+          baseTime: 2.2 + td.tier * 0.3,
+          xp: gearXp,
+          isGear: true,
+          inputs: [
+            { id: `log_t${td.tier}`, qty: 2 },
+            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
+          ],
+        });
+        recipes.push({
+          id: `wood_xbow_${td.tier}`,
+          category: 'ranged',
+          speedStat: 'STR',
+          outId: `ranged_1h_t${td.tier}`,
+          req: td.req,
+          baseTime: 2.0 + td.tier * 0.26,
+          xp: Math.round(gearXp * 0.92),
+          isGear: true,
+          inputs: [
+            { id: `log_t${td.tier}`, qty: 2 },
+            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
+          ],
+        });
+        recipes.push({
+          id: `wood_rhead_${td.tier}`,
+          category: 'ranged',
+          speedStat: 'STR',
+          outId: `ranged_head_t${td.tier}`,
+          req: td.req,
+          baseTime: 2.0 + td.tier * 0.24,
+          xp: Math.round(gearXp * 0.85),
+          isGear: true,
+          inputs: [{ id: `log_t${td.tier}`, qty: 2 }],
+        });
+        recipes.push({
+          id: `wood_arm_${td.tier}`,
+          category: 'ranged',
+          speedStat: 'STR',
+          outId: `ranged_arm_t${td.tier}`,
+          req: td.req,
+          baseTime: 2.4 + td.tier * 0.3,
+          xp: armXp,
+          isGear: true,
+          inputs: [
+            { id: `log_t${td.tier}`, qty: 3 },
+            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
+          ],
+        });
+        recipes.push({
+          id: `wood_rlegs_${td.tier}`,
+          category: 'ranged',
+          speedStat: 'STR',
+          outId: `ranged_legs_t${td.tier}`,
+          req: td.req,
+          baseTime: 2.2 + td.tier * 0.26,
+          xp: Math.round(gearXp * 0.92),
+          isGear: true,
+          inputs: [{ id: `log_t${td.tier}`, qty: 2 }],
+        });
+        recipes.push({
+          id: `wood_roff_${td.tier}`,
+          category: 'ranged',
+          speedStat: 'STR',
+          outId: `ranged_off_t${td.tier}`,
+          req: td.req,
+          baseTime: 2.1 + td.tier * 0.25,
+          xp: Math.round(gearXp * 0.90),
+          isGear: true,
+          inputs: [{ id: `log_t${td.tier}`, qty: 2 }],
+        });
+      } else if (cat === 'arrows') {
+        recipes.push({
+          id: `ammo_arrows_${td.tier}`,
+          category: 'arrows',
+          speedStat: 'STR',
+          outId: `arrows_t${td.tier}`,
+          outQty: 15,
+          req: td.req,
+          baseTime: 1.7 + td.tier * 0.16,
+          xp: ammoXp,
+          isGear: false,
+          inputs: [
+            { id: `ore_t${td.tier}`, qty: 1 },
+            { id: `log_t${td.tier}`, qty: 1 },
+          ],
+        });
+      } else if (cat === 'magic') {
+        recipes.push({
+          id: `wood_staff_${td.tier}`,
+          category: 'magic',
+          speedStat: 'INT',
+          outId: `magic_wep_t${td.tier}`,
+          req: td.req,
+          baseTime: 2.2 + td.tier * 0.3,
+          xp: gearXp,
+          isGear: true,
+          inputs: [
+            { id: `log_t${td.tier}`, qty: 2 },
+            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
+          ],
+        });
+        recipes.push({
+          id: `wood_wand_${td.tier}`,
+          category: 'magic',
+          speedStat: 'INT',
+          outId: `magic_1h_t${td.tier}`,
+          req: td.req,
+          baseTime: 2.0 + td.tier * 0.26,
+          xp: Math.round(gearXp * 0.92),
+          isGear: true,
+          inputs: [
+            { id: `log_t${td.tier}`, qty: 2 },
+            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
+          ],
+        });
+        recipes.push({
+          id: `wood_mhead_${td.tier}`,
+          category: 'magic',
+          speedStat: 'INT',
+          outId: `magic_head_t${td.tier}`,
+          req: td.req,
+          baseTime: 2.0 + td.tier * 0.24,
+          xp: Math.round(gearXp * 0.85),
+          isGear: true,
+          inputs: [{ id: `log_t${td.tier}`, qty: 2 }],
+        });
+        recipes.push({
+          id: `wood_marm_${td.tier}`,
+          category: 'magic',
+          speedStat: 'INT',
+          outId: `magic_arm_t${td.tier}`,
+          req: td.req,
+          baseTime: 2.4 + td.tier * 0.3,
+          xp: armXp,
+          isGear: true,
+          inputs: [
+            { id: `log_t${td.tier}`, qty: 3 },
+            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
+          ],
+        });
+        recipes.push({
+          id: `wood_mlegs_${td.tier}`,
+          category: 'magic',
+          speedStat: 'INT',
+          outId: `magic_legs_t${td.tier}`,
+          req: td.req,
+          baseTime: 2.2 + td.tier * 0.26,
+          xp: Math.round(gearXp * 0.92),
+          isGear: true,
+          inputs: [{ id: `log_t${td.tier}`, qty: 2 }],
+        });
+        recipes.push({
+          id: `wood_moff_${td.tier}`,
+          category: 'magic',
+          speedStat: 'INT',
+          outId: `magic_off_t${td.tier}`,
+          req: td.req,
+          baseTime: 2.1 + td.tier * 0.25,
+          xp: Math.round(gearXp * 0.90),
+          isGear: true,
+          inputs: [{ id: `log_t${td.tier}`, qty: 2 }],
+        });
+        recipes.push({
+          id: `wood_cape_${td.tier}`,
+          category: 'magic',
+          speedStat: 'INT',
+          outId: `cape_t${td.tier}`,
+          req: td.req,
+          baseTime: 2.0 + td.tier * 0.24,
+          xp: Math.round(gearXp * 0.85),
+          isGear: true,
+          inputs: [{ id: `log_t${td.tier}`, qty: 2 }],
+        });
+      } else if (cat === 'runes') {
+        recipes.push({
+          id: `ammo_runes_${td.tier}`,
+          category: 'runes',
+          speedStat: 'INT',
+          outId: `runes_t${td.tier}`,
+          outQty: 15,
+          req: td.req,
+          baseTime: 1.7 + td.tier * 0.16,
+          xp: ammoXp,
+          isGear: false,
+          inputs: [
+            { id: 'rune_essence', qty: 2 },
+            { id: 'gem_shard', qty: Math.max(1, Math.ceil(td.tier / 2)) },
+          ],
+        });
+      } else if (cat === 'tools') {
+        recipes.push({
+          id: `tool_pickaxe_${td.tier}`,
+          category: 'tools',
+          outId: `pickaxe_t${td.tier}`,
+          req: td.req,
+          baseTime: 2.0 + td.tier * 0.25,
+          xp: Math.round(gearXp * 0.92),
+          isGear: true,
+          isTool: true,
+          inputs: [
+            { id: `ore_t${td.tier}`, qty: 2 },
+            { id: `log_t${td.tier}`, qty: 1 },
+            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
+          ],
+        });
+        recipes.push({
+          id: `tool_hatchet_${td.tier}`,
+          category: 'tools',
+          outId: `hatchet_t${td.tier}`,
+          req: td.req,
+          baseTime: 2.0 + td.tier * 0.25,
+          xp: Math.round(gearXp * 0.92),
+          isGear: true,
+          isTool: true,
+          inputs: [
+            { id: `ore_t${td.tier}`, qty: 2 },
+            { id: `log_t${td.tier}`, qty: 1 },
+            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
+          ],
+        });
+        recipes.push({
+          id: `tool_rod_${td.tier}`,
+          category: 'tools',
+          outId: `rod_t${td.tier}`,
+          req: td.req,
+          baseTime: 1.9 + td.tier * 0.22,
+          xp: Math.round(gearXp * 0.85),
+          isGear: true,
+          isTool: true,
+          inputs: [
+            { id: `log_t${td.tier}`, qty: 2 },
+            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
+          ],
+        });
+        recipes.push({
+          id: `tool_sickle_${td.tier}`,
+          category: 'tools',
+          outId: `sickle_t${td.tier}`,
+          req: td.req,
+          baseTime: 1.9 + td.tier * 0.22,
+          xp: Math.round(gearXp * 0.85),
+          isGear: true,
+          isTool: true,
+          inputs: [
+            { id: `ore_t${td.tier}`, qty: 2 },
+            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
+          ],
+        });
+        recipes.push({
+          id: `tool_hammer_${td.tier}`,
+          category: 'tools',
+          outId: `hammer_t${td.tier}`,
+          req: td.req,
+          baseTime: 2.0 + td.tier * 0.24,
+          xp: Math.round(gearXp * 0.90),
+          isGear: true,
+          isTool: true,
+          inputs: [
+            { id: `ore_t${td.tier}`, qty: 2 },
+            { id: `log_t${td.tier}`, qty: 1 },
+            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
+          ],
+        });
+        recipes.push({
+          id: `tool_knife_${td.tier}`,
+          category: 'tools',
+          outId: `knife_t${td.tier}`,
+          req: td.req,
+          baseTime: 1.9 + td.tier * 0.22,
+          xp: Math.round(gearXp * 0.88),
+          isGear: true,
+          isTool: true,
+          inputs: [
+            { id: `ore_t${td.tier}`, qty: 1 },
+            { id: `log_t${td.tier}`, qty: 1 },
+            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
+          ],
+        });
+        recipes.push({
+          id: `tool_pan_${td.tier}`,
+          category: 'tools',
+          outId: `pan_t${td.tier}`,
+          req: td.req,
+          baseTime: 2.0 + td.tier * 0.24,
+          xp: Math.round(gearXp * 0.90),
+          isGear: true,
+          isTool: true,
+          inputs: [
+            { id: `ore_t${td.tier}`, qty: 2 },
+            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
+          ],
+        });
+      } else if (cat === 'cooking') {
+        recipes.push({
+          id: `cook_fish_${td.tier}`,
+          category: 'cooking',
+          speedStat: 'INT',
+          outId: `food_t${td.tier}`,
+          req: td.req,
+          baseTime: 1.8 + td.tier * 0.18,
+          xp: cookXp,
+          isGear: false,
+          inputs: [{ id: `raw_fish_t${td.tier}`, qty: 1 }],
+        });
+        recipes.push({
+          id: `cook_meal_${td.tier}`,
+          category: 'cooking',
+          speedStat: 'INT',
+          outId: `meal_t${td.tier}`,
+          req: td.req,
+          baseTime: 1.9 + td.tier * 0.18,
+          xp: Math.round(cookXp * 1.15),
+          isGear: false,
+          inputs: [{ id: `crop_t${td.tier}`, qty: 1 }],
+        });
+      }
+    }
+
+    // Swappable Utility Ring recipes under Melee / Smithing (Jewelcrafting)!
+    if (cat === 'melee') {
+      for (const r of DH.Data.UTILITY_RINGS) {
+        const t = r.tier || 1;
+        const td = DH.Data.TIERS[t - 1] || DH.Data.TIERS[0];
+        recipes.push({
+          id: `smith_${r.id}`,
+          category: 'melee',
+          speedStat: 'STR',
+          outId: r.id,
+          req: r.req || td.req,
+          baseTime: 2.2 + t * 0.25,
+          xp: DH.Balance.getTierArtisanXp(t, 1.05),
+          isGear: true,
+          inputs: [
+            { id: `ore_t${t}`, qty: 2 },
+            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : [{ id: 'rune_essence', qty: 2 }]),
+          ],
+        });
+      }
+    }
+
+    return recipes;
+  }
+
+  function getApothecaryRecipes() {
+    return DH.Data.POTIONS.map((p) => ({
+      id: `brew_${p.id}`,
+      category: 'alchemy',
+      speedStat: 'INT',
+      outId: p.id,
+      req: p.artisanReq || 1,
+      baseTime: p.baseTime || 2.4,
+      xp: DH.Balance.getTierArtisanXp(p.herbTier || 1, 0.85),
+      isGear: false,
+      inputs: [
+        { id: 'empty_vial', qty: 1 },
+        { id: `herb_t${p.herbTier || 1}`, qty: 1 },
+        ...(p.rareMat ? [{ id: p.rareMat, qty: 1 }] : []),
+      ],
+    }));
+  }
+
+  function findTownRecipe(recipeId) {
+    for (const cat of ['melee', 'ranged', 'arrows', 'tools', 'magic', 'runes', 'cooking']) {
+      const found = getTownCraftRecipes(cat).find((r) => r.id === recipeId);
+      if (found) return found;
+    }
+    return getApothecaryRecipes().find((r) => r.id === recipeId) || null;
+  }
+
+  function isSoldByMerchant(itemId) {
+    return DH.State.getDynamicMerchantStock().some((e) => e.id === itemId);
+  }
+
+  function getQuickBuyCost(itemId, qty = 1) {
+    const item = DH.Data.ITEMS[itemId];
+    if (!item || qty <= 0) return 0;
+    const markup = (DH.Balance.economy && DH.Balance.economy.quickBuyMarkup) || 1.20;
+    return Math.ceil((item.price || 0) * qty * markup);
+  }
+
+  function buyMissingMaterial(itemId, qty = 1) {
+    const state = DH.State.get();
+    const item = DH.Data.ITEMS[itemId];
+    if (!item || qty <= 0 || !isSoldByMerchant(itemId)) return false;
+    const cost = getQuickBuyCost(itemId, qty);
+    if (state.gold < cost) {
+      DH.UI.toast(`Need ${DH.UI.formatMoneyText(cost)} (have ${DH.UI.formatMoneyText(state.gold)}).`, 'danger');
+      return false;
+    }
+    const markupPct = Math.round((((DH.Balance.economy && DH.Balance.economy.quickBuyMarkup) || 1.20) - 1) * 100);
+    state.gold -= cost;
+    DH.State.addBankItem(itemId, qty);
+    DH.UI.toast(`🪙 Quick-bought ${qty}× ${item.name} for ${DH.UI.formatMoneyText(cost)} (+${markupPct}% fee)`, 'gold');
+    DH.State.save();
+    return true;
+  }
+
+  function getMissingMaterialsInfo(recipe) {
+    const state = DH.State.get();
+    const markup = (DH.Balance.economy && DH.Balance.economy.quickBuyMarkup) || 1.20;
+    const markupPct = Math.round((markup - 1) * 100);
+    const rows = [];
+    let missingCount = 0;
+    let hasBuyableMissing = false;
+    let allBuyable = true;
+    let totalBuyCost = 0;
+
+    for (const inp of (recipe && recipe.inputs) || []) {
+      const item = DH.Data.ITEMS[inp.id];
+      const have = state.bank[inp.id] || 0;
+      const need = inp.qty;
+      const missing = Math.max(0, need - have);
+      const soldByMerchant = isSoldByMerchant(inp.id);
+      const buyCost = missing > 0 && soldByMerchant ? getQuickBuyCost(inp.id, missing) : 0;
+      if (missing > 0) {
+        missingCount += 1;
+        if (soldByMerchant) {
+          hasBuyableMissing = true;
+          totalBuyCost += buyCost;
+        } else {
+          allBuyable = false;
+        }
+      }
+      rows.push({
+        id: inp.id,
+        item,
+        have,
+        need,
+        missing,
+        soldByMerchant,
+        buyCost,
+        canAfford: state.gold >= buyCost,
+      });
+    }
+
+    return {
+      rows,
+      allHave: missingCount === 0,
+      missingCount,
+      hasBuyableMissing,
+      allBuyable: missingCount > 0 && allBuyable,
+      totalBuyCost,
+      markupPct,
+      canAffordAll: state.gold >= totalBuyCost,
+    };
+  }
+
+  function buyMissingAndCraft(recipeId) {
+    const state = DH.State.get();
+    const recipe = findTownRecipe(recipeId);
+    if (!recipe) return false;
+    const artLvl = DH.State.getSkillLevel('artisan');
+    if (artLvl < recipe.req) {
+      DH.UI.toast(`Requires Artisan Lv.${recipe.req} (You: ${artLvl})!`, 'danger');
+      return false;
+    }
+    const info = getMissingMaterialsInfo(recipe);
+    if (info.allHave) {
+      startTownCraft(recipeId);
+      return true;
+    }
+    if (!info.allBuyable) {
+      DH.UI.toast('Some missing materials must be gathered or looted in the Dungeon.', 'danger');
+      return false;
+    }
+    if (state.gold < info.totalBuyCost) {
+      DH.UI.toast(`Need ${DH.UI.formatMoneyText(info.totalBuyCost)} (have ${DH.UI.formatMoneyText(state.gold)}).`, 'danger');
+      return false;
+    }
+
+    state.gold -= info.totalBuyCost;
+    for (const r of info.rows) {
+      if (r.missing > 0) DH.State.addBankItem(r.id, r.missing);
+    }
+    DH.UI.toast(`🪙 Quick-bought missing materials for ${DH.UI.formatMoneyText(info.totalBuyCost)} (+${info.markupPct}% fee)!`, 'gold');
+    DH.State.save();
+    startTownCraft(recipeId);
+    return true;
+  }
+
+  function hasRecipeInputs(recipe) {
+    const bank = DH.State.get().bank;
+    return recipe.inputs.every((inp) => (bank[inp.id] || 0) >= inp.qty);
+  }
+
+  function startTownCraft(recipeId) {
+    const state = DH.State.get();
+    const recipe = findTownRecipe(recipeId);
+    if (!recipe) return;
+
+    const artLvl = DH.State.getSkillLevel('artisan');
+    if (artLvl < recipe.req) {
+      DH.UI.toast(`Requires Artisan Lv.${recipe.req} (You: ${artLvl})!`, 'danger');
+      return;
+    }
+    if (!hasRecipeInputs(recipe)) {
+      DH.UI.toast('Missing materials in Stash! Buy base mats from the Merchant or gather in Dungeon.', 'danger');
+      return;
+    }
+
+    const cb = DH.State.getCraftBonuses(recipe);
+    const finalTime = DH.State.getActionTime(recipe.baseTime, cb.speed);
+    const outItem = DH.Data.ITEMS[recipe.outId];
+    const batchQty = recipe.outQty || 1;
+
+    state.townAction = {
+      recipeId: recipe.id,
+      name: `${batchQty > 1 ? batchQty + '× ' : ''}${outItem ? outItem.name : recipe.outId}`,
+      icon: outItem ? outItem.icon : '🔨',
+      progress: 0,
+      duration: finalTime,
+    };
+  }
+
+  function cancelTownCraft() {
+    DH.State.get().townAction = null;
+  }
+
+  function tickTownAction(dt) {
+    const state = DH.State.get();
+    if (!state.townAction) return false;
+    const recipe = findTownRecipe(state.townAction.recipeId);
+    if (!recipe || !hasRecipeInputs(recipe)) {
+      state.townAction = null;
+      return true;
+    }
+
+    state.townAction.progress += dt;
+    if (state.townAction.progress >= state.townAction.duration) {
+      const b = DH.State.getStatBonuses();
+      const cb = DH.State.getCraftBonuses(recipe);
+      // INT Save Materials chance (+ Artisan Toolbelt bonus)!
+      const savedMats = Math.random() < cb.saveMat;
+      if (!savedMats) {
+        for (const inp of recipe.inputs) {
+          DH.State.removeBankItem(inp.id, inp.qty);
+        }
+      }
+
+      // PER Extra Output (2x items) chance — consumables (food, potions & batch ammo/runes) only, never equipment!
+      const baseQty = recipe.outQty || 1;
+      const extraOut = !recipe.isGear && Math.random() < b.extraOutputChance;
+      const outQty = extraOut ? baseQty * 2 : baseQty;
+      DH.State.addBankItem(recipe.outId, outQty);
+
+      // ATK Masterwork (+15% stats) & STR Bonus Power on crafted gear!
+      let mwMsg = '';
+      if (recipe.isGear) {
+        if (!recipe.isTool && b.craftGearPowerBonus > 0) {
+          state.craftPowerBonus[recipe.outId] = Math.max(
+            state.craftPowerBonus[recipe.outId] || 0,
+            b.craftGearPowerBonus
+          );
+        }
+        if (Math.random() < cb.masterwork) {
+          state.masterwork[recipe.outId] = true;
+          state.records.masterworksForged += 1;
+          mwMsg = ' ★MASTERWORK (+15%)!';
+        }
+      }
+
+      state.records.itemsCrafted += outQty;
+      DH.State.addSkillXp('artisan', recipe.xp);
+      const outItem = DH.Data.ITEMS[recipe.outId];
+      DH.UI.toast(
+        `${outItem.icon} Crafted ${outQty}× ${outItem.name}${mwMsg}${savedMats ? ' [INT Saved Mats!]' : ''}${extraOut ? ' [PER 2×!]' : ''}`,
+        mwMsg ? 'gold' : 'success'
+      );
+
+      // Keep crafting next item if materials remain, else finish cleanly
+      if (hasRecipeInputs(recipe)) {
+        startTownCraft(recipe.id);
+      } else {
+        state.townAction = null;
+      }
+      DH.State.save();
+      if (DH.UI && DH.UI.render) DH.UI.render();
+    }
+    return true;
+  }
+
+  // ==========================================================================
+  // CAMP GARDEN (REAL-TIME DUNGEON SEED FARMING: 1..4 PLOTS + 1 TREE PATCH)
+  // ==========================================================================
+  function ensureGardenState() {
+    const state = DH.State.get();
+    if (!state.garden) {
+      state.garden = {
+        unlockedPlots: 1,
+        treeUnlocked: false,
+        wellTier: 0,
+        scarecrowTier: 0,
+        compost: { compost_1: 2, compost_2: 0, compost_3: 0 },
+        selectedCompost: 'none',
+        plots: [null, null, null, null],
+        treePlot: null,
+      };
+    }
+    if (!state.garden.compost) state.garden.compost = { compost_1: 0, compost_2: 0, compost_3: 0 };
+    return state.garden;
+  }
+
+  function getGardenGrowSec(seed) {
+    const g = ensureGardenState();
+    const wellDef = DH.Data.GARDEN_WELL_TIERS[g.wellTier || 0] || DH.Data.GARDEN_WELL_TIERS[0];
+    const base = (seed && seed.growSec) || 60;
+    return Math.max(15, Math.round(base * (1 - (wellDef.speedCut || 0))));
+  }
+
+  function upgradeGardenWell() {
+    const state = DH.State.get();
+    const g = ensureGardenState();
+    const nextTier = (g.wellTier || 0) + 1;
+    const def = DH.Data.GARDEN_WELL_TIERS[nextTier];
+    if (!def) return false;
+    if (state.gold < def.cost) {
+      DH.UI.toast(`Need ${DH.UI.formatMoneyText(def.cost)} for ${def.name}!`, 'danger');
+      return false;
+    }
+    state.gold -= def.cost;
+    g.wellTier = nextTier;
+    DH.UI.toast(`⛲ Upgraded to ${def.name} (${def.desc})`, 'gold');
+    DH.State.save();
+    return true;
+  }
+
+  function upgradeGardenScarecrow() {
+    const state = DH.State.get();
+    const g = ensureGardenState();
+    const nextTier = (g.scarecrowTier || 0) + 1;
+    const def = DH.Data.GARDEN_SCARECROW_TIERS[nextTier];
+    if (!def) return false;
+    if (state.gold < def.cost) {
+      DH.UI.toast(`Need ${DH.UI.formatMoneyText(def.cost)} for ${def.name}!`, 'danger');
+      return false;
+    }
+    state.gold -= def.cost;
+    g.scarecrowTier = nextTier;
+    DH.UI.toast(`🎃 Built ${def.name} (${def.desc})`, 'gold');
+    DH.State.save();
+    return true;
+  }
+
+  function getOrganicCountInStash() {
+    const bank = DH.State.get().bank || {};
+    let total = 0;
+    for (const id of Object.keys(bank)) {
+      if ((id.startsWith('herb_t') || id.startsWith('crop_t')) && bank[id] > 0) {
+        total += bank[id];
+      }
+    }
+    return total;
+  }
+
+  function makeCompost(compostId) {
+    const state = DH.State.get();
+    const g = ensureGardenState();
+    const def = DH.Data.COMPOST_DEFS.find((c) => c.id === compostId);
+    if (!def) return false;
+    let need = def.matQty;
+    if (getOrganicCountInStash() < need) {
+      DH.UI.toast(`Need ${need} Herbs or Crops in Stash to make ${def.name}!`, 'danger');
+      return false;
+    }
+    // Consume lowest-tier herbs/crops first
+    const organicIds = Object.keys(state.bank)
+      .filter((id) => (id.startsWith('herb_t') || id.startsWith('crop_t')) && state.bank[id] > 0)
+      .sort((a, b) => ((DH.Data.ITEMS[a] && DH.Data.ITEMS[a].tier) || 1) - ((DH.Data.ITEMS[b] && DH.Data.ITEMS[b].tier) || 1));
+    for (const id of organicIds) {
+      if (need <= 0) break;
+      const take = Math.min(state.bank[id], need);
+      DH.State.removeBankItem(id, take);
+      need -= take;
+    }
+    g.compost[compostId] = (g.compost[compostId] || 0) + 1;
+    DH.UI.toast(`${def.icon} Composted 1× ${def.name} (${def.desc})`, 'success');
+    DH.State.save();
+    return true;
+  }
+
+  function unlockGardenPlot() {
+    const state = DH.State.get();
+    const g = ensureGardenState();
+    if (g.unlockedPlots >= 4) return false;
+    const cost = DH.Data.GARDEN_PLOT_COSTS[g.unlockedPlots] || 500;
+    if (state.gold < cost) {
+      DH.UI.toast(`Need ${DH.UI.formatMoneyText(cost)} to unlock Plot ${g.unlockedPlots + 1}!`, 'danger');
+      return false;
+    }
+    state.gold -= cost;
+    g.unlockedPlots += 1;
+    DH.UI.toast(`🌱 Unlocked Garden Plot ${g.unlockedPlots}/4!`, 'gold');
+    DH.State.save();
+    return true;
+  }
+
+  function unlockTreePatch() {
+    const state = DH.State.get();
+    const g = ensureGardenState();
+    if (g.treeUnlocked) return false;
+    const cost = DH.Data.GARDEN_TREE_COST || 250;
+    if (state.gold < cost) {
+      DH.UI.toast(`Need ${DH.UI.formatMoneyText(cost)} to unlock the Tree Patch!`, 'danger');
+      return false;
+    }
+    state.gold -= cost;
+    g.treeUnlocked = true;
+    DH.UI.toast(`🌳 Unlocked the Camp Tree Patch!`, 'gold');
+    DH.State.save();
+    return true;
+  }
+
+  function plantGardenSeed(plotKey, seedId, compostId) {
+    const state = DH.State.get();
+    const g = ensureGardenState();
+    const seed = DH.Data.ITEMS[seedId];
+    if (!seed || seed.category !== 'seed') return false;
+    if ((state.bank[seedId] || 0) < 1) {
+      DH.UI.toast('No seeds left in Stash! Forage or fight in Dungeons for seeds.', 'danger');
+      return false;
+    }
+
+    const gatherLvl = DH.State.getSkillLevel('gathering');
+    if (gatherLvl < (seed.req || 1)) {
+      DH.UI.toast(`Requires Gathering Lv.${seed.req} to plant ${seed.name}!`, 'danger');
+      return false;
+    }
+
+    let appliedCompost = null;
+    const chosenCompost = compostId !== undefined ? compostId : g.selectedCompost;
+    if (chosenCompost && chosenCompost !== 'none' && (g.compost[chosenCompost] || 0) > 0) {
+      appliedCompost = chosenCompost;
+    }
+
+    const now = Date.now();
+    const growSec = getGardenGrowSec(seed);
+    const readyAt = now + growSec * 1000;
+
+    if (plotKey === 'tree') {
+      if (!g.treeUnlocked || seed.seedType !== 'tree') return false;
+      if (g.treePlot) {
+        DH.UI.toast('Tree Patch already has a growing tree!', 'info');
+        return false;
+      }
+      DH.State.removeBankItem(seedId, 1);
+      if (appliedCompost) g.compost[appliedCompost] -= 1;
+      g.treePlot = { seedId, plantedAt: now, readyAt, compostId: appliedCompost };
+    } else {
+      const idx = Number(plotKey);
+      if (Number.isNaN(idx) || idx < 0 || idx >= g.unlockedPlots) return false;
+      if (seed.seedType === 'tree') {
+        DH.UI.toast('Plant Tree Acorns in the Central Tree Patch!', 'danger');
+        return false;
+      }
+      if (g.plots[idx]) {
+        DH.UI.toast(`Plot ${idx + 1} is already growing!`, 'info');
+        return false;
+      }
+      DH.State.removeBankItem(seedId, 1);
+      if (appliedCompost) g.compost[appliedCompost] -= 1;
+      g.plots[idx] = { seedId, plantedAt: now, readyAt, compostId: appliedCompost };
+    }
+
+    const cDef = appliedCompost ? DH.Data.COMPOST_DEFS.find((c) => c.id === appliedCompost) : null;
+    DH.UI.toast(`${seed.icon} Planted ${seed.name} (${growSec}s${cDef ? ` • ${cDef.icon} ${cDef.name}` : ''})!`, 'success');
+    DH.State.save();
+    return true;
+  }
+
+  function harvestGardenPlot(plotKey) {
+    const g = ensureGardenState();
+    const isTree = plotKey === 'tree';
+    const plot = isTree ? g.treePlot : g.plots[Number(plotKey)];
+    if (!plot) return false;
+    if (Date.now() < plot.readyAt) {
+      DH.UI.toast('Still growing! Check back soon or delve a floor.', 'info');
+      return false;
+    }
+    const seed = DH.Data.ITEMS[plot.seedId];
+    if (!seed) {
+      if (isTree) g.treePlot = null;
+      else g.plots[Number(plotKey)] = null;
+      DH.State.save();
+      return true;
+    }
+
+    const b = DH.State.getStatBonuses();
+    const tool = DH.State.getActiveToolForDiscipline(isTree ? 'woodcutting' : 'foraging');
+    const cDef = plot.compostId ? DH.Data.COMPOST_DEFS.find((c) => c.id === plot.compostId) : null;
+    const scDef = DH.Data.GARDEN_SCARECROW_TIERS[g.scarecrowTier || 0] || DH.Data.GARDEN_SCARECROW_TIERS[0];
+    const mult = (b.gatherYieldMult || 1) + (tool.yieldBonus || 0) + (cDef ? cDef.yieldBonus : 0) + (scDef.yieldBonus || 0);
+    const qty = Math.max(seed.baseYield || 3, Math.round((seed.baseYield || 4) * mult));
+    DH.State.addBankItem(seed.yieldId, qty);
+    DH.State.addSkillXp('gathering', seed.xp || 35);
+
+    if (isTree) g.treePlot = null;
+    else g.plots[Number(plotKey)] = null;
+
+    const out = DH.Data.ITEMS[seed.yieldId];
+    DH.UI.toast(`🌾 Harvested ${qty}× ${out ? out.name : seed.yieldId} → Stash!`, 'gold');
+    DH.State.save();
+    return true;
+  }
+
+  function harvestAllGarden() {
+    const g = ensureGardenState();
+    const now = Date.now();
+    let count = 0;
+    for (let i = 0; i < g.unlockedPlots; i++) {
+      if (g.plots[i] && now >= g.plots[i].readyAt) {
+        if (harvestGardenPlot(i)) count += 1;
+      }
+    }
+    if (g.treeUnlocked && g.treePlot && now >= g.treePlot.readyAt) {
+      if (harvestGardenPlot('tree')) count += 1;
+    }
+    return count > 0;
+  }
+
+  // ==========================================================================
+  // DUNGEON SMUGGLER & HOME ROOM CRAFTING
+  // ==========================================================================
+  function getSmugglerStock(run) {
+    const tier = DH.Generator.getTierForLevel(run.dungeonLevel, false);
+    const nextTier = Math.min(DH.Data.TIERS.length, tier + 1);
+    return [
+      { id: `food_t${tier}`, qty: 1 },
+      { id: `food_t${nextTier}`, qty: 1 },
+      { id: 'heal_pot_1', qty: 1 },
+      { id: 'pot_mana', qty: 1 },
+      { id: 'law_rune', qty: 5 },
+      { id: `runes_t${tier}`, qty: 20 },
+      { id: `arrows_t${tier}`, qty: 20 },
+      { id: `ore_t${tier}`, qty: 1 },
+      { id: `log_t${tier}`, qty: 1 },
+      { id: 'pot_combat', qty: 1 },
+      { id: 'pot_gatherer', qty: 1 },
+      { id: 'pot_artisan', qty: 1 },
+    ];
+  }
+
+  function buyFromSmuggler(itemId, qty = 1) {
+    const run = DH.State.get().run;
+    if (!run) return;
+    const item = DH.Data.ITEMS[itemId];
+    if (!item) return;
+    const cost = Math.round(item.price * qty);
+    if (run.coins < cost) {
+      DH.UI.toast(`Need ${DH.UI.formatMoneyText(cost)} (have ${DH.UI.formatMoneyText(run.coins)}).`, 'danger');
+      return;
+    }
+    run.coins -= cost;
+    addBagItem(run, itemId, qty);
+    DH.UI.toast(`🛒 Bought ${qty}× ${item.name} from Dungeon Peddler`, 'success');
+    DH.State.save();
+  }
+
+  function sellToSmuggler(itemId) {
+    const run = DH.State.get().run;
+    if (!run) return;
+    const item = DH.Data.ITEMS[itemId];
+    if (!item || !removeBagItem(run, itemId, 1)) return;
+    const refund = Math.max(8, Math.round((item.price || 20) * DH.Balance.economy.smugglerSellRatio));
+    run.coins += refund;
+    DH.UI.toast(`🪙 Sold ${item.name} for ${DH.UI.formatMoneyText(refund)}`, 'gold');
+    DH.State.save();
+  }
+
+  function craftAtHome(recipeType, tierOrId) {
+    const state = DH.State.get();
+    const run = state.run;
+    if (!run) return;
+    const b = DH.State.getStatBonuses();
+    const saveMat = Math.random() < b.saveMatChance;
+    const extraOut = Math.random() < b.extraOutputChance ? 2 : 1;
+    const artLvl = DH.State.getEffectiveSkillLevel('artisan');
+
+    if (recipeType === 'cook') {
+      const t = tierOrId;
+      const rawId = `raw_fish_t${t}`;
+      const tierDef = DH.Data.TIERS[t - 1];
+      if (artLvl < Math.max(1, tierDef.req - 5)) {
+        DH.UI.toast(`Requires Artisan Lv.${Math.max(1, tierDef.req - 5)}`, 'danger');
+        return;
+      }
+      if (!(run.bag[rawId] > 0)) return;
+      if (!saveMat) removeBagItem(run, rawId, 1);
+      addBagItem(run, `food_t${t}`, extraOut);
+      const xp = DH.Balance.getTierArtisanXp(t, DH.Balance.xp.cookXpMult);
+      DH.State.addSkillXp('artisan', xp);
+      DH.UI.toast(`🍖 Cooked ${extraOut}× ${tierDef.fish} (+${xp} Artisan XP)${saveMat ? ' [Saved!]' : ''}`, 'success');
+    } else if (recipeType === 'smith_wep' || recipeType === 'smith_arm') {
+      const t = tierOrId;
+      const oreId = `ore_t${t}`;
+      const tierDef = DH.Data.TIERS[t - 1];
+      if (artLvl < Math.max(1, tierDef.req - 5)) {
+        DH.UI.toast(`Requires Artisan Lv.${Math.max(1, tierDef.req - 5)}`, 'danger');
+        return;
+      }
+      if ((run.bag[oreId] || 0) < 2) return;
+      removeBagItem(run, oreId, saveMat ? 1 : 2);
+      const outId = recipeType === 'smith_wep' ? `melee_wep_t${t}` : `melee_arm_t${t}`;
+      addBagItem(run, outId, 1);
+      if (b.craftGearPowerBonus > 0) {
+        state.craftPowerBonus[outId] = Math.max(state.craftPowerBonus[outId] || 0, b.craftGearPowerBonus);
+      }
+      let mw = '';
+      if (Math.random() < b.masterworkChance) {
+        state.masterwork[outId] = true;
+        mw = ' ★MASTERWORK!';
+      }
+      const xp = DH.Balance.getTierArtisanXp(t, 1.0);
+      DH.State.addSkillXp('artisan', xp);
+      DH.UI.toast(`🔨 Forged ${DH.Data.ITEMS[outId].name}${mw} (+${xp} Artisan XP)!`, mw ? 'gold' : 'success');
+    } else if (recipeType === 'fletch_bow' || recipeType === 'craft_staff') {
+      const t = tierOrId;
+      const logId = `log_t${t}`;
+      const tierDef = DH.Data.TIERS[t - 1];
+      if (artLvl < Math.max(1, tierDef.req - 5)) {
+        DH.UI.toast(`Requires Artisan Lv.${Math.max(1, tierDef.req - 5)}`, 'danger');
+        return;
+      }
+      if ((run.bag[logId] || 0) < 2) return;
+      removeBagItem(run, logId, saveMat ? 1 : 2);
+      const outId = recipeType === 'fletch_bow' ? `ranged_wep_t${t}` : `magic_wep_t${t}`;
+      addBagItem(run, outId, 1);
+      let mw = '';
+      if (Math.random() < b.masterworkChance) {
+        state.masterwork[outId] = true;
+        mw = ' ★MASTERWORK!';
+      }
+      const xp = DH.Balance.getTierArtisanXp(t, 1.0);
+      DH.State.addSkillXp('artisan', xp);
+      DH.UI.toast(`🏹 Crafted ${DH.Data.ITEMS[outId].name}${mw} (+${xp} Artisan XP)!`, mw ? 'gold' : 'success');
+    } else if (recipeType === 'brew_pot') {
+      const potId = tierOrId;
+      const herbKey = Object.keys(run.bag).find((id) => id.startsWith('herb_t') && run.bag[id] > 0);
+      if (!herbKey) {
+        DH.UI.toast('Need any Herb in bag to brew!', 'danger');
+        return;
+      }
+      if (!saveMat) removeBagItem(run, herbKey, 1);
+      addBagItem(run, potId, extraOut);
+      const herbTier = Number(herbKey.replace('herb_t', '')) || 1;
+      const xp = DH.Balance.getTierArtisanXp(herbTier, 0.85);
+      DH.State.addSkillXp('artisan', xp);
+      DH.UI.toast(`🧪 Brewed ${extraOut}× ${DH.Data.ITEMS[potId].name} (+${xp} Artisan XP)!`, 'success');
+    } else if (recipeType === 'summon') {
+      const compDef = DH.Data.COMPLEXITIES.find((c) => c.level === run.complexity);
+      if (!compDef || !compDef.hasSummoning) {
+        DH.UI.toast('Summoning Obelisk is active on High Complexity (C6)!', 'danger');
+        return;
+      }
+      if (run.coins < 150) {
+        DH.UI.toast(`Requires ${DH.UI.formatMoneyText(150)}.`, 'danger');
+        return;
+      }
+      run.coins -= 150;
+      run.familiar = tierOrId;
+      DH.Combat.getPlayerStats(run);
+      DH.UI.toast(`✨ Summoned ${tierOrId.toUpperCase()} familiar for this floor!`, 'gold');
+    }
+    DH.State.save();
+  }
+
+  // ==========================================================================
+  // END-OF-FLOOR XP & 20% TOKEN REWARDS + BANK EXTRACTION
+  // ==========================================================================
+  function calculateFloorRewards(run) {
+    const state = DH.State.get();
+    const sizeDef = DH.Data.SIZES[run.size];
+    const compDef = DH.Data.COMPLEXITIES.find((c) => c.level === run.complexity) || DH.Data.COMPLEXITIES[5];
+
+    const bx = DH.Balance.xp;
+    const floorNum = run.floor;
+    const prestigeBase = Math.max(1, state.prestige || DH.State.getCompletedFloorCount() + 1);
+    const targetLv = Math.min(119, Math.max(2, floorNum * 2));
+    const stepXp = DH.Data.xpForLevel(targetLv) - DH.Data.xpForLevel(targetLv - 1);
+    const minFloorXp = bx.floorBaseMinXp + (run.floor - 1) * (bx.floorBasePerFloor || 0);
+    const baseXp = Math.round(
+      Math.max(minFloorXp, stepXp * bx.floorStepFactor) *
+      (bx.prestigeBaseFactor + Math.min(prestigeBase, 60) * bx.prestigePerFloor)
+    );
+
+    const sizeMultPct = sizeDef.xpBonusPct;
+    const compModPct = compDef.xpModPct;
+
+    const allRooms = Object.values(run.map.rooms);
+    const bonusRooms = allRooms.filter((r) => !r.isCritPath);
+    const bonusExplored = bonusRooms.filter((r) => r.explored).length;
+    const bonusRatio = bonusRooms.length > 0 ? bonusExplored / bonusRooms.length : 1;
+    const bonusRoomsPct = Math.round(bonusRatio * bx.maxBonusRoomsPct);
+
+    const clearRatio = run.map.totalMonsters > 0 ? Math.min(1, run.kills / run.map.totalMonsters) : 1;
+    const levelModPct = Math.round(clearRatio * bx.maxMonstersClearedPct);
+
+    const partyBonusPct = (run.partySize - 1) * 5;
+    const deathPenaltyPct = -Math.min(bx.deathPenaltyMaxPct, run.deaths * bx.deathPenaltyPerDeathPct);
+    const auraPct = state.rewards.eldervale_aura ? 10 : 0;
+    const capePct = state.rewards.dg_cape ? 15 : 0;
+
+    const afterSize = baseXp * (1 + sizeMultPct / 100);
+    const afterComp = afterSize * (1 + compModPct / 100);
+    const modSum = 1 + (bonusRoomsPct + levelModPct + partyBonusPct + deathPenaltyPct + auraPct + capePct) / 100;
+    const finalXp = Math.max(50, Math.round(afterComp * Math.max(0.25, modSum)));
+    const tokens = Math.max(10, Math.round(finalXp * bx.tokenRatioOfXp));
+
+    return {
+      floor: floorNum,
+      dungeonLevel: run.dungeonLevel,
+      themeName: DH.Data.getThemeForFloor(floorNum).name,
+      sizeName: sizeDef.name,
+      complexity: run.complexity,
+      baseXp,
+      sizeMultPct,
+      compModPct,
+      bonusExplored,
+      bonusTotal: bonusRooms.length,
+      bonusRoomsPct,
+      kills: run.kills,
+      totalMonsters: run.map.totalMonsters,
+      levelModPct,
+      partyBonusPct,
+      deaths: run.deaths,
+      deathPenaltyPct,
+      auraPct,
+      capePct,
+      finalXp,
+      tokens,
+      durationSec: Math.max(1, Math.round((Date.now() - run.startedAt) / 1000)),
+    };
+  }
+
+  function finishFloor() {
+    const state = DH.State.get();
+    const run = state.run;
+    if (!run || !run.bossDefeated) return null;
+
+    const summary = calculateFloorRewards(run);
+    const extracted = extractRunToBank(run, true);
+    summary.bankedCount = extracted.bankedCount;
+    summary.goldGained = extracted.goldGained;
+    run.summary = summary;
+
+    DH.State.addSkillXp('dungeoneering', summary.finalXp);
+    state.tokens += summary.tokens;
+    state.completedFloors[run.floor] = true;
+    state.records.floorsCleared += 1;
+    state.records.totalXpEarned += summary.finalXp;
+    state.records.totalTokensEarned += summary.tokens;
+    DH.State.recomputeUnlockedFloors();
+
+    // Progressive Complexity Unlock (C1 -> C2 -> C3 -> C4 -> C5 -> C6)
+    if (run.complexity >= (state.maxComplexityUnlocked || 1) && (state.maxComplexityUnlocked || 1) < 6) {
+      state.maxComplexityUnlocked = (state.maxComplexityUnlocked || 1) + 1;
+      state.setup.complexity = state.maxComplexityUnlocked;
+      const unlockedDef = DH.Data.COMPLEXITIES.find((c) => c.level === state.maxComplexityUnlocked);
+      summary.unlockedComplexity = unlockedDef || null;
+      if (unlockedDef) {
+        DH.UI.toast(`🔓 Unlocked ${unlockedDef.name}!`, 'gold');
+      }
+    }
+
+    if (run.floor < 60 && DH.State.isFloorUnlocked(run.floor + 1)) {
+      state.setup.floor = run.floor + 1;
+      state.setup.selectedTheme = DH.Data.getThemeForFloor(state.setup.floor).id;
+    }
+
+    DH.State.save();
+    return summary;
+  }
+
+  function exitToTown(abandon = false) {
+    const state = DH.State.get();
+    if (state.run && abandon && !state.run.summary) {
+      const ex = extractRunToBank(state.run, false);
+      DH.UI.toast(`📦 Extracted ${ex.bankedCount} items & ${DH.UI.formatMoneyText(ex.goldGained)} to Stash!`, 'gold');
+    }
+    state.run = null;
+    const theme = DH.Data.getThemeForFloor(state.setup.floor);
+    document.body.setAttribute('data-theme', theme.id);
+    DH.State.save();
+  }
+
+  function upgradeRingClass(classId) {
+    const state = DH.State.get();
+    const def = DH.Data.RING_CLASSES.find((c) => c.id === classId);
+    if (!def) return;
+    const cur = state.ringTiers[classId] || 0;
+    if (cur >= def.maxTier) return;
+    const cost = DH.State.getRingUpgradeCost(classId);
+    if (state.tokens < cost) {
+      DH.UI.toast(`Need ${cost.toLocaleString()} Tokens.`, 'danger');
+      return;
+    }
+    state.tokens -= cost;
+    state.ringTiers[classId] = cur + 1;
+    state.ringActiveClass = classId;
+    DH.UI.toast(`🔮 Upgraded Eldervale Relic: ${def.name} Tier ${cur + 1}!`, 'gold');
+    DH.State.save();
+  }
+
+  function grantTestStash() {
+    const state = DH.State.get();
+    const kit = [
+      ['melee_wep_t1', 1],
+      ['ranged_wep_t1', 1],
+      ['magic_wep_t1', 1],
+      ['melee_arm_t1', 1],
+      ['ranged_arm_t1', 1],
+      ['magic_arm_t1', 1],
+      ['head_t1', 2],
+      ['legs_t1', 2],
+      ['shield_t1', 2],
+      ['gloves_t1', 2],
+      ['boots_t1', 2],
+      ['cape_t1', 2],
+      ['neck_t1', 2],
+      ['pickaxe_t1', 1],
+      ['hatchet_t1', 1],
+      ['rod_t1', 1],
+      ['sickle_t1', 1],
+      ['hammer_t1', 1],
+      ['knife_t1', 1],
+      ['pan_t1', 1],
+      ['ring_crit_t1', 1],
+      ['ring_wealth_t1', 1],
+      ['ring_gather_t1', 1],
+      ['ring_artisan_t1', 1],
+      ['ring_ward_t1', 1],
+      ['melee_1h_t1', 1],
+      ['ranged_1h_t1', 1],
+      ['ranged_head_t1', 1],
+      ['ranged_legs_t1', 1],
+      ['ranged_off_t1', 1],
+      ['magic_1h_t1', 1],
+      ['magic_head_t1', 1],
+      ['magic_legs_t1', 1],
+      ['magic_off_t1', 1],
+      ['ore_t1', 8],
+      ['log_t1', 8],
+      ['arrows_t1', 60],
+      ['runes_t1', 60],
+      ['law_rune', 25],
+      ['heal_pot_1', 10],
+      ['pot_mana', 5],
+      ['food_t1', 10],
+    ];
+    for (const [id, qty] of kit) {
+      DH.State.addBankItem(id, qty);
+    }
+    // Also grant enough Expedition Tokens & Exp Lv.20? Let's unlock all 3 Loadout Presets or give tokens so they can buy/test all 3!
+    state.tokens += 5000;
+    state.rewards.loadout_slot_1 = true;
+    state.rewards.loadout_slot_2 = true;
+    state.rewards.loadout_slot_3 = true;
+    if (state.activeLoadoutIndex === null) {
+      state.activeLoadoutIndex = 0;
+      syncActiveLoadoutPreset();
+    }
+    DH.UI.toast('🧪 Test Kit added to Stash (Melee/Ranged/Magic full 11-slot gear + all 3 Loadouts unlocked + 5,000 Tokens)!', 'gold');
+    DH.State.save();
+  }
+
+  function buyMarmarosReward(rewardId) {
+    const state = DH.State.get();
+    const def = DH.Data.MARMAROS_REWARDS.find((r) => r.id === rewardId);
+    if (!def || state.rewards[rewardId]) return;
+    const dgLvl = DH.State.getSkillLevel('dungeoneering');
+    if (dgLvl < def.reqDg) {
+      DH.UI.toast(`Requires Expedition Lv.${def.reqDg}!`, 'danger');
+      return;
+    }
+    if (state.tokens < def.cost) {
+      DH.UI.toast(`Need ${def.cost.toLocaleString()} Tokens!`, 'danger');
+      return;
+    }
+    state.tokens -= def.cost;
+    state.rewards[rewardId] = true;
+    if (rewardId === 'loadout_slot_1' && state.activeLoadoutIndex === null) {
+      state.activeLoadoutIndex = 0;
+      syncActiveLoadoutPreset();
+    }
+    DH.UI.toast(`🏆 Unlocked ${def.name} from Quartermaster Orin!`, 'gold');
+    DH.State.save();
+  }
+
+  DH.Dungeon = {
+    canStartLarge,
+    startFloor,
+    claimStarterTable,
+    moveDirection,
+    fastTravelToRoom,
+    isRoomCompleted,
+    updateLastSafeRoom,
+    checkRoomAutoMap,
+    fleeToSafeRoom,
+    usePersonalGatestone,
+    useGroupGatestone,
+    teleportHome,
+    pickupLoot,
+    lootAllInRoom,
+    gatherNode,
+    tickGatherAction,
+    eatBestFood,
+    eatFood,
+    drinkPotion,
+    equipItem,
+    unequipRunSlot,
+    equipFromStash,
+    unequipToStash,
+    equipToolFromStash,
+    unequipToolToStash,
+    equipToolFromRun,
+    syncActiveLoadoutPreset,
+    switchLoadoutPreset,
+    saveLoadoutPreset,
+    applyLoadoutPreset,
+    setLoadoutPresetIcon,
+    renameLoadoutPreset,
+    packFromBank,
+    unpackToBank,
+    buyFromMarket,
+    sellFromBank,
+    activateAltarBlessing,
+    upgradeAltarBlessing,
+    getTownCraftRecipes,
+    getApothecaryRecipes,
+    isSoldByMerchant,
+    getQuickBuyCost,
+    buyMissingMaterial,
+    getMissingMaterialsInfo,
+    buyMissingAndCraft,
+    hasRecipeInputs,
+    unlockGardenPlot,
+    unlockTreePatch,
+    getGardenGrowSec,
+    upgradeGardenWell,
+    upgradeGardenScarecrow,
+    getOrganicCountInStash,
+    makeCompost,
+    plantGardenSeed,
+    harvestGardenPlot,
+    harvestAllGarden,
+    startTownCraft,
+    cancelTownCraft,
+    tickTownAction,
+    getSmugglerStock,
+    buyFromSmuggler,
+    sellToSmuggler,
+    craftAtHome,
+    calculateFloorRewards,
+    finishFloor,
+    exitToTown,
+    upgradeRingClass,
+    buyMarmarosReward,
+    grantTestStash,
+  };
+})(window.Eldervale);

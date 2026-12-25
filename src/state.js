@@ -1,0 +1,984 @@
+// ============================================================================
+// Eldervale Expedition — State v3: Three Level Systems, 5 Unbounded Stats
+// (Diminishing Returns), Unified Gathering & Artisan, Camp Stash & Loadout
+// ============================================================================
+window.Eldervale = window.Eldervale || {};
+
+(function (DH) {
+  const SAVE_KEY = 'eldervale_expedition_save_v3';
+  const LEGACY_SAVE_KEY = ['daemon', 'heim_delve_save_v2'].join('');
+  const STAT_POINTS_PER_COMBAT_LEVEL = DH.Balance.economy.statPointsPerCombatLevel;
+
+  const GEAR_SLOTS = ['head', 'cape', 'neck', 'ammo', 'weapon', 'body', 'shield', 'legs', 'gloves', 'boots', 'ring'];
+  const STAT_GEAR_SLOTS = ['head', 'cape', 'neck', 'weapon', 'body', 'shield', 'legs', 'gloves', 'boots', 'ring'];
+  const TOOL_SLOT_KEYS = ['pickaxe', 'hatchet', 'rod', 'sickle', 'hammer', 'knife', 'pan'];
+
+  function createDefaultToolbelt() {
+    return {
+      pickaxe: 'pickaxe_t1',
+      hatchet: 'hatchet_t1',
+      rod: 'rod_t1',
+      sickle: 'sickle_t1',
+      hammer: 'hammer_t1',
+      knife: 'knife_t1',
+      pan: 'pan_t1',
+    };
+  }
+
+  function createEmptyEquipment() {
+    return {
+      head: null,
+      cape: null,
+      neck: null,
+      ammo: null,
+      weapon: null,
+      body: null,
+      shield: null,
+      legs: null,
+      gloves: null,
+      boots: null,
+      ring: null,
+    };
+  }
+
+  // Safe v2 -> v3 item ID migrator (remaps old 11-tier IDs & legacy ammo IDs cleanly!)
+  function migrateItemId(id) {
+    if (!id || typeof id !== 'string') return null;
+    if (id === 'ring_of_kinship') return null; // Moved to passive Kinship Relic!
+    if (id === 'daemon_arrows') return 'arrows_t1';
+    if (id === 'elemental_rune') return 'runes_t1';
+    const m = id.match(/^(.+_t)(\d+)$/);
+    if (m) {
+      const prefix = m[1];
+      const tierNum = Number(m[2]);
+      const maxTier = DH.Data.TIERS.length; // 8
+      if (tierNum > maxTier) {
+        const mapped = tierNum >= 11 ? 8 : 7;
+        const candidate = `${prefix}${mapped}`;
+        if (DH.Data.ITEMS[candidate]) return candidate;
+      }
+    }
+    return DH.Data.ITEMS[id] ? id : null;
+  }
+
+  function migrateItemMap(mapObj) {
+    const out = {};
+    if (!mapObj || typeof mapObj !== 'object') return out;
+    for (const [rawId, qty] of Object.entries(mapObj)) {
+      const id = migrateItemId(rawId);
+      if (!id || !qty || qty <= 0) continue;
+      out[id] = (out[id] || 0) + qty;
+    }
+    return out;
+  }
+
+  function migrateBoolOrNumMap(mapObj, isNum = false) {
+    const out = {};
+    if (!mapObj || typeof mapObj !== 'object') return out;
+    for (const [rawId, val] of Object.entries(mapObj)) {
+      const id = migrateItemId(rawId);
+      if (!id || !val) continue;
+      out[id] = isNum ? Math.max(out[id] || 0, Number(val) || 0) : true;
+    }
+    return out;
+  }
+
+  function migrateEquipmentObj(eqObj) {
+    const res = createEmptyEquipment();
+    if (!eqObj || typeof eqObj !== 'object') return res;
+    for (const slot of GEAR_SLOTS) {
+      res[slot] = migrateItemId(eqObj[slot]);
+    }
+    return res;
+  }
+
+  function createInitialState() {
+    const ec = DH.Balance.economy;
+    const sv = ec.startingStatValue;
+    return {
+      version: 3,
+      createdAt: Date.now(),
+      lastSavedAt: Date.now(),
+
+      // Persistent Currencies
+      gold: ec.startingGold,
+      tokens: ec.startingTokens,
+
+      // 1. Combat Level System (strictly from killing monsters -> +3 stat points per level)
+      combat: {
+        xp: 0,
+        statPoints: ec.startingStatPoints,
+      },
+
+      // 2. The 5 Unbounded Stats (trained ONLY via combat.statPoints)
+      stats: {
+        atk: sv,
+        str: sv,
+        con: sv,
+        int: sv,
+        per: sv,
+      },
+
+      // 3. Unified Skill Levels (Gathering 1-99, Artisan 1-99, Dungeoneering 1-120)
+      skills: {
+        gathering: { xp: 0 },
+        artisan: { xp: 0 },
+        dungeoneering: { xp: 0 },
+      },
+
+      // Persistent Town Bank (store gear, food, potions, materials & dungeon reagents)
+      bank: {
+        food_t1: 8,
+        heal_pot_1: 3,
+        pot_mana: 2,
+        ore_t1: 6,
+        log_t1: 4,
+        herb_t1: 5,
+        empty_vial: 6,
+        law_rune: 12,
+      },
+
+      // Supplies pre-loaded from Bank to bring into the next Dungeon run
+      dungeonPack: {
+        food_t1: 4,
+        heal_pot_1: 2,
+      },
+
+      // Crafted Masterwork tracking (+15% stats on itemId) & STR craft power bonus
+      masterwork: {},
+      craftPowerBonus: {},
+
+      // Active Altar Blessing (from Monolith, tiered T1-T5)
+      altarBlessing: null,
+      blessingTiers: {
+        valor: 0,
+        ward: 0,
+        fortune: 0,
+        craft: 0,
+      },
+
+      // Active Timed Town Crafting Action (uses finalTime = baseTime / (1 + speedBonus))
+      townAction: null,
+
+      // Expedition Progress & Eldervale Relic
+      completedFloors: {},
+      highestFloorUnlocked: 1,
+      maxComplexityUnlocked: 1,
+      prestige: 0,
+      ringActiveClass: 'berserker',
+      ringTiers: {
+        berserker: 0,
+        sniper: 0,
+        blazer: 0,
+        tank: 0,
+        gatherer: 0,
+        artisan: 0,
+        medic: 0,
+      },
+      rewards: {},
+
+      // Active Equipped Gear Loadout (11-slot RuneScape Paperdoll — Ring slot open for Utility Rings!)
+      equipment: {
+        ...createEmptyEquipment(),
+        weapon: 'melee_wep_t1',
+        body: 'melee_arm_t1',
+        ammo: 'law_rune',
+      },
+
+      // Always-Active 7-Slot Toolbelt (4 Gathering + 3 Artisan Tools)
+      toolbelt: createDefaultToolbelt(),
+
+      // Camp Farm Plot (Real-time farming: 4 Corner Patches + 1 Central Tree + Well/Compost/Scarecrow)
+      garden: {
+        unlockedPlots: 1,
+        treeUnlocked: false,
+        wellTier: 0,
+        scarecrowTier: 0,
+        compost: { compost_1: 2, compost_2: 0, compost_3: 0 },
+        selectedCompost: 'none',
+        plots: [null, null, null, null],
+        treePlot: null,
+      },
+
+      // Auto-Eat Threshold (fraction of Max HP, e.g. 0.35 = auto-eat below 35% HP; 0 = off)
+      autoEatThreshold: 0.35,
+
+      // Persistent User Settings (Display, Audio & UI Preferences)
+      settings: {
+        themeMode: 'night', // 'night' | 'day'
+        soundVolume: 60,
+        musicVolume: 40,
+        muted: false,
+        showSplats: true,
+      },
+
+      // Saved Loadout Presets (3 slots unlocked via Marmaros Trader)
+      loadouts: [null, null, null],
+      activeLoadoutIndex: null,
+
+      // Dungeon Launch Configuration (in Base Camp)
+      setup: {
+        floor: 1,
+        size: 'small',
+        complexity: 1,
+        partySize: 1,
+        selectedTheme: 'frozen',
+        safeFarmLevel: null, // null = auto-matches Combat Level; number = lower Safe Farm Level
+      },
+
+      // UI Navigation State
+      ui: {
+        townTab: 'townhall', // townhall | altar | crafter | apothecary | bank | market | stats
+        craftCategory: 'smithing', // smithing | woodworking | tools | cooking
+        stashFilter: 'all',
+        swapFilter: 'all',
+        sellFilter: 'all',
+        runTab: 'room', // room | map | bag | stats | info
+        homeSubTab: 'table', // table | smuggler | craft | guide
+        revolution: true,
+        mapExpanded: true,
+      },
+
+      // Active Dungeon Run (null when in Town)
+      run: null,
+
+      // Lifetime Records
+      records: {
+        floorsCleared: 0,
+        totalKills: 0,
+        bossesDefeated: 0,
+        puzzlesSolved: 0,
+        deaths: 0,
+        itemsCrafted: 0,
+        masterworksForged: 0,
+        totalXpEarned: 0,
+        totalTokensEarned: 0,
+      },
+    };
+  }
+
+  let state = createInitialState();
+
+  function getState() {
+    return state;
+  }
+
+  // --- Diminishing Returns & Action Time Math (Exact Spec Formulas!) ---
+  // bonusPct = maxCap * (stat / (stat + K))
+  function diminishing(stat, maxCap, k) {
+    const s = Math.max(0, Number(stat) || 0);
+    return maxCap * (s / (s + k));
+  }
+
+  // finalTime = baseTime / (1 + speedBonus)
+  function getActionTime(baseTime, speedBonus) {
+    return Math.max(0.25, baseTime / (1 + Math.max(0, speedBonus || 0)));
+  }
+
+  function getEquippedGearIds() {
+    if (state.run && state.run.equipment) {
+      return state.run.equipment;
+    }
+    return state.equipment || createEmptyEquipment();
+  }
+
+  function getItemGearBonus(itemId) {
+    const it = DH.Data.ITEMS[itemId];
+    if (!it) {
+      return { atk: 0, str: 0, con: 0, int: 0, per: 0, gatherMultBonus: 0, isMasterwork: false };
+    }
+    const isMw = !!state.masterwork[itemId];
+    const mult = isMw ? DH.Balance.gear.masterworkStatMult : 1.0;
+    const sb = it.statBonus || {};
+    return {
+      atk: Math.round((sb.atk || 0) * mult),
+      str: Math.round((sb.str || 0) * mult),
+      con: Math.round((sb.con || 0) * mult),
+      int: Math.round((sb.int || 0) * mult),
+      per: Math.round((sb.per || 0) * mult),
+      gatherMultBonus: Number((((it.gatherMultBonus || 0) * mult) + (isMw ? DH.Balance.gear.masterworkExtraGather : 0)).toFixed(2)),
+      isMasterwork: isMw,
+    };
+  }
+
+  function getGearStatsSummary() {
+    const eq = getEquippedGearIds();
+    const total = { atk: 0, str: 0, con: 0, int: 0, per: 0, gatherMultBonus: 0 };
+    for (const slot of STAT_GEAR_SLOTS) {
+      const id = eq[slot];
+      if (!id) continue;
+      const g = getItemGearBonus(id);
+      total.atk += g.atk;
+      total.str += g.str;
+      total.con += g.con;
+      total.int += g.int;
+      total.per += g.per;
+      total.gatherMultBonus = Number((total.gatherMultBonus + g.gatherMultBonus).toFixed(2));
+    }
+    return total;
+  }
+
+  function getEffectiveStats() {
+    const g = getGearStatsSummary();
+    return {
+      atk: (state.stats.atk || 0) + g.atk,
+      str: (state.stats.str || 0) + g.str,
+      con: (state.stats.con || 0) + g.con,
+      int: (state.stats.int || 0) + g.int,
+      per: (state.stats.per || 0) + g.per,
+      gear: g,
+    };
+  }
+
+  function getEquippedRingEffects() {
+    const eq = getEquippedGearIds();
+    const ringId = eq && eq.ring;
+    const it = ringId ? DH.Data.ITEMS[ringId] : null;
+    const eff = (it && it.ringEffect) || {};
+    const mwMult = (ringId && state.masterwork && state.masterwork[ringId]) ? DH.Balance.gear.masterworkStatMult : 1.0;
+    return {
+      critBonus: Number(((eff.critBonus || 0) * mwMult).toFixed(4)),
+      goldFindBonus: Number(((eff.goldFindBonus || 0) * mwMult).toFixed(4)),
+      rareDropBonus: Number(((eff.rareDropBonus || 0) * mwMult).toFixed(4)),
+      gatherSpeedBonus: Number(((eff.gatherSpeedBonus || 0) * mwMult).toFixed(4)),
+      saveMatBonus: Number(((eff.saveMatBonus || 0) * mwMult).toFixed(4)),
+      masterworkBonus: Number(((eff.masterworkBonus || 0) * mwMult).toFixed(4)),
+      drBonus: Number(((eff.drBonus || 0) * mwMult).toFixed(4)),
+    };
+  }
+
+  function getStatBonuses() {
+    const st = getEffectiveStats();
+    const bs = DH.Balance.stats;
+    const blessing = state.altarBlessing;
+    const re = getEquippedRingEffects();
+
+    const blessingCraft = getBlessingBonus('craft').craftPct;
+    const blessingFortune = getBlessingBonus('fortune');
+
+    // ATK: Accuracy/Hit & Crit (Combat), Double Gathering-speed crit (Gathering), Masterwork chance (Artisan)
+    const hitChance = bs.atk.baseHitChance + diminishing(st.atk, bs.atk.hitCap, bs.atk.hitK);
+    const critChance = Math.min(0.80, diminishing(st.atk, bs.atk.critCap, bs.atk.critK) + re.critBonus);
+    const gatherCritChance = diminishing(st.atk, bs.atk.gatherCritCap, bs.atk.gatherCritK);
+    const masterworkChance = diminishing(st.atk, bs.atk.masterworkCap, bs.atk.masterworkK) + blessingCraft + getRingBonus('artisan') / 200 + re.masterworkBonus;
+
+    // STR: Linear Melee Max Hit, Faster Mining/Woodcutting + bonus ore/logs, Faster Smithing/Woodworking + bonus gear power
+    const meleeMaxHitBonus = Math.round(st.str * bs.str.meleeDmgPerPoint);
+    const mineWoodSpeed = diminishing(st.str, bs.str.mineWoodSpeedCap, bs.str.mineWoodSpeedK) + re.gatherSpeedBonus;
+    const bonusOreLogChance = diminishing(st.str, bs.str.bonusOreLogCap, bs.str.bonusOreLogK);
+    const smithWoodSpeed = diminishing(st.str, bs.str.smithWoodSpeedCap, bs.str.smithWoodSpeedK);
+    const craftGearPowerBonus = Math.floor(st.str * bs.str.craftPowerPerPoint);
+
+    // CON: Max HP = 100 + CON * 10 & Defence, Reduced trap/hazard damage, Better food heal & longer potion duration
+    const baseMaxHp = bs.con.baseHp + st.con * bs.con.hpPerPoint;
+    const defenceBonus = Math.round(st.con * bs.con.defencePerPoint);
+    const trapReduction = diminishing(st.con, bs.con.trapRedCap, bs.con.trapRedK);
+    const foodHealBonus = diminishing(st.con, bs.con.foodHealCap, bs.con.foodHealK);
+    const potionDurationBonus = diminishing(st.con, bs.con.potionDurCap, bs.con.potionDurK);
+
+    // INT: Linear Magic Damage & Max Mana = 20 + INT * 5, Bonus Gathering XP, Faster Cooking/Alchemy + save materials
+    const magicDmgBonus = Math.round(st.int * bs.int.magicDmgPerPoint);
+    const maxMana = bs.int.baseMana + st.int * bs.int.manaPerPoint;
+    const gatherXpBonus = diminishing(st.int, bs.int.gatherXpCap, bs.int.gatherXpK) + blessingFortune.gatherXpPct;
+    const cookAlchSpeed = diminishing(st.int, bs.int.cookAlchSpeedCap, bs.int.cookAlchSpeedK);
+    const saveMatChance = Math.min(
+      0.75,
+      diminishing(st.int, bs.int.saveMatCap, bs.int.saveMatK) + (state.rewards.scroll_cleansing ? 0.15 : 0) + getRingBonus('artisan') / 200 + re.saveMatBonus
+    );
+
+    // PER: Linear Ranged Damage & Evasion (dodge), Faster Fishing/Foraging + rare drop/key chance, 2x Extra output chance
+    const rangedDmgBonus = Math.round(st.per * bs.per.rangedDmgPerPoint);
+    const dodgeChance = diminishing(st.per, bs.per.dodgeCap, bs.per.dodgeK);
+    const fishForageSpeed = diminishing(st.per, bs.per.fishForageSpeedCap, bs.per.fishForageSpeedK) + re.gatherSpeedBonus;
+    const rareDropBonus = diminishing(st.per, bs.per.rareDropCap, bs.per.rareDropK) + blessingFortune.rareDropPct + re.rareDropBonus;
+    const extraOutputChance = Math.min(0.75, diminishing(st.per, bs.per.extraOutputCap, bs.per.extraOutputK) + blessingCraft);
+
+    // Gear Gathering Node Yield Multiplier
+    const gatherYieldMult = Number((1 + st.gear.gatherMultBonus).toFixed(2));
+
+    return {
+      effectiveStats: st,
+      ringEffects: re,
+      gatherYieldMult,
+      hitChance,
+      critChance,
+      gatherCritChance,
+      masterworkChance: Math.min(0.80, masterworkChance),
+      meleeMaxHitBonus,
+      mineWoodSpeed,
+      bonusOreLogChance,
+      smithWoodSpeed,
+      craftGearPowerBonus,
+      baseMaxHp,
+      defenceBonus,
+      trapReduction,
+      foodHealBonus,
+      potionDurationBonus,
+      magicDmgBonus,
+      maxMana,
+      gatherXpBonus,
+      cookAlchSpeed,
+      saveMatChance,
+      rangedDmgBonus,
+      dodgeChance,
+      fishForageSpeed,
+      rareDropBonus,
+      extraOutputChance,
+    };
+  }
+
+  // --- The Three Level Systems ---
+  function getSkillLevel(skillId) {
+    if (skillId === 'combat') return getCombatLevel();
+    const def = DH.Data.SKILLS.find((s) => s.id === skillId);
+    const maxLvl = def ? def.maxLevel : 99;
+    const xp = (state.skills[skillId] && state.skills[skillId].xp) || 0;
+    return DH.Data.levelForXp(xp, maxLvl);
+  }
+
+  function getPlayerLevel() {
+    // Player Level = sum of non-combat skill levels (Gathering + Artisan)
+    return getSkillLevel('gathering') + getSkillLevel('artisan');
+  }
+
+  function getCombatLevel() {
+    return DH.Data.combatLevelForXp(state.combat.xp || 0);
+  }
+
+  function getDungeonLevel() {
+    const cLvl = getCombatLevel();
+    if (state.setup.safeFarmLevel !== null && state.setup.safeFarmLevel >= 1) {
+      return Math.min(cLvl, state.setup.safeFarmLevel);
+    }
+    return cLvl;
+  }
+
+  function getEffectiveSkillLevel(skillId) {
+    let lvl = getSkillLevel(skillId);
+    const run = state.run;
+    if (run && run.buffs) {
+      const now = Date.now();
+      if (skillId === 'gathering' && run.buffs.skillBoostUntil && run.buffs.skillBoostUntil > now) {
+        lvl += run.buffs.skillBoostAmt || 8;
+      }
+      if (skillId === 'artisan' && run.buffs.artisanBoostUntil && run.buffs.artisanBoostUntil > now) {
+        lvl += run.buffs.artisanBoostAmt || 8;
+      }
+      if (run.partySize >= 5 && (skillId === 'gathering' || skillId === 'artisan')) {
+        lvl += 3;
+      }
+    }
+    if (state.rewards.eldervale_aura && (skillId === 'gathering' || skillId === 'artisan')) {
+      lvl += 3;
+    }
+    return lvl;
+  }
+
+  function addCombatXp(amount) {
+    if (!amount || amount <= 0) return { leveledUp: false };
+    const mult = 1 + getBlessingBonus('valor').cbtXpPct;
+    const gain = Math.round(amount * mult);
+    const before = getCombatLevel();
+    state.combat.xp += gain;
+    const after = getCombatLevel();
+    if (after > before) {
+      const levelsGained = after - before;
+      const pts = levelsGained * STAT_POINTS_PER_COMBAT_LEVEL;
+      state.combat.statPoints += pts;
+      if (DH.UI && DH.UI.triggerSkillLevelUp) {
+        DH.UI.triggerSkillLevelUp('combat');
+      }
+      if (DH.Audio) DH.Audio.play('levelUp');
+      if (DH.UI && DH.UI.toast) {
+        DH.UI.toast(`⚔️ Combat Level ${after}! Earned +${pts} Stat Points!`, 'gold');
+      }
+      return { leveledUp: true, level: after, pointsGained: pts };
+    }
+    return { leveledUp: false, level: after };
+  }
+
+  function addSkillXp(skillId, amount) {
+    if (skillId === 'combat') return addCombatXp(amount);
+    if (!amount || amount <= 0) return { leveledUp: false };
+    if (!state.skills[skillId]) state.skills[skillId] = { xp: 0 };
+
+    let mult = 1.0;
+    if (skillId === 'gathering') {
+      mult += getStatBonuses().gatherXpBonus + getRingBonus('gatherer') / 100;
+    }
+    const gain = Math.round(amount * mult);
+    const before = getSkillLevel(skillId);
+    state.skills[skillId].xp += gain;
+    const after = getSkillLevel(skillId);
+    if (after > before) {
+      const def = DH.Data.SKILLS.find((s) => s.id === skillId);
+      if (DH.UI && DH.UI.triggerSkillLevelUp) {
+        DH.UI.triggerSkillLevelUp(skillId);
+      }
+      if (DH.Audio) DH.Audio.play('levelUp');
+      if (DH.UI && DH.UI.toast) {
+        DH.UI.toast(`🎉 ${def ? def.name : skillId} reached Level ${after}!`, 'gold');
+      }
+      recomputeUnlockedFloors();
+      return { leveledUp: true, level: after };
+    }
+    return { leveledUp: false, level: after };
+  }
+
+  function allocateStat(statId, amount = 1) {
+    if (!['atk', 'str', 'con', 'int', 'per'].includes(statId)) return false;
+    const spend = Math.min(amount, state.combat.statPoints);
+    if (spend <= 0) return false;
+    state.combat.statPoints -= spend;
+    state.stats[statId] += spend;
+    if (state.run && DH.Combat) {
+      DH.Combat.getPlayerStats(state.run);
+    }
+    save();
+    return true;
+  }
+
+  function getToolEffectiveStats(toolId) {
+    if (!toolId) {
+      return { speedBonus: 0, yieldBonus: 0, artisanSpeedBonus: 0, masterworkBonus: 0, saveMatBonus: 0, isMasterwork: false, tier: 0, kind: 'gathering' };
+    }
+    const it = DH.Data.ITEMS[toolId];
+    if (!it || !it.toolType) {
+      return { speedBonus: 0, yieldBonus: 0, artisanSpeedBonus: 0, masterworkBonus: 0, saveMatBonus: 0, isMasterwork: false, tier: 0, kind: 'gathering' };
+    }
+    const isMw = !!(state.masterwork && state.masterwork[toolId]);
+    const mwMult = isMw ? 1.15 : 1.0;
+    return {
+      speedBonus: Number(((it.gatherSpeedBonus || 0) * mwMult).toFixed(3)),
+      yieldBonus: Number(((it.gatherYieldBonus || 0) * mwMult).toFixed(3)),
+      artisanSpeedBonus: Number(((it.artisanSpeedBonus || 0) * mwMult).toFixed(3)),
+      masterworkBonus: Number(((it.masterworkBonus || 0) * mwMult).toFixed(3)),
+      saveMatBonus: Number(((it.saveMatBonus || 0) * mwMult).toFixed(3)),
+      isMasterwork: isMw,
+      tier: it.tier || 1,
+      kind: it.toolKind || 'gathering',
+    };
+  }
+
+  function getActiveToolForDiscipline(discipline) {
+    const slotDef = DH.Data.TOOL_SLOTS.find((t) => t.discipline === discipline);
+    if (!slotDef) return { slotDef: null, item: null, ...getToolEffectiveStats(null) };
+    const toolId = state.toolbelt && state.toolbelt[slotDef.key];
+    const item = toolId ? DH.Data.ITEMS[toolId] : null;
+    const stats = getToolEffectiveStats(toolId);
+    return { slotDef, item, ...stats };
+  }
+
+  function getActiveArtisanToolForCategory(category) {
+    const map = {
+      smithing: 'hammer', melee: 'hammer', tools: 'hammer',
+      woodworking: 'knife', ranged: 'knife', arrows: 'knife', ammo: 'knife',
+      cooking: 'pan', alchemy: 'pan', potions: 'pan', magic: 'pan', runes: 'pan',
+    };
+    const key = map[category];
+    const slotDef = DH.Data.TOOL_SLOTS.find((t) => t.key === key);
+    if (!slotDef) return { slotDef: null, item: null, ...getToolEffectiveStats(null) };
+    const toolId = state.toolbelt && state.toolbelt[key];
+    const item = toolId ? DH.Data.ITEMS[toolId] : null;
+    return { slotDef, item, ...getToolEffectiveStats(toolId) };
+  }
+
+  // --- Gear Overhaul Step 3: Artisan Toolbelt + Stat Crafting Bonuses (single source of truth) ---
+  const STR_CRAFT_CATS = ['smithing', 'woodworking', 'tools', 'melee', 'ranged', 'arrows', 'ammo'];
+  function getCraftBonuses(recipe) {
+    const b = getStatBonuses();
+    const useStr = recipe && recipe.speedStat
+      ? recipe.speedStat === 'STR'
+      : STR_CRAFT_CATS.includes(recipe && recipe.category);
+    const tool = getActiveArtisanToolForCategory(recipe && recipe.category);
+    const statSpeed = useStr ? b.smithWoodSpeed : b.cookAlchSpeed;
+    const toolSpeed = tool.artisanSpeedBonus || 0;
+    return {
+      speedStat: useStr ? 'STR' : 'INT',
+      statSpeed,
+      toolSpeed,
+      speed: statSpeed + toolSpeed,
+      saveMat: Math.min(0.85, b.saveMatChance + (tool.saveMatBonus || 0)),
+      masterwork: Math.min(0.85, b.masterworkChance + (tool.masterworkBonus || 0)),
+      tool,
+    };
+  }
+
+  // --- Gear Overhaul Step 3: 1H/2H rules & Matching-Style Armour Set Synergy ---
+  const SET_ARMOUR_SLOTS = ['head', 'body', 'legs', 'shield'];
+  function isTwoHanded(itemId) {
+    const it = itemId ? DH.Data.ITEMS[itemId] : null;
+    return !!(it && it.slot === 'weapon' && it.handed === '2h');
+  }
+  function getSetSynergy(eqOverride) {
+    const eq = eqOverride || getEquippedGearIds();
+    const wep = eq.weapon ? DH.Data.ITEMS[eq.weapon] : null;
+    const style = wep ? wep.style : 'melee';
+    const twoH = isTwoHanded(eq.weapon);
+    let count = 0;
+    for (const sl of SET_ARMOUR_SLOTS) {
+      if (sl === 'shield' && twoH) continue;
+      const it = eq[sl] ? DH.Data.ITEMS[eq[sl]] : null;
+      if (it && it.style === style) count += 1;
+    }
+    const per = (DH.Balance.combat && DH.Balance.combat.setSynergyPerPiece) || 0.04;
+    const effPieces = (twoH && count === 3) ? 4 : count; // Full 3-piece 2H set reaches full +16% bonus
+    return { style, count, max: twoH ? 3 : 4, pct: Number((effPieces * per).toFixed(3)), twoH };
+  }
+  // Legacy saves: a 2H weapon can't hold an off-hand, stow it (returnFn puts it back in Stash/Bag)
+  function enforceHandedRules(eq, returnFn) {
+    if (!eq || !isTwoHanded(eq.weapon) || !eq.shield) return null;
+    const stowed = eq.shield;
+    eq.shield = null;
+    if (returnFn) returnFn(stowed);
+    return stowed;
+  }
+
+  // --- Bank Helpers ---
+  function addBankItem(itemId, qty = 1) {
+    if (!itemId || qty <= 0) return;
+    state.bank[itemId] = (state.bank[itemId] || 0) + qty;
+  }
+
+  function removeBankItem(itemId, qty = 1) {
+    if ((state.bank[itemId] || 0) < qty) return false;
+    state.bank[itemId] -= qty;
+    if (state.bank[itemId] <= 0) delete state.bank[itemId];
+    return true;
+  }
+
+  // --- Floors, Prestige & Ring ---
+  function isLoadoutUnlocked(idx) {
+    return !!state.rewards[`loadout_slot_${idx + 1}`];
+  }
+
+  function isComplexityUnlocked(level) {
+    return level <= (state.maxComplexityUnlocked || 1);
+  }
+
+  function isFloorUnlocked(floor) {
+    if (floor === 1) return true;
+    const dgLvl = getSkillLevel('dungeoneering');
+    const reqLvl = DH.Data.getFloorUnlockLevel(floor);
+    const prevDone = !!state.completedFloors[floor - 1];
+    return dgLvl >= reqLvl && prevDone;
+  }
+
+  function recomputeUnlockedFloors() {
+    let highest = 1;
+    for (let f = 1; f <= 60; f++) {
+      if (isFloorUnlocked(f)) highest = f;
+    }
+    state.highestFloorUnlocked = highest;
+  }
+
+  function getCompletedFloorCount() {
+    return Object.keys(state.completedFloors).filter((k) => state.completedFloors[k]).length;
+  }
+
+  function resetPrestige() {
+    const completed = getCompletedFloorCount();
+    if (completed < 1) return false;
+    state.prestige = Math.max(state.prestige, completed);
+    state.completedFloors = {};
+    state.setup.floor = 1;
+    recomputeUnlockedFloors();
+    save();
+    return true;
+  }
+
+  function getHighestUnlockedMaterialTier() {
+    const lvl = Math.max(getSkillLevel('gathering'), getSkillLevel('artisan'));
+    let highest = 1;
+    for (const t of DH.Data.TIERS) {
+      if (lvl >= t.req) highest = t.tier;
+    }
+    return highest;
+  }
+
+  function getMerchantMaxMatTier() {
+    return Math.max(1, getHighestUnlockedMaterialTier() - 2);
+  }
+
+  function getDynamicMerchantStock() {
+    return DH.Data.getMerchantStock(getMerchantMaxMatTier());
+  }
+
+  function getGardenReadyCount() {
+    const g = state.garden;
+    if (!g) return 0;
+    const now = Date.now();
+    let ready = 0;
+    for (let i = 0; i < (g.unlockedPlots || 1); i++) {
+      if (g.plots && g.plots[i] && now >= g.plots[i].readyAt) ready += 1;
+    }
+    if (g.treeUnlocked && g.treePlot && now >= g.treePlot.readyAt) ready += 1;
+    return ready;
+  }
+
+  function getBlessingTier(id) {
+    return (state.blessingTiers && state.blessingTiers[id]) || 0;
+  }
+
+  function getBlessingUpgradeCost(id) {
+    const def = DH.Data.ALTAR_BLESSINGS.find((b) => b.id === id);
+    if (!def) return 0;
+    const tier = getBlessingTier(id);
+    if (tier >= (def.maxTier || 5)) return 0;
+    return Math.round(def.cost * Math.pow(2.4, tier));
+  }
+
+  function getBlessingBonus(id, ignoreActive = false) {
+    const def = DH.Data.ALTAR_BLESSINGS.find((b) => b.id === id);
+    const tier = getBlessingTier(id);
+    const isActive = state.altarBlessing === id && tier > 0;
+    if (!def || tier <= 0 || (!ignoreActive && !isActive)) {
+      return { active: false, tier, dmgPct: 0, cbtXpPct: 0, hpPct: 0, manaRegenPct: 0, rareDropPct: 0, gatherXpPct: 0, craftPct: 0 };
+    }
+    const steps = Math.max(0, tier - 1);
+    return {
+      active: isActive,
+      tier,
+      dmgPct: def.baseDmg ? Number((def.baseDmg + steps * def.stepDmg).toFixed(4)) : 0,
+      cbtXpPct: def.baseCbtXp ? Number((def.baseCbtXp + steps * def.stepCbtXp).toFixed(4)) : 0,
+      hpPct: def.baseHp ? Number((def.baseHp + steps * def.stepHp).toFixed(4)) : 0,
+      manaRegenPct: def.baseManaRegen ? Number((def.baseManaRegen + steps * def.stepManaRegen).toFixed(4)) : 0,
+      rareDropPct: def.baseRare ? Number((def.baseRare + steps * def.stepRare).toFixed(4)) : 0,
+      gatherXpPct: def.baseGatherXp ? Number((def.baseGatherXp + steps * def.stepGatherXp).toFixed(4)) : 0,
+      craftPct: def.baseCraft ? Number((def.baseCraft + steps * def.stepCraft).toFixed(4)) : 0,
+    };
+  }
+
+  function getRingBonus(classId) {
+    const tier = state.ringTiers[classId] || 0;
+    const def = DH.Data.RING_CLASSES.find((c) => c.id === classId);
+    if (!def || tier <= 0) return 0;
+    const mult = state.ringActiveClass === classId ? 1.0 : 0.35;
+    return Math.round(tier * def.bonusPerTier * mult);
+  }
+
+  function getRingUpgradeCost(classId) {
+    const current = state.ringTiers[classId] || 0;
+    const ec = DH.Balance.economy;
+    return Math.round(ec.ringUpgradeBaseCost * Math.pow(ec.ringUpgradeGrowth, current));
+  }
+
+  function relinkMapDoors(map) {
+    if (!map || !map.rooms) return;
+    const rooms = map.rooms;
+    const opp = { n: 's', s: 'n', e: 'w', w: 'e' };
+    const seen = new Set();
+    for (const k of Object.keys(rooms)) {
+      const r = rooms[k];
+      for (const dir of Object.keys(r.doors || {})) {
+        const entry = r.doors[dir];
+        const pairKey = [k, entry.toKey].sort().join('|');
+        if (seen.has(pairKey)) continue;
+        seen.add(pairKey);
+        const other = rooms[entry.toKey];
+        if (other && other.doors && other.doors[opp[dir]]) {
+          const merged = entry.ref.unlocked ? entry.ref : other.doors[opp[dir]].ref;
+          entry.ref = merged;
+          other.doors[opp[dir]].ref = merged;
+        }
+      }
+    }
+  }
+
+  function save() {
+    try {
+      state.lastSavedAt = Date.now();
+      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    } catch (err) {
+      console.warn('Save failed:', err);
+    }
+  }
+
+  function load() {
+    try {
+      let raw = localStorage.getItem(SAVE_KEY);
+      let fromLegacy = false;
+      if (!raw) {
+        raw = localStorage.getItem(LEGACY_SAVE_KEY);
+        if (raw) fromLegacy = true;
+      }
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return;
+      if (parsed.rewards) {
+        const legacyAuraKey = ['daemon', 'heim_aura'].join('');
+        if (parsed.rewards[legacyAuraKey]) {
+          parsed.rewards.eldervale_aura = true;
+          delete parsed.rewards[legacyAuraKey];
+        }
+      }
+      const fresh = createInitialState();
+      const migratedToolbelt = createDefaultToolbelt();
+      if (parsed.toolbelt && typeof parsed.toolbelt === 'object') {
+        for (const k of TOOL_SLOT_KEYS) {
+          if (k in parsed.toolbelt) {
+            migratedToolbelt[k] = parsed.toolbelt[k] ? migrateItemId(parsed.toolbelt[k]) : null;
+          }
+        }
+      }
+
+      const migratedLoadouts = Array.isArray(parsed.loadouts)
+        ? [0, 1, 2].map((i) => {
+            const p = parsed.loadouts[i];
+            if (!p) return null;
+            return { ...p, equipment: migrateEquipmentObj(p.equipment) };
+          })
+        : [null, null, null];
+
+      state = {
+        ...fresh,
+        ...parsed,
+        version: 3,
+        combat: { ...fresh.combat, ...(parsed.combat || {}) },
+        stats: { ...fresh.stats, ...(parsed.stats || {}) },
+        skills: { ...fresh.skills, ...(parsed.skills || {}) },
+        bank: parsed.bank ? migrateItemMap(parsed.bank) : fresh.bank,
+        dungeonPack: parsed.dungeonPack ? migrateItemMap(parsed.dungeonPack) : fresh.dungeonPack,
+        masterwork: migrateBoolOrNumMap(parsed.masterwork, false),
+        craftPowerBonus: migrateBoolOrNumMap(parsed.craftPowerBonus, true),
+        blessingTiers: { ...fresh.blessingTiers, ...(parsed.blessingTiers || {}) },
+        ringTiers: { ...fresh.ringTiers, ...(parsed.ringTiers || {}) },
+        rewards: { ...fresh.rewards, ...(parsed.rewards || {}) },
+        equipment: parsed.equipment ? migrateEquipmentObj(parsed.equipment) : null,
+        toolbelt: migratedToolbelt,
+        garden: {
+          unlockedPlots: (parsed.garden && parsed.garden.unlockedPlots) || 1,
+          treeUnlocked: !!(parsed.garden && parsed.garden.treeUnlocked),
+          wellTier: (parsed.garden && parsed.garden.wellTier) || 0,
+          scarecrowTier: (parsed.garden && parsed.garden.scarecrowTier) || 0,
+          compost: {
+            compost_1: (parsed.garden && parsed.garden.compost && parsed.garden.compost.compost_1) ?? 2,
+            compost_2: (parsed.garden && parsed.garden.compost && parsed.garden.compost.compost_2) || 0,
+            compost_3: (parsed.garden && parsed.garden.compost && parsed.garden.compost.compost_3) || 0,
+          },
+          selectedCompost: (parsed.garden && parsed.garden.selectedCompost) || 'none',
+          plots: Array.isArray(parsed.garden && parsed.garden.plots)
+            ? [0, 1, 2, 3].map((i) => parsed.garden.plots[i] || null)
+            : [null, null, null, null],
+          treePlot: (parsed.garden && parsed.garden.treePlot) || null,
+        },
+        autoEatThreshold: typeof parsed.autoEatThreshold === 'number' ? parsed.autoEatThreshold : fresh.autoEatThreshold,
+        settings: { ...fresh.settings, ...(parsed.settings || {}) },
+        loadouts: migratedLoadouts,
+        activeLoadoutIndex: typeof parsed.activeLoadoutIndex === 'number' ? parsed.activeLoadoutIndex : null,
+        setup: { ...fresh.setup, ...(parsed.setup || {}), partySize: 1 },
+        ui: { ...fresh.ui, ...(parsed.ui || {}) },
+        records: { ...fresh.records, ...(parsed.records || {}) },
+      };
+      delete state.binds;
+      if (state.ui.townTab === 'binds') state.ui.townTab = 'loadout';
+      if (state.run) {
+        if (state.run.bag) state.run.bag = migrateItemMap(state.run.bag);
+        if (state.run.equipment) state.run.equipment = migrateEquipmentObj(state.run.equipment);
+      }
+      if (!state.equipment) {
+        state.equipment = createEmptyEquipment();
+      }
+      if (state.altarBlessing && (!state.blessingTiers || !state.blessingTiers[state.altarBlessing])) {
+        if (!state.blessingTiers) state.blessingTiers = { valor: 0, ward: 0, fortune: 0, craft: 0 };
+        state.blessingTiers[state.altarBlessing] = 1;
+      }
+      enforceHandedRules(state.equipment, (id) => { state.bank[id] = (state.bank[id] || 0) + 1; });
+      if (state.run && state.run.equipment && state.run.bag) {
+        enforceHandedRules(state.run.equipment, (id) => { state.run.bag[id] = (state.run.bag[id] || 0) + 1; });
+      }
+      if (state.activeLoadoutIndex === null && state.rewards.loadout_slot_1) {
+        state.activeLoadoutIndex = 0;
+      }
+      if (typeof parsed.maxComplexityUnlocked !== 'number') {
+        const cleared = (parsed.records && parsed.records.floorsCleared) || 0;
+        state.maxComplexityUnlocked = Math.min(6, Math.max(1, 1 + cleared));
+      }
+      if (state.setup.complexity > state.maxComplexityUnlocked) {
+        state.setup.complexity = state.maxComplexityUnlocked;
+      }
+      if (state.run && state.run.map) relinkMapDoors(state.run.map);
+      recomputeUnlockedFloors();
+      if (fromLegacy) {
+        save();
+        localStorage.removeItem(LEGACY_SAVE_KEY);
+      }
+    } catch (err) {
+      console.warn('Load failed, starting fresh:', err);
+    }
+  }
+
+  function hardReset() {
+    localStorage.removeItem(SAVE_KEY);
+    state = createInitialState();
+    save();
+  }
+
+  function exportSave() {
+    return btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+  }
+
+  function importSave(code) {
+    const json = decodeURIComponent(escape(atob(code.trim())));
+    const parsed = JSON.parse(json);
+    if (!parsed || !parsed.skills) throw new Error('Invalid save data');
+    localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
+    load();
+  }
+
+  DH.State = {
+    STAT_POINTS_PER_COMBAT_LEVEL,
+    GEAR_SLOTS,
+    STAT_GEAR_SLOTS,
+    TOOL_SLOT_KEYS,
+    createEmptyEquipment,
+    createDefaultToolbelt,
+    migrateItemId,
+    getToolEffectiveStats,
+    getActiveToolForDiscipline,
+    getActiveArtisanToolForCategory,
+    getCraftBonuses,
+    isTwoHanded,
+    getSetSynergy,
+    enforceHandedRules,
+    getEquippedRingEffects,
+    get: getState,
+    diminishing,
+    getActionTime,
+    getEquippedGearIds,
+    getItemGearBonus,
+    getGearStatsSummary,
+    getEffectiveStats,
+    getStatBonuses,
+    getSkillLevel,
+    getPlayerLevel,
+    getCombatLevel,
+    getDungeonLevel,
+    getEffectiveSkillLevel,
+    addCombatXp,
+    addSkillXp,
+    allocateStat,
+    addBankItem,
+    removeBankItem,
+    isLoadoutUnlocked,
+    isComplexityUnlocked,
+    isFloorUnlocked,
+    recomputeUnlockedFloors,
+    getCompletedFloorCount,
+    resetPrestige,
+    getHighestUnlockedMaterialTier,
+    getMerchantMaxMatTier,
+    getDynamicMerchantStock,
+    getGardenReadyCount,
+    getBlessingTier,
+    getBlessingUpgradeCost,
+    getBlessingBonus,
+    getRingBonus,
+    getRingUpgradeCost,
+    save,
+    load,
+    hardReset,
+    exportSave,
+    importSave,
+  };
+})(window.Eldervale);

@@ -1,0 +1,226 @@
+// ============================================================================
+// Eldervale Expedition — Centralized Balance Configuration (Single Source of Truth)
+// Tweak any curve, drop rate, XP pace, stat cap, or enemy scaling right here!
+// ============================================================================
+window.Eldervale = window.Eldervale || {};
+
+(function (DH) {
+  DH.Balance = {
+    // ------------------------------------------------------------------------
+    // 1. STARTING ACCOUNT & ECONOMY
+    // ------------------------------------------------------------------------
+    economy: {
+      startingGold: 300,
+      startingTokens: 250,
+      startingStatPoints: 3,
+      startingStatValue: 5,
+      statPointsPerCombatLevel: 3,
+      merchantSellRatio: 0.55,
+      masterworkSellMult: 1.35,
+      quickBuyMarkup: 1.20, // +20% convenience fee for Quick-Buy / Buy & Craft at crafting stations
+      smugglerSellRatio: 0.45,
+      abandonGoldRetention: 0.60,
+      ringUpgradeBaseCost: 150,
+      ringUpgradeGrowth: 1.85,
+    },
+
+    // ------------------------------------------------------------------------
+    // 2. XP & LEVELING CURVES (Audited smooth from Lv.1 -> Lv.99 / F1 -> F60)
+    // ------------------------------------------------------------------------
+    xp: {
+      // Combat Level XP curve: floor(base * (lv-1)^exp + linear * (lv-1))
+      combatCurveBase: 65,
+      combatCurveExp: 2.05,
+      combatCurveLinear: 45,
+
+      // Gathering & Artisan Tier XP (8 impactful tiers across Lv.1-99!)
+      gatherBaseXp: 28,
+      artisanBaseXp: 48,
+      tierXpGrowth: 3.45,
+      cookXpMult: 0.72,
+      alchemyBaseXp: 36,
+      alchemyReqMult: 1.0, // Scales with tierXpGrowth by herbTier
+
+      // Expedition Floor XP: smooth progression across F1..F60 without F7 stall
+      floorBaseMinXp: 240,
+      floorBasePerFloor: 32,
+      floorStepFactor: 0.78,
+      prestigeBaseFactor: 0.85,
+      prestigePerFloor: 0.008,
+
+      // End-of-floor bonuses & penalties
+      maxBonusRoomsPct: 15,
+      maxMonstersClearedPct: 15,
+      deathPenaltyPerDeathPct: 6,
+      deathPenaltyMaxPct: 24,
+      tokenRatioOfXp: 0.20, // 20% of earned Expedition XP
+    },
+
+    // ------------------------------------------------------------------------
+    // 3. FIVE UNBOUNDED STATS (Linear Flats + Diminishing Returns: maxCap * s/(s+K))
+    // ------------------------------------------------------------------------
+    stats: {
+      atk: {
+        baseHitChance: 0.74,
+        hitCap: 0.25,
+        hitK: 32,
+        critCap: 0.45,
+        critK: 48,
+        critDmgMult: 1.55,
+        gatherCritCap: 0.45,
+        gatherCritK: 55,
+        masterworkCap: 0.40,
+        masterworkK: 60,
+      },
+      str: {
+        meleeDmgPerPoint: 1.90,
+        mineWoodSpeedCap: 1.50,
+        mineWoodSpeedK: 45,
+        bonusOreLogCap: 0.50,
+        bonusOreLogK: 50,
+        smithWoodSpeedCap: 1.50,
+        smithWoodSpeedK: 45,
+        craftPowerPerPoint: 0.45,
+      },
+      con: {
+        baseHp: 100,
+        hpPerPoint: 10,
+        defencePerPoint: 1.45,
+        trapRedCap: 0.65,
+        trapRedK: 45,
+        foodHealCap: 0.75,
+        foodHealK: 55,
+        potionDurCap: 1.00,
+        potionDurK: 50,
+      },
+      int: {
+        magicDmgPerPoint: 1.90,
+        baseMana: 20,
+        manaPerPoint: 5,
+        gatherXpCap: 0.85,
+        gatherXpK: 55,
+        cookAlchSpeedCap: 1.50,
+        cookAlchSpeedK: 45,
+        saveMatCap: 0.45,
+        saveMatK: 55,
+      },
+      per: {
+        rangedDmgPerPoint: 1.90,
+        dodgeCap: 0.42,
+        dodgeK: 52,
+        fishForageSpeedCap: 1.50,
+        fishForageSpeedK: 45,
+        rareDropCap: 0.65,
+        rareDropK: 50,
+        extraOutputCap: 0.50,
+        extraOutputK: 55,
+      },
+    },
+
+    // ------------------------------------------------------------------------
+    // 4. COMBAT, MONSTERS & BOSSES (Deliberate RS-style 2.2s rhythm: Mob ~8-15s, Boss ~33-55s)
+    // ------------------------------------------------------------------------
+    combat: {
+      basePlayerPower: 12,
+      playerPowerPerCombatLv: 2.6,
+      basePlayerArmour: 6,
+      playerArmourPerCombatLv: 1.15,
+      autoAttackMult: 1.0,
+      attackIntervalSec: 2.2,
+      chaoticAttackIntervalSec: 1.85,
+      mobAttackIntervalSec: 2.8,
+      bossAttackIntervalSec: 2.6,
+      triangleAdvMult: 1.16,
+      triangleDisadvMult: 0.92,
+      armourSoftCapDivisor: 360,
+      armourDrFactor: 0.58,
+      maxDmgReduction: 0.72,
+      manaPassiveRegenPerSec: 1.2,
+
+      // Gear Overhaul Step 3
+      setSynergyPerPiece: 0.04,   // +4% accuracy & damage per matching-style armour piece (Head/Body/Legs/Off-hand)
+      noAmmoFallbackMult: 0.55,   // Weak basic shot / cantrip when out of Arrows or Runes
+      autoEatCooldownSec: 1.5,    // Min seconds between Auto-Eat triggers
+
+      // Monster scaling (Regular: DLv - 2 .. DLv + 1 | Boss: DLv + 2 .. DLv + 4)
+      mobHpBase: 160,
+      mobHpLinear: 30,
+      mobHpQuad: 0.24,
+      mobDefBase: 7,
+      mobDefLinear: 1.45,
+      mobMaxHitBase: 20,
+      mobMaxHitLinear: 3.45,
+      mobXpBase: 24,
+      mobXpLinear: 16,
+      mobXpQuad: 0.08,
+      mobCoinsMinBase: 18,
+      mobCoinsMinLinear: 6,
+      mobCoinsMaxBase: 40,
+      mobCoinsMaxLinear: 13,
+
+      bossHpMult: 2.9,
+      bossDefMult: 1.2,
+      bossDmgMult: 2.05,
+      bossXpMult: 3.4,
+      bossCoinsMult: 3.0,
+      bossFirstMechSec: 7.5,
+      bossMechIntervalSec: 10.5,
+      bossMechWindowSec: 6.0,
+      bossCounterStunSec: 3.5,
+      bossCounterVulnSec: 6.0,
+      bossCounterVulnMult: 1.40,
+      bossFailHealPct: 0.16,
+      bossFailNukeMult: 1.75,
+    },
+
+    // ------------------------------------------------------------------------
+    // 5. GEAR SCALING & GATHERING MULTIPLIER (8 Impactful Tiers: T1..T8)
+    // ------------------------------------------------------------------------
+    gear: {
+      wepPowerBase: 12,
+      wepPowerLinear: 18,
+      wepPowerQuad: 3.10,
+      armDefBase: 10,
+      armDefLinear: 14,
+      armDefQuad: 2.30,
+      hpBonusPerTier: 32,
+      mainStatBase: 2,
+      mainStatPerTier: 3.4,
+      secStatBase: 1,
+      secStatPerTier: 2.1,
+      allStatBase: 1,
+      allStatPerTier: 1.5,
+      wepGatherBase: 0.08,
+      wepGatherPerTier: 0.08,
+      armGatherBase: 0.06,
+      armGatherPerTier: 0.07,
+      neckGatherBase: 0.10,
+      neckGatherPerTier: 0.09,
+      masterworkStatMult: 1.15,
+      masterworkExtraGather: 0.15,
+      setSynergyPerPiecePct: 4, // +4% accuracy & damage per matching-style armour piece
+      defaultAmmoSalvageRate: 0.85, // 85% salvage chance per shot/cast
+    },
+
+    // ------------------------------------------------------------------------
+    // 6. LOOT & RARE DUNGEON MATERIAL DROP CHANCES
+    // ------------------------------------------------------------------------
+    drops: {
+      mobRareMatBaseChance: 0.25,
+      mobRareMatPerScale: 0.45,
+      mobLootBaseChance: 0.42,
+      roomRareMatBonusChance: 0.55,
+      roomRareMatCritChance: 0.28,
+      nodeRareMatBaseChance: 0.18,
+      nodeRareMatPerScale: 0.35,
+    },
+
+    // Helper functions used across modules
+    getTierGatherXp(tier) {
+      return Math.round(this.xp.gatherBaseXp * Math.pow(this.xp.tierXpGrowth, Math.max(0, tier - 1)));
+    },
+    getTierArtisanXp(tier, mult = 1.0) {
+      return Math.round(this.xp.artisanBaseXp * Math.pow(this.xp.tierXpGrowth, Math.max(0, tier - 1)) * mult);
+    },
+  };
+})(window.Eldervale);
