@@ -2239,10 +2239,11 @@ window.Eldervale = window.Eldervale || {};
           <div class="card">
         <div class="card-header" style="margin-bottom:6px">
           <div class="card-title">💬 Feedback &amp; Updates</div>
+          <span class="chip chip-accent">🏷️ ${DH.Data.APP_VERSION || 'v0.7.0'}</span>
         </div>
-        <div class="card-sub" style="margin-bottom:8px">Spot a bug, balance issue, or feature idea? Send feedback straight to GitHub with your current level pre-filled.</div>
+        <div class="card-sub" style="margin-bottom:8px">Spot a bug, balance issue, or feature idea? Send feedback straight to GitHub with your current level &amp; version pre-filled.</div>
         <div style="display:flex;gap:6px">
-          <a class="btn btn-sm btn-primary" style="flex:1;text-decoration:none;text-align:center" target="_blank" rel="noopener noreferrer" href="https://github.com/caioroswell/eldervale-expedition/issues/new?title=${encodeURIComponent('[Feedback] ')}&body=${encodeURIComponent(`**Hero:** ${(state.hero && state.hero.name) || 'Adventurer'} (Combat Lv.${combatLvl} • Gath Lv.${DH.State.getSkillLevel('gathering')} • Art Lv.${DH.State.getSkillLevel('artisan')})\n**Progress:** Floor ${state.highestFloorUnlocked || 1} • Prestige ${state.prestige || 0}\n**Screen:** ${window.innerWidth}x${window.innerHeight}\n\n### What happened / Suggestion:\n`)}">
+          <a class="btn btn-sm btn-primary" style="flex:1;text-decoration:none;text-align:center" target="_blank" rel="noopener noreferrer" href="https://github.com/caioroswell/eldervale-expedition/issues/new?title=${encodeURIComponent('[Feedback] ')}&body=${encodeURIComponent(`**Version:** ${DH.Data.APP_VERSION || 'v0.7.0'}\n**Hero:** ${(state.hero && state.hero.name) || 'Adventurer'} (Combat Lv.${combatLvl} • Gath Lv.${DH.State.getSkillLevel('gathering')} • Art Lv.${DH.State.getSkillLevel('artisan')})\n**Progress:** Floor ${state.highestFloorUnlocked || 1} • Prestige ${state.prestige || 0}\n**Screen:** ${window.innerWidth}x${window.innerHeight}\n\n### What happened / Suggestion:\n`)}">
             💬 Send Feedback
           </a>
           <button class="btn btn-sm" data-action="check-update">🔄 Check Update</button>
@@ -4063,10 +4064,11 @@ window.Eldervale = window.Eldervale || {};
       <div class="card">
         <div class="card-header" style="margin-bottom:6px">
           <div class="card-title">💬 Feedback &amp; Updates</div>
+          <span class="chip chip-accent">🏷️ ${DH.Data.APP_VERSION || 'v0.7.0'}</span>
         </div>
-        <div class="card-sub" style="margin-bottom:8px">Spot a bug, balance issue, or feature idea? Send feedback straight to GitHub with your current level pre-filled.</div>
+        <div class="card-sub" style="margin-bottom:8px">Spot a bug, balance issue, or feature idea? Send feedback straight to GitHub with your current level &amp; version pre-filled.</div>
         <div style="display:flex;gap:6px">
-          <a class="btn btn-sm btn-primary" style="flex:1;text-decoration:none;text-align:center" target="_blank" rel="noopener noreferrer" href="https://github.com/caioroswell/eldervale-expedition/issues/new?title=${encodeURIComponent('[Feedback] ')}&body=${encodeURIComponent(`**Hero:** ${(state.hero && state.hero.name) || 'Adventurer'} (Combat Lv.${combatLvl} • Gath Lv.${DH.State.getSkillLevel('gathering')} • Art Lv.${DH.State.getSkillLevel('artisan')})\n**Progress:** Floor ${state.highestFloorUnlocked || 1} • Prestige ${state.prestige || 0}\n**Screen:** ${window.innerWidth}x${window.innerHeight}\n\n### What happened / Suggestion:\n`)}">
+          <a class="btn btn-sm btn-primary" style="flex:1;text-decoration:none;text-align:center" target="_blank" rel="noopener noreferrer" href="https://github.com/caioroswell/eldervale-expedition/issues/new?title=${encodeURIComponent('[Feedback] ')}&body=${encodeURIComponent(`**Version:** ${DH.Data.APP_VERSION || 'v0.7.0'}\n**Hero:** ${(state.hero && state.hero.name) || 'Adventurer'} (Combat Lv.${combatLvl} • Gath Lv.${DH.State.getSkillLevel('gathering')} • Art Lv.${DH.State.getSkillLevel('artisan')})\n**Progress:** Floor ${state.highestFloorUnlocked || 1} • Prestige ${state.prestige || 0}\n**Screen:** ${window.innerWidth}x${window.innerHeight}\n\n### What happened / Suggestion:\n`)}">
             💬 Send Feedback
           </a>
           <button class="btn btn-sm" data-action="check-update">🔄 Check Update</button>
@@ -4090,7 +4092,7 @@ window.Eldervale = window.Eldervale || {};
   }
 
   function openSettingsSheet() {
-    openSheet('⚙️ Settings', renderSettingsInner());
+    openSheet(`⚙️ Settings • ${DH.Data.APP_VERSION || 'v0.7.0'}`, renderSettingsInner());
   }
 
   function openKeysSheet() {

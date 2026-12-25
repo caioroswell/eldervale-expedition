@@ -1444,6 +1444,7 @@ window.Eldervale = window.Eldervale || {};
   };
 
   DH.Data = {
+    APP_VERSION: 'v0.7.0',
     XP_TABLE,
     levelForXp,
     xpForLevel,
