@@ -6463,6 +6463,18 @@ body:not([data-mode="day"]) .bottom-nav .nav-btn.active {
   width: 24px;
   height: 24px;
 }
+.ev-item-art {
+  object-fit: contain;
+  pointer-events: none;
+}
+.item-ic .ev-item-art,
+.pd-item-ic .ev-item-art,
+.stash-tile-ic .ev-item-art,
+.node-icon .ev-item-art,
+.pd-slot .ev-item-art {
+  width: 32px;
+  height: 32px;
+}
 
 /* Drop Table 5-Rank Rarity Pills */
 .rarity-pill {

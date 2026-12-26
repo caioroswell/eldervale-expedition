@@ -521,9 +521,29 @@ window.Eldervale = window.Eldervale || {};
     info: `<svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M9 9h7"/><path d="M9 13h7"/><path d="M9 17h4"/></svg>`,
   };
 
+  const ITEM_ART_IDS = new Set([
+    'heal_pot_1', 'heal_pot_2', 'heal_pot_t3', 'heal_pot_3', 'heal_pot_t5', 'heal_pot_4',
+    'heal_pot_t7', 'heal_pot_t8', 'pot_mana', 'pot_mana_2', 'pot_mana_3', 'pot_mana_4',
+    'pot_combat', 'pot_gatherer', 'pot_artisan', 'pot_rejuv', 'soul_heart',
+    'gem_shard', 'frost_shard', 'dungeon_core', 'occult_essence', 'warped_crystal',
+    'empty_vial', 'rune_essence', 'law_rune',
+    'ring_crit_t1', 'ring_crit_t2', 'ring_crit_t3',
+    'ring_wealth_t1', 'ring_wealth_t2', 'ring_wealth_t3',
+    'ring_gather_t1', 'ring_gather_t2', 'ring_gather_t3',
+    'ring_artisan_t1', 'ring_artisan_t2', 'ring_artisan_t3',
+    'ring_ward_t1', 'ring_ward_t2', 'ring_ward_t3',
+    'food_t1', 'food_t2', 'food_t3', 'food_t4', 'food_t5', 'food_t6', 'food_t7', 'food_t8',
+    'meal_t1', 'meal_t2', 'meal_t3', 'meal_t4', 'meal_t5', 'meal_t6', 'meal_t7', 'meal_t8',
+  ]);
+
   function renderIconHtml(itemId) {
     const it = DH.Data && DH.Data.ITEMS && DH.Data.ITEMS[itemId];
     if (!it) return '📦';
+
+    if (ITEM_ART_IDS.has(itemId)) {
+      const alt = String(it.name || itemId).replace(/"/g, '&quot;');
+      return `<img class="ev-item-svg ev-item-art" src="assets/items/${itemId}.png" alt="${alt}" draggable="false" />`;
+    }
 
     const c = palFor(it.tier || 1);
 
