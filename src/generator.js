@@ -137,7 +137,13 @@ window.Eldervale = window.Eldervale || {};
         qty: 1,
       });
     } else {
-      const pot = pick(DH.Data.POTIONS.slice(0, 6));
+      const potPool = DH.Data.POTIONS.filter((p) => {
+        const pt = p.herbTier || 1;
+        if (pt > tier) return false;
+        if (p.effect === 'combat' || p.effect === 'skill_boost' || p.effect === 'artisan_boost') return true;
+        return pt >= Math.max(1, tier - 2);
+      });
+      const pot = pick(potPool.length > 0 ? potPool : DH.Data.POTIONS);
       loot.push({
         uid: `loot_${Math.random().toString(36).slice(2, 9)}`,
         type: 'item',

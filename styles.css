@@ -5880,6 +5880,31 @@ body[data-mode="day"] .sheet-card {
   border: 1px dashed rgba(224, 178, 98, 0.48);
   pointer-events: none;
 }
+.melvor-avatar.is-token {
+  width: 86px;
+  height: 86px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+.melvor-enemy-box.is-boss .melvor-avatar.is-token {
+  width: 94px;
+  height: 94px;
+  border: none;
+  box-shadow: none;
+}
+.melvor-token-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.72));
+}
+.melvor-enemy-box.is-boss .melvor-token-img {
+  filter: drop-shadow(0 0 12px rgba(244, 63, 94, 0.55)) drop-shadow(0 5px 12px rgba(0, 0, 0, 0.78));
+}
 .melvor-stage-sub {
   font-size: 11px;
   color: #D4B580;
@@ -6744,6 +6769,11 @@ body[data-mode="day"] .melvor-avatar {
   background: radial-gradient(circle at 35% 30%, #F4E9D5 0%, #D9C39E 80%);
   border-color: #9E7234;
   box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.75), 0 0 0 3px #EFE5D3, 0 3px 10px rgba(45, 32, 18, 0.28);
+}
+body[data-mode="day"] .melvor-avatar.is-token {
+  background: transparent;
+  border: none;
+  box-shadow: none;
 }
 body[data-mode="day"] .melvor-stage-sub {
   color: #7A521E;

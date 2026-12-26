@@ -4162,6 +4162,29 @@ window.Eldervale = window.Eldervale || {};
     return room.monsters.map((m) => `${m.uid}:${m.hp > 0 ? 1 : 0}:${m.mechanicActive ? 1 : 0}:${m.stunTimer > 0 ? 1 : 0}:${m.vulnerableTimer > 0 ? 1 : 0}`).join('|');
   }
 
+  const MONSTER_TOKEN_IDS = new Set([
+    // Zone 1: Glacial Depths
+    'ice_warrior', 'frost_spider', 'icefiend', 'thrower_troll', 'forgotten_warrior', 'gluttonous_behemoth', 'tokash',
+    // Zone 2: Sunken Ruins
+    'zombie', 'forgotten_ranger', 'forgotten_mage', 'giant_skeleton', 'shade', 'stomp', 'luminescent_icefiend',
+    // Zone 3: Gilded Halls
+    'anim_book', 'merc_adventurer', 'pyrefiend', 'hobgoblin', 'hellhound', 'night_gazer', 'skeletal_horde',
+    // Zone 4: Blighted Catacombs
+    'shadow_spider', 'brute', 'necromancer', 'flesh_spoiler', 'mystic_guard', 'cursebearer', 'shadow_forger',
+    // Zone 5: Eldritch Sanctum
+    'lesser_demon', 'bloodveld', 'infernal_mage', 'soulgazer', 'reborn_mage', 'necrolord', 'yklagor',
+    // Zone 6: Rift Abyss
+    'edimmu', 'kalgerion', 'warped_gulega', 'frost_dragon', 'primal_guard', 'kalger', 'blink',
+  ]);
+
+  function renderMonsterAvatar(m) {
+    const tid = m && m.templateId;
+    if (tid && MONSTER_TOKEN_IDS.has(tid)) {
+      return `<div class="melvor-avatar is-token"><img class="melvor-token-img" src="assets/monsters/${tid}.png" alt="${esc(m.name || '')}" /></div>`;
+    }
+    return `<div class="melvor-avatar"><span class="melvor-avatar-ring" aria-hidden="true"></span>${m ? m.icon : '💀'}</div>`;
+  }
+
   function renderCombatBody(run, room) {
     const alive = room.monsters.filter((m) => m.hp > 0);
     if (alive.length === 0) {
@@ -4260,7 +4283,7 @@ window.Eldervale = window.Eldervale || {};
 
         <div class="melvor-stage">
           <div class="melvor-avatar-wrap">
-            <div class="melvor-avatar"><span class="melvor-avatar-ring" aria-hidden="true"></span>${m.icon}</div>
+            ${renderMonsterAvatar(m)}
             <div class="melvor-stage-sub">${statusTags.join(' • ') || (m.isBoss ? 'Boss Encounter' : (totalCount > 1 ? `Enemy ${defeatedCount + 1} of ${totalCount}` : 'Engaging'))}</div>
           </div>
           ${mechAlert}

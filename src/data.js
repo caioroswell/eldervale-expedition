@@ -157,7 +157,7 @@ window.Eldervale = window.Eldervale || {};
           mechanicPrompt: 'The Yeti lunges toward a frozen meat pile to restore its health!',
           mechanicAction: '🛡️ Block Feast!',
           mechanicSuccess: 'You cut off the Yeti from the meat pile — heal interrupted!',
-          mechanicFail: 'The Yeti devoured its rations and healed 18% HP!',
+          mechanicFail: 'The Yeti devoured its rations and healed 16% HP!',
           failEffect: 'heal',
         },
         {
@@ -355,7 +355,7 @@ window.Eldervale = window.Eldervale || {};
         { id: 'kalgerion', name: 'Rift Demon', icon: '👹', style: 'melee' },
         { id: 'warped_gulega', name: 'Phase Stalker', icon: '🦎', style: 'ranged' },
         { id: 'frost_dragon', name: 'Abyssal Drake', icon: '🐉', style: 'magic' },
-        { id: 'primal_guard', name: 'Aether Sentinel', icon: '🛡️', style: 'melee' },
+        { id: 'primal_guard', name: 'Grimsteel Sentinel', icon: '🛡️', style: 'melee' },
       ],
       bosses: [
         {
@@ -376,7 +376,7 @@ window.Eldervale = window.Eldervale || {};
           icon: '🔥',
           style: 'melee',
           mechanicName: "Warlord's Arsenal",
-          mechanicPrompt: 'Malakor roars and draws a devastating Aetherium greatsword!',
+          mechanicPrompt: 'Malakor roars and draws a devastating Grimsteel greatsword!',
           mechanicAction: '⚔️ Counter Stance!',
           mechanicSuccess: "You parried Malakor's assault and broke his guard!",
           mechanicFail: 'Malakor unleashed a brutal warcry combo!',
@@ -1454,8 +1454,8 @@ window.Eldervale = window.Eldervale || {};
     regItem({ id: `log_t${t.tier}`, name: `${t.wood} Logs`, icon: '🪵', category: 'material', tier: t.tier, req: t.req, tags: ['wood'], price: Math.round(t.value * 0.35), guide: `Craft into Tier ${t.tier} bows, leather, staves & rods.` });
     regItem({ id: `herb_t${t.tier}`, name: t.herb, icon: '🌿', category: 'material', tier: t.tier, req: t.req, price: Math.round(t.value * 0.4), guide: `Brew at Camp Apothecary into potions.` });
 
-    const cropNames = ['Sunroot', 'Frostberry', 'Ember Squash', 'Mire Truffle', 'Moonmelon', 'Shadowyam', 'Warden Plum', 'Hollow Fig'];
-    const mealNames = ['Sunroot Stew', 'Rimeberry Tart', 'Roasted Squash', 'Truffle Broth', 'Spiced Moonmelon', 'Braised Shadowyam', 'Starfruit Feast', 'Aether Ambrosia'];
+    const cropNames = ['Sunroot', 'Rimeberry', 'Ember Squash', 'Mire Truffle', 'Moonmelon', 'Shadowyam', 'Warden Plum', 'Hollow Fig'];
+    const mealNames = ['Sunroot Stew', 'Rimeberry Tart', 'Roasted Squash', 'Truffle Broth', 'Spiced Moonmelon', 'Braised Shadowyam', 'Warden Plum Feast', 'Hollow Fig Feast'];
     const cName = cropNames[t.tier - 1] || `T${t.tier} Crop`;
     const mName = mealNames[t.tier - 1] || `T${t.tier} Meal`;
     const mealStat = 4 + (t.tier - 1) * 3;
@@ -1524,7 +1524,7 @@ window.Eldervale = window.Eldervale || {};
     { id: 'frost_shard',    name: 'Frost Shard',    icon: '❄️', category: 'dungeon_mat', tier: 2, price: 95,   guide: 'Found in Glacial Depths. Forges T2–T3 gear & Greater Healing Pots.' },
     { id: 'dungeon_core',   name: 'Abyssal Core',   icon: '🔶', category: 'dungeon_mat', tier: 4, price: 240,  guide: 'Found in Sunken Ruins & Gilded Halls. Forges T4–T5 gear & Super Healing Pots.' },
     { id: 'occult_essence', name: 'Occult Essence', icon: '🔮', category: 'dungeon_mat', tier: 6, price: 520,  guide: 'Found in Blighted Catacombs & Eldritch Sanctum. Forges T6 gear & Elixirs.' },
-    { id: 'warped_crystal', name: 'Rift Crystal',   icon: '💠', category: 'dungeon_mat', tier: 7, price: 1100, guide: 'Found in Rift Abyss. Required to forge T7–T8 Aetherium gear!' },
+    { id: 'warped_crystal', name: 'Rift Crystal',   icon: '💠', category: 'dungeon_mat', tier: 7, price: 1100, guide: 'Found in Rift Abyss. Required to forge T7–T8 Wardensteel and Grimsteel gear!' },
     { id: 'gem_shard',      name: 'Gem Shard',      icon: '💎', category: 'dungeon_mat', tier: 1, price: 24,   guide: 'Mined from Dungeon Ore Veins. Imbue at Apothecary to craft Combat & Teleport Runes!' },
     { id: 'empty_vial',     name: 'Crystal Vial',   icon: '🫙', category: 'material',    tier: 1, price: 18,   guide: 'Bought from Merchant. Base container for brewing healing & buff potions.' },
     { id: 'rune_essence',   name: 'Arcane Dust',    icon: '💎', category: 'material',    tier: 1, price: 14,   guide: 'Craft into Teleport Runes & Tiered Combat Runes.' },
