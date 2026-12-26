@@ -472,6 +472,7 @@ window.Eldervale = window.Eldervale || {};
         homeSubTab: 'table', // table | smuggler | craft | guide
         revolution: true,
         mapExpanded: true,
+        minimapMode: 'local', // 'local' | 'overview'
       },
 
       // Active Dungeon Run (null when in Town)

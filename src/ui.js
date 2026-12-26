@@ -52,6 +52,10 @@ window.Eldervale = window.Eldervale || {};
     document.getElementById('app').addEventListener('click', handleActionClick);
     document.getElementById('app').addEventListener('input', handleRangeInput);
     document.getElementById('app').addEventListener('change', handleControlChange);
+    window.addEventListener('resize', () => {
+      const vp = el.main && el.main.querySelector('.minimap-wrap.is-overview .minimap-viewport');
+      if (vp) fitMinimapOverview(vp);
+    });
   }
 
   function handleControlChange(e) {
@@ -239,7 +243,10 @@ window.Eldervale = window.Eldervale || {};
     el.sheetBackdrop.classList.remove('hidden');
   }
 
+  let practiceRoom = null;
+
   function closeSheet() {
+    practiceRoom = null;
     el.sheetBackdrop.classList.add('hidden');
   }
 
@@ -640,8 +647,9 @@ window.Eldervale = window.Eldervale || {};
       </div>
     `;
 
+    const isPuzzleCompact = !!(curRoom && curRoom.kind === 'puzzle' && curRoom.puzzle && !curRoom.puzzle.solved);
     return `
-      <div class="card combat-dash-card room-vitals-combined action-dock-card">
+      <div class="card combat-dash-card room-vitals-combined action-dock-card${isPuzzleCompact ? ' combat-deck--compact' : ''}">
         <div class="card-header" style="margin-bottom:0;padding-bottom:4px">
           <div class="card-title" style="font-size:12.5px">${heroCrest} ${heroName}</div>
           <div style="display:flex;align-items:center;gap:6px">${fbBadge}<span class="card-sub">Combat Lv.${combatLvl}</span></div>
@@ -661,59 +669,61 @@ window.Eldervale = window.Eldervale || {};
           </div>
         </div>
 
-        <div class="room-vitals-divider"></div>
+        <div class="combat-deck-body">
+          <div class="room-vitals-divider"></div>
 
-        <div class="dock-combat-strip">
-          <span class="dock-mini-pill">${styleIcons[pStats.style] || '⚔️'} ${pStats.style === 'ranged' ? 'Ranged' : (pStats.style === 'magic' ? 'Magic' : 'Melee')}</span>
-          <span class="dock-mini-pill ${stanceCls}">${stanceTxt}</span>
-          ${ammoShort}
-          <div class="dock-swing-wrap" title="Auto-attack timer">
-            <div class="bar-track" style="flex:1;height:5px">
-              <div id="live-player-swing" class="bar-fill bar-swing" style="width:${swingPct.toFixed(1)}%"></div>
+          <div class="dock-combat-strip">
+            <span class="dock-mini-pill">${styleIcons[pStats.style] || '⚔️'} ${pStats.style === 'ranged' ? 'Ranged' : (pStats.style === 'magic' ? 'Magic' : 'Melee')}</span>
+            <span class="dock-mini-pill ${stanceCls}">${stanceTxt}</span>
+            ${ammoShort}
+            <div class="dock-swing-wrap" title="Auto-attack timer">
+              <div class="bar-track" style="flex:1;height:5px">
+                <div id="live-player-swing" class="bar-fill bar-swing" style="width:${swingPct.toFixed(1)}%"></div>
+              </div>
+              <span class="dock-swing-sec">${pStats.attackInterval.toFixed(1)}s</span>
             </div>
-            <span class="dock-swing-sec">${pStats.attackInterval.toFixed(1)}s</span>
           </div>
-        </div>
 
-        ${stanceBarHtml}
+          ${stanceBarHtml}
 
-        <div class="combat-wheel-stage">
-          <button id="live-heal-btn" class="cw-quad cw-nw is-heal ${healCount > 0 ? 'is-ready' : ''}" data-action="eat-best" ${healCount <= 0 ? 'disabled' : ''}>
-            <span class="cw-row"><span class="cw-ic">🧪</span><span class="cw-lbl">Heal</span></span>
-            <span class="act-cnt cw-sub">${healCount}</span>
-            <span class="cw-cd-bar"><span id="live-heal-cd-fill" class="cw-cd-fill"></span></span>
-          </button>
-          <button id="live-meal-btn" class="cw-quad cw-ne is-meal ${mealCount > 0 ? 'is-ready' : ''}" data-action="eat-best-meal" ${mealCount <= 0 ? 'disabled' : ''} title="Eat best meal for Well-Fed Stat Buff">
-            <span class="cw-row"><span class="cw-lbl">Meal</span><span class="cw-ic">🍖</span></span>
-            <span class="act-cnt cw-sub">${mealCount}</span>
-            <span class="cw-cd-bar"><span id="live-meal-cd-fill" class="cw-cd-fill"></span></span>
-          </button>
-          <button id="live-mana-btn" class="cw-quad cw-sw is-mana ${manaCount > 0 ? 'is-ready' : ''}" data-action="drink-pot-eff" data-eff="mana" ${manaCount <= 0 ? 'disabled' : ''}>
-            <span class="cw-row"><span class="cw-ic">🔵</span><span class="cw-lbl">Mana</span></span>
-            <span class="act-cnt cw-sub">${manaCount}</span>
-            <span class="cw-cd-bar"><span id="live-mana-cd-fill" class="cw-cd-fill"></span></span>
-          </button>
-          <button class="cw-quad cw-se is-flee ${inDanger ? 'is-danger-ready' : ''}" data-action="flee-room" ${!inDanger ? 'disabled' : ''} title="Retreat to the last completed safe room">
-            <span class="cw-row"><span class="cw-lbl">Flee</span><span class="cw-ic">🏃</span></span>
-            <span class="cw-sub">${inDanger ? 'Retreat' : 'Safe'}</span>
-          </button>
+          <div class="combat-wheel-stage">
+            <button id="live-heal-btn" class="cw-quad cw-nw is-heal ${healCount > 0 ? 'is-ready' : ''}" data-action="eat-best" ${healCount <= 0 ? 'disabled' : ''}>
+              <span class="cw-row"><span class="cw-ic">🧪</span><span class="cw-lbl">Heal</span></span>
+              <span class="act-cnt cw-sub">${healCount}</span>
+              <span class="cw-cd-bar"><span id="live-heal-cd-fill" class="cw-cd-fill"></span></span>
+            </button>
+            <button id="live-meal-btn" class="cw-quad cw-ne is-meal ${mealCount > 0 ? 'is-ready' : ''}" data-action="eat-best-meal" ${mealCount <= 0 ? 'disabled' : ''} title="Eat best meal for Well-Fed Stat Buff">
+              <span class="cw-row"><span class="cw-lbl">Meal</span><span class="cw-ic">🍖</span></span>
+              <span class="act-cnt cw-sub">${mealCount}</span>
+              <span class="cw-cd-bar"><span id="live-meal-cd-fill" class="cw-cd-fill"></span></span>
+            </button>
+            <button id="live-mana-btn" class="cw-quad cw-sw is-mana ${manaCount > 0 ? 'is-ready' : ''}" data-action="drink-pot-eff" data-eff="mana" ${manaCount <= 0 ? 'disabled' : ''}>
+              <span class="cw-row"><span class="cw-ic">🔵</span><span class="cw-lbl">Mana</span></span>
+              <span class="act-cnt cw-sub">${manaCount}</span>
+              <span class="cw-cd-bar"><span id="live-mana-cd-fill" class="cw-cd-fill"></span></span>
+            </button>
+            <button class="cw-quad cw-se is-flee ${inDanger ? 'is-danger-ready' : ''}" data-action="flee-room" ${!inDanger ? 'disabled' : ''} title="Retreat to the last completed safe room">
+              <span class="cw-row"><span class="cw-lbl">Flee</span><span class="cw-ic">🏃</span></span>
+              <span class="cw-sub">${inDanger ? 'Retreat' : 'Safe'}</span>
+            </button>
 
-          <button id="live-special-btn" class="cw-hub ${canStrike ? 'is-charged' : ''}" data-action="cast-special" ${!canStrike ? 'disabled' : ''} title="Power Strike: 1.85× heavy hit (15 MP)">
-            <svg class="cw-cd-svg" viewBox="0 0 80 80" aria-hidden="true">
-              <circle class="cw-cd-track" cx="40" cy="40" r="36"/>
-              <circle id="live-special-ring" class="cw-cd-ring" cx="40" cy="40" r="36" stroke-dasharray="226.19" stroke-dashoffset="${canStrike ? '0' : '226.19'}" style="stroke:${canStrike ? '#22c55e' : '#ef4444'}"/>
-            </svg>
-            <span class="cw-hub-ring" aria-hidden="true"></span>
-            <span class="cw-hub-ic">⚡</span>
-            <span class="cw-hub-lbl">Strike</span>
-            <span id="live-special-cost" class="cw-hub-cost">15 MP</span>
-          </button>
-        </div>
+            <button id="live-special-btn" class="cw-hub ${canStrike ? 'is-charged' : ''}" data-action="cast-special" ${!canStrike ? 'disabled' : ''} title="Power Strike: 1.85× heavy hit (15 MP)">
+              <svg class="cw-cd-svg" viewBox="0 0 80 80" aria-hidden="true">
+                <circle class="cw-cd-track" cx="40" cy="40" r="36"/>
+                <circle id="live-special-ring" class="cw-cd-ring" cx="40" cy="40" r="36" stroke-dasharray="226.19" stroke-dashoffset="${canStrike ? '0' : '226.19'}" style="stroke:${canStrike ? '#22c55e' : '#ef4444'}"/>
+              </svg>
+              <span class="cw-hub-ring" aria-hidden="true"></span>
+              <span class="cw-hub-ic">⚡</span>
+              <span class="cw-hub-lbl">Strike</span>
+              <span id="live-special-cost" class="cw-hub-cost">15 MP</span>
+            </button>
+          </div>
 
-        <div class="combat-buff-strip">
-          <button class="cw-buff-btn" data-action="drink-pot-eff" data-eff="combat" ${combatPotCount <= 0 ? 'disabled' : ''}>🔥 Combat <strong>${combatPotCount}</strong></button>
-          <button class="cw-buff-btn" data-action="drink-pot-eff" data-eff="skill" ${skillPotCount <= 0 ? 'disabled' : ''}>🟢 Skill <strong>${skillPotCount}</strong></button>
-          <button class="cw-buff-btn" data-action="drink-pot-eff" data-eff="rejuv" ${rejuvCount <= 0 ? 'disabled' : ''}>💖 Rejuv <strong>${rejuvCount}</strong></button>
+          <div class="combat-buff-strip">
+            <button class="cw-buff-btn" data-action="drink-pot-eff" data-eff="combat" ${combatPotCount <= 0 ? 'disabled' : ''}>🔥 Combat <strong>${combatPotCount}</strong></button>
+            <button class="cw-buff-btn" data-action="drink-pot-eff" data-eff="skill" ${skillPotCount <= 0 ? 'disabled' : ''}>🟢 Skill <strong>${skillPotCount}</strong></button>
+            <button class="cw-buff-btn" data-action="drink-pot-eff" data-eff="rejuv" ${rejuvCount <= 0 ? 'disabled' : ''}>💖 Rejuv <strong>${rejuvCount}</strong></button>
+          </div>
         </div>
       </div>
     `;
@@ -3854,8 +3864,35 @@ window.Eldervale = window.Eldervale || {};
   // ==========================================================================
   // GRID MINIMAP & ACTIVE DUNGEON VIEWS
   // ==========================================================================
+  function fitMinimapOverview(mapVp) {
+    if (!mapVp) return;
+    const grid = mapVp.querySelector('.minimap-grid');
+    if (!grid) return;
+    const cols = Math.max(1, Number(grid.dataset.cols) || 4);
+    const rows = Math.max(1, Number(grid.dataset.rows) || 4);
+    const vpW = mapVp.clientWidth;
+    const vpH = mapVp.clientHeight;
+    if (!vpW || !vpH) return;
+    // Reserve 36px top (clears top-right toggle button), 8px bottom, 8px each side
+    const availW = Math.max(60, vpW - 16);
+    const availH = Math.max(60, vpH - 44);
+    const maxDim = Math.max(cols, rows);
+    const gap = maxDim >= 8 ? (Math.min(availW, availH) < 200 ? 2 : 3) : 5;
+    const cellW = Math.floor((availW - (cols - 1) * gap) / cols);
+    const cellH = Math.floor((availH - (rows - 1) * gap) / rows);
+    const cellPx = Math.max(10, Math.min(cellW, cellH, 62));
+    const cellFont = Math.max(8, Math.round(cellPx * 0.44));
+    grid.style.setProperty('--cell-px', `${cellPx}px`);
+    grid.style.setProperty('--cell-font', `${cellFont}px`);
+    grid.style.setProperty('--map-gap', `${gap}px`);
+    mapVp.scrollLeft = 0;
+    mapVp.scrollTop = 0;
+  }
+
   function renderMinimap(run, compact = true) {
     const { cols, rows, rooms } = run.map;
+    const uiState = DH.State.get().ui || {};
+    const isOverview = !compact && uiState.minimapMode === 'overview';
 
     // Dynamic zoom: compute tight bounding box of visible (explored + adjacent) rooms
     let minX = cols, maxX = -1, minY = rows, maxY = -1;
@@ -3875,12 +3912,13 @@ window.Eldervale = window.Eldervale || {};
       }
     }
 
-    // Fixed cell size so tiles NEVER jump or resize when walking around the dungeon!
+    // Fixed cell size in Local mode so tiles never jump; auto-fit in Overview mode
     const visCols = cols;
     const visRows = rows;
-    const gap = compact ? 4 : 7;
-    const cellPx = compact ? 34 : 70;
-    const cellFont = compact ? 14 : 26;
+    const maxDim = Math.max(visCols, visRows);
+    const gap = isOverview ? (maxDim >= 8 ? 3 : 5) : (compact ? 4 : 7);
+    const cellPx = isOverview ? (maxDim >= 8 ? 30 : 54) : (compact ? 34 : 70);
+    const cellFont = isOverview ? Math.max(9, Math.round(cellPx * 0.44)) : (compact ? 14 : 26);
 
     const cells = [];
     for (let y = 0; y < rows; y++) {
@@ -3966,10 +4004,26 @@ window.Eldervale = window.Eldervale || {};
     }
 
     return `
-      <div class="minimap-wrap">
+      <div class="minimap-wrap ${isOverview ? 'is-overview' : ''}">
+        ${!compact ? `
+          <button
+            type="button"
+            class="minimap-mode-btn ${isOverview ? 'is-active' : ''}"
+            data-action="toggle-minimap-mode"
+            aria-pressed="${isOverview ? 'true' : 'false'}"
+            title="${isOverview ? 'Switch to Local zoomed minimap' : 'Switch to Full-Floor Overview'}"
+          >
+            <svg class="minimap-mode-ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              ${isOverview
+                ? '<rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/>'
+                : '<path d="M2 6V2h4M14 10v4h-4M10 2h4v4M6 14H2v-4"/>'}
+            </svg>
+            <span>${isOverview ? 'Overview' : 'Local'}</span>
+          </button>
+        ` : ''}
         <div class="minimap-viewport">
           <div class="minimap-pad-stage">
-            <div class="minimap-grid" style="grid-template-columns: repeat(${visCols}, auto);--cell-px:${cellPx}px;--cell-font:${cellFont}px;--map-gap:${gap}px;">
+            <div class="minimap-grid" data-cols="${visCols}" data-rows="${visRows}" style="grid-template-columns: repeat(${visCols}, auto);--cell-px:${cellPx}px;--cell-font:${cellFont}px;--map-gap:${gap}px;">
               ${cells.join('')}
             </div>
           </div>
@@ -4007,11 +4061,18 @@ window.Eldervale = window.Eldervale || {};
     if (isCompleted && room.kind !== 'home') badges.push(`<span class="badge badge-clear">✓ Cleared</span>`);
     if (run.pgsKey === room.key) badges.push(`<span class="badge" style="color:#38bdf8">🌀 Waystone</span>`);
 
+    const aliveCount = room.monsters ? room.monsters.filter((m) => m.hp > 0).length : 0;
+    const hasUnsolvedPuzzle = !!(room.kind === 'puzzle' && room.puzzle && !room.puzzle.solved);
+    const hasBossMech = !!(room.monsters && room.monsters.some((m) => m.isBoss && m.hp > 0 && m.mechanicActive));
+    const lootCount = (!aliveCount && !hasUnsolvedPuzzle && room.loot) ? room.loot.length : 0;
+    const nodeCount = room.nodes ? room.nodes.filter((n) => n.charges > 0).length : 0;
+    const isFreshLoot = !!(lootCount > 0 && room.lootRevealAt && (Date.now() - room.lootRevealAt) < 1600);
+
     let bodyHtml = '';
     let lootHtml = '';
     if (room.kind === 'home') bodyHtml = renderHomeRoomBody(run);
     else if (room.kind === 'puzzle') {
-      bodyHtml = renderPuzzleBody(room);
+      bodyHtml = renderPuzzleBody(room, { run });
       lootHtml = renderRoomLoot(room);
     } else {
       bodyHtml = renderCombatBody(run, room);
@@ -4021,7 +4082,7 @@ window.Eldervale = window.Eldervale || {};
     const gatherCardHtml = renderRoomGatheringCard(run, room);
 
     let bossCompleteHtml = '';
-    if (room.kind === 'boss' && run.bossDefeated) {
+    if (room.kind === 'boss' && run.bossDefeated && !aliveCount && lootCount === 0 && nodeCount === 0 && !run.activeGather) {
       bossCompleteHtml = `
         <div class="chamber-cleared-stage boss-vanquished-stage">
           <div class="chamber-cleared-emblem is-victory">🏆</div>
@@ -4034,12 +4095,6 @@ window.Eldervale = window.Eldervale || {};
         </div>
       `;
     }
-
-    const aliveCount = room.monsters ? room.monsters.filter((m) => m.hp > 0).length : 0;
-    const hasBossMech = !!(room.monsters && room.monsters.some((m) => m.isBoss && m.hp > 0 && m.mechanicActive));
-    const lootCount = (!aliveCount && room.loot) ? room.loot.length : 0;
-    const nodeCount = room.nodes ? room.nodes.filter((n) => n.charges > 0).length : 0;
-    const isFreshLoot = !!(lootCount > 0 && room.lootRevealAt && (Date.now() - room.lootRevealAt) < 1600);
 
     let tickerRightHtml = `<span class="room-ticker-pill is-safe">✓ Safe</span>`;
     if (hasBossMech) {
@@ -4237,9 +4292,10 @@ window.Eldervale = window.Eldervale || {};
   }
 
   function renderRoomLoot(room) {
-    // Combat State Lockout: hide Room Loot while any monster in the room is still alive
+    // Strict 4-layer sequence: hide Room Loot while any monster is alive or puzzle is unsolved
     const hasAlive = !!(room.monsters && room.monsters.some((m) => m.hp > 0));
-    if (hasAlive || !room.loot || room.loot.length === 0) return '';
+    const hasUnsolvedPuzzle = !!(room.kind === 'puzzle' && room.puzzle && !room.puzzle.solved);
+    if (hasAlive || hasUnsolvedPuzzle || !room.loot || room.loot.length === 0) return '';
 
     const isFreshReveal = !!(room.lootRevealAt && (Date.now() - room.lootRevealAt) < 1600);
     const lootBtns = room.loot.map((l) => {
@@ -4266,9 +4322,11 @@ window.Eldervale = window.Eldervale || {};
   }
 
   function renderRoomGatheringCard(run, room) {
-    // Strict 4-layer sequence: Monsters -> Loot -> Resources -> Chamber Cleared
+    // Strict 4-layer sequence: Monsters/Puzzle -> Loot -> Resources -> Chamber Cleared
     const hasAlive = !!(room && room.monsters && room.monsters.some((m) => m.hp > 0));
     if (hasAlive) return '';
+    const hasUnsolvedPuzzle = !!(room && room.kind === 'puzzle' && room.puzzle && !room.puzzle.solved);
+    if (hasUnsolvedPuzzle) return '';
     const hasLoot = !!(room && room.loot && room.loot.length > 0);
     if (hasLoot) return '';
     const nodes = room && room.nodes ? room.nodes.filter((n) => n.charges > 0) : [];
@@ -4560,35 +4618,105 @@ window.Eldervale = window.Eldervale || {};
     return `<div class="list-stack">${rows.join('')}</div>`;
   }
 
-  function renderPuzzleBody(room) {
+  function renderPuzzleBody(room, opts = {}) {
     const p = room.puzzle;
     if (!p) return '';
-    if (p.solved) return `<div class="puzzle-box"><div class="card-title text-pos">✅ ${p.icon} ${p.title} Solved!</div></div>`;
+    const isPractice = !!opts.isPractice;
+    const act = isPractice ? 'practice-puzzle-act' : 'puzzle-act';
+    const idPrefix = isPractice ? 'practice-sentinel' : 'live-sentinel';
+    if (p.solved) {
+      if (isPractice) {
+        return `<div class="puzzle-box"><div class="card-title text-pos">✅ ${p.icon} ${p.title} Solved! (Practice Mode)</div><div class="card-sub" style="margin-top:4px">No XP, HP, or save data was modified. Tap Reset Puzzle to replay.</div></div>`;
+      }
+      const lootCnt = (room.loot && room.loot.length) || 0;
+      const nodeCnt = (room.nodes && room.nodes.filter((n) => n.charges > 0).length) || 0;
+      if (lootCnt > 0 || nodeCnt > 0 || (opts.run && opts.run.activeGather)) return '';
+      return `<div class="puzzle-box"><div class="card-title text-pos">✅ ${p.icon} ${p.title} Solved!</div></div>`;
+    }
 
     let boardHtml = '';
     if (p.type === 'sliding_tiles') {
-      boardHtml = `<div class="puzzle-grid-3">${p.board.map((val, i) => `<button class="puzzle-tile ${val === 0 ? 'empty' : (val === i + 1 ? 'correct' : '')}" data-action="puzzle-act" data-pact="tap_tile" data-payload="${i}">${val === 0 ? '' : val}</button>`).join('')}</div>`;
+      boardHtml = `<div class="puzzle-grid-3">${p.board.map((val, i) => `<button class="puzzle-tile ${val === 0 ? 'empty' : (val === i + 1 ? 'correct' : '')}" data-action="${act}" data-pact="tap_tile" data-payload="${i}">${val === 0 ? '' : val}</button>`).join('')}</div>`;
     } else if (p.type === 'sliding_statues') {
       boardHtml = `<div class="puzzle-grid-3">${Array.from({ length: 9 }, (_, i) => {
         const sIdx = p.statues.indexOf(i);
         const isTarget = p.targets.includes(i);
-        return `<button class="puzzle-tile ${sIdx !== -1 && isTarget ? 'correct' : isTarget ? 'goal' : ''} ${sIdx !== -1 && p.selectedStatue === sIdx ? 'selected' : ''}" data-action="puzzle-act" data-pact="tap_cell" data-payload="${i}">${sIdx !== -1 ? '🗿' : (isTarget ? '💠' : '')}</button>`;
+        return `<button class="puzzle-tile ${sIdx !== -1 && isTarget ? 'correct' : isTarget ? 'goal' : ''} ${sIdx !== -1 && p.selectedStatue === sIdx ? 'selected' : ''}" data-action="${act}" data-pact="tap_cell" data-payload="${i}">${sIdx !== -1 ? '🗿' : (isTarget ? '💠' : '')}</button>`;
       }).join('')}</div>`;
     } else if (p.type === 'sleeping_brutes') {
       boardHtml = `<div class="puzzle-grid-3">${p.cells.map((kind, i) => {
         const done = p.activated.includes(i);
-        return `<button class="puzzle-tile ${done ? 'correct' : (kind === 'brute' ? 'danger' : '')}" data-action="puzzle-act" data-pact="tap_cell" data-payload="${i}">${done ? '✅' : kind === 'brute' ? '😴' : kind === 'switch' ? '🔔' : '·'}</button>`;
+        return `<button class="puzzle-tile ${done ? 'correct' : (kind === 'brute' ? 'danger' : '')}" data-action="${act}" data-pact="tap_cell" data-payload="${i}">${done ? '✅' : kind === 'brute' ? '😴' : kind === 'switch' ? '🔔' : '·'}</button>`;
       }).join('')}</div>`;
     } else if (p.type === 'seeker_sentinel') {
       const steps = Array.from({ length: p.goal }, (_, i) => (i < p.progress ? '🟢' : '⚪')).join(' ');
-      boardHtml = `<div style="text-align:center;margin:10px 0"><div id="live-sentinel-eye" style="font-size:26px;margin-bottom:4px">${p.eyeWatching ? '👁️🔴 WATCHING!' : '😌🟢 SAFE'}</div><div id="live-sentinel-steps" style="font-size:15px;margin-bottom:10px">${steps} (${p.progress}/${p.goal})</div><button id="live-sentinel-btn" class="btn ${p.eyeWatching ? 'btn-danger' : 'btn-success'} btn-block" data-action="puzzle-act" data-pact="sneak" data-payload="1">${p.eyeWatching ? '⚠️ Wait for Green...' : '💨 Sneak Step!'}</button></div>`;
+      boardHtml = `<div style="text-align:center;margin:10px 0"><div id="${idPrefix}-eye" style="font-size:26px;margin-bottom:4px">${p.eyeWatching ? '👁️🔴 WATCHING!' : '😌🟢 SAFE'}</div><div id="${idPrefix}-steps" style="font-size:15px;margin-bottom:10px">${steps} (${p.progress}/${p.goal})</div><button id="${idPrefix}-btn" class="btn ${p.eyeWatching ? 'btn-danger' : 'btn-success'} btn-block" data-action="${act}" data-pact="sneak" data-payload="1">${p.eyeWatching ? '⚠️ Wait for Green...' : '💨 Sneak Step!'}</button></div>`;
     } else if (p.type === 'unhappy_ghost') {
-      boardHtml = `<div class="list-stack" style="margin-top:8px">${p.steps.map((st, idx) => `<button class="btn btn-sm ${idx < p.step ? 'btn-success' : (idx === p.step ? 'btn-primary' : '')}" data-action="puzzle-act" data-pact="rite" data-payload="${idx}" ${idx < p.step ? 'disabled' : ''}>${idx < p.step ? '✓ ' : `${idx + 1}. `}${st.label}</button>`).join('')}</div>`;
+      boardHtml = `<div class="list-stack" style="margin-top:8px">${p.steps.map((st, idx) => `<button class="btn btn-sm ${idx < p.step ? 'btn-success' : (idx === p.step ? 'btn-primary' : '')}" data-action="${act}" data-pact="rite" data-payload="${idx}" ${idx < p.step ? 'disabled' : ''}>${idx < p.step ? '✓ ' : `${idx + 1}. `}${st.label}</button>`).join('')}</div>`;
     } else {
-      boardHtml = `<div class="puzzle-grid-3">${p.tiles.map((t, i) => `<button class="puzzle-tile ${t.matched ? 'correct' : ''}" data-action="puzzle-act" data-pact="tap_flower" data-payload="${i}">${t.matched || t.revealed ? t.sym : '🌿'}</button>`).join('')}</div>`;
+      boardHtml = `<div class="puzzle-grid-3">${p.tiles.map((t, i) => `<button class="puzzle-tile ${t.matched ? 'correct' : ''}" data-action="${act}" data-pact="tap_flower" data-payload="${i}">${t.matched || t.revealed ? t.sym : '🌿'}</button>`).join('')}</div>`;
     }
 
-    return `<div class="puzzle-box"><div class="card-header" style="margin-bottom:4px"><div class="card-title">${p.icon} ${p.title}</div><span class="badge badge-puzzle">+${p.xpReward} XP</span></div><div class="card-sub">${p.hint}</div>${boardHtml}</div>`;
+    return `<div class="puzzle-box"><div class="card-header" style="margin-bottom:4px"><div class="card-title">${p.icon} ${p.title}</div><span class="badge badge-puzzle">${isPractice ? 'Practice' : `+${p.xpReward} XP`}</span></div><div class="card-sub">${p.hint}</div>${boardHtml}</div>`;
+  }
+
+  function openPuzzlePickerSheet() {
+    const types = (DH.Puzzles && Array.isArray(DH.Puzzles.TYPES)) ? DH.Puzzles.TYPES : [];
+    const rows = types.map((type) => {
+      const sample = DH.Puzzles.create(type, 1);
+      return `
+        <div class="item-row">
+          <div class="item-left">
+            <div class="item-ic">${sample.icon || '🧩'}</div>
+            <div style="min-width:0">
+              <div class="item-title">${esc(sample.title)} <span class="badge">${esc(sample.skill || 'puzzle')}</span></div>
+              <div class="item-meta">${esc(sample.type)} • C5+ Puzzle Room</div>
+            </div>
+          </div>
+          <button class="btn btn-xs btn-primary" data-action="practice-launch" data-ptype="${esc(type)}">▶ Play / Test</button>
+        </div>
+      `;
+    }).join('');
+    openSheet(`🧩 Puzzle Practice (${types.length})`, `
+      <div class="card-sub" style="margin-bottom:8px">🧪 <strong>Sandbox Mode:</strong> Test any dungeon puzzle safely. No HP, XP, gold, keys, items, or save data will be altered.</div>
+      <div class="list-stack" style="margin-bottom:10px">${rows}</div>
+      <button class="btn btn-sm btn-block" data-action="open-settings">← Back to Settings</button>
+    `);
+  }
+
+  function renderPracticePuzzle() {
+    if (!practiceRoom || !practiceRoom.puzzle) return;
+    const p = practiceRoom.puzzle;
+    openSheet(`🧪 Practice: ${p.title}`, `
+      <div class="chip chip-accent" style="margin-bottom:8px;display:inline-flex">🧪 Practice Sandbox — No HP, XP, or save changes</div>
+      ${renderPuzzleBody(practiceRoom, { isPractice: true })}
+      <div style="display:flex;gap:6px;margin-top:10px">
+        <button class="btn btn-sm btn-gold" style="flex:1" data-action="practice-reset">🔄 Reset Puzzle</button>
+        <button class="btn btn-sm" style="flex:1" data-action="open-puzzle-practice">← All Puzzles</button>
+        <button class="btn btn-sm" data-action="close-sheet">Close</button>
+      </div>
+    `);
+  }
+
+  function tickPractice(dt) {
+    if (!practiceRoom || !practiceRoom.puzzle || practiceRoom.puzzle.solved) return;
+    if (!DH.Puzzles.tick(practiceRoom, dt)) return;
+    const p = practiceRoom.puzzle;
+    if (p.type === 'seeker_sentinel') {
+      const eyeEl = document.getElementById('practice-sentinel-eye');
+      const stepsEl = document.getElementById('practice-sentinel-steps');
+      const btnEl = document.getElementById('practice-sentinel-btn');
+      if (eyeEl && stepsEl && btnEl) {
+        const eyeText = p.eyeWatching ? '👁️🔴 WATCHING!' : '😌🟢 SAFE';
+        if (eyeEl.textContent !== eyeText) eyeEl.textContent = eyeText;
+        const stepsText = `${Array.from({ length: p.goal }, (_, i) => (i < p.progress ? '🟢' : '⚪')).join(' ')} (${p.progress}/${p.goal})`;
+        if (stepsEl.textContent !== stepsText) stepsEl.textContent = stepsText;
+        const btnCls = `btn ${p.eyeWatching ? 'btn-danger' : 'btn-success'} btn-block`;
+        if (btnEl.className !== btnCls) btnEl.className = btnCls;
+        const btnText = p.eyeWatching ? '⚠️ Wait for Green...' : '💨 Sneak Step!';
+        if (btnEl.textContent !== btnText) btnEl.textContent = btnText;
+      }
+    }
   }
 
   function renderRunMapTab(run) {
@@ -5064,6 +5192,7 @@ window.Eldervale = window.Eldervale || {};
           </a>
           <button class="btn btn-sm" data-action="check-update">🔄 Check Update</button>
         </div>
+        <button class="btn btn-sm btn-gold btn-block" style="margin-top:6px" data-action="open-puzzle-practice">🧩 Puzzle Practice (Test)</button>
       </div>
 
       ${!inRun ? `
@@ -5188,14 +5317,19 @@ window.Eldervale = window.Eldervale || {};
     renderBottomNav();
     renderContextGuide();
 
-    // Auto-center minimap viewport on the player's current room
-    const mapVp = el.main.querySelector('.minimap-viewport');
-    const curCell = mapVp ? mapVp.querySelector('.map-cell.current') : null;
-    if (mapVp && curCell) {
-      const vpRect = mapVp.getBoundingClientRect();
-      const cRect = curCell.getBoundingClientRect();
-      mapVp.scrollLeft += (cRect.left + cRect.width / 2) - (vpRect.left + vpRect.width / 2);
-      mapVp.scrollTop += (cRect.top + cRect.height / 2) - (vpRect.top + vpRect.height / 2);
+    // Auto-center minimap viewport on the player's current room (Local) or fit whole grid (Overview)
+    const mapWrap = el.main.querySelector('.minimap-wrap');
+    const mapVp = mapWrap ? mapWrap.querySelector('.minimap-viewport') : null;
+    if (mapVp && mapWrap.classList.contains('is-overview')) {
+      fitMinimapOverview(mapVp);
+    } else if (mapVp) {
+      const curCell = mapVp.querySelector('.map-cell.current');
+      if (curCell) {
+        const vpRect = mapVp.getBoundingClientRect();
+        const cRect = curCell.getBoundingClientRect();
+        mapVp.scrollLeft += (cRect.left + cRect.width / 2) - (vpRect.left + vpRect.width / 2);
+        mapVp.scrollTop += (cRect.top + cRect.height / 2) - (vpRect.top + vpRect.height / 2);
+      }
     }
 
     el.main.scrollTop = prevScroll;
@@ -6077,6 +6211,12 @@ window.Eldervale = window.Eldervale || {};
         state.ui.mapExpanded = !state.ui.mapExpanded;
         render();
         break;
+      case 'toggle-minimap-mode':
+        e.stopPropagation();
+        state.ui.minimapMode = (state.ui.minimapMode === 'overview') ? 'local' : 'overview';
+        DH.State.save();
+        render();
+        break;
       case 'open-keys':
         openKeysSheet();
         break;
@@ -6237,6 +6377,36 @@ window.Eldervale = window.Eldervale || {};
       case 'gather-node':
         DH.Dungeon.gatherNode(target.dataset.uid);
         render();
+        break;
+      case 'open-puzzle-practice':
+        practiceRoom = null;
+        openPuzzlePickerSheet();
+        break;
+      case 'practice-launch': {
+        const ptype = target.dataset.ptype;
+        if (!ptype || !DH.Puzzles) break;
+        practiceRoom = {
+          isPractice: true,
+          kind: 'puzzle',
+          cleared: false,
+          monsters: [],
+          puzzle: DH.Puzzles.create(ptype, DH.State.getDungeonLevel()),
+        };
+        renderPracticePuzzle();
+        break;
+      }
+      case 'practice-reset':
+        if (practiceRoom && practiceRoom.puzzle) {
+          practiceRoom.puzzle = DH.Puzzles.create(practiceRoom.puzzle.type, DH.State.getDungeonLevel());
+          practiceRoom.cleared = false;
+          renderPracticePuzzle();
+        }
+        break;
+      case 'practice-puzzle-act':
+        if (practiceRoom && practiceRoom.puzzle) {
+          DH.Puzzles.interact(practiceRoom, target.dataset.pact, Number(target.dataset.payload));
+          renderPracticePuzzle();
+        }
         break;
       case 'puzzle-act': {
         const run = state.run;
@@ -6488,6 +6658,8 @@ window.Eldervale = window.Eldervale || {};
     initDom,
     render,
     renderLive,
+    renderPracticePuzzle,
+    tickPractice,
     spawnSplat,
     triggerSkillLevelUp,
     formatMoney,

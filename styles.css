@@ -874,6 +874,7 @@ button, input, select {
    GRID MINIMAP (4x4, 4x8, 8x8)
    ============================================================================ */
 .minimap-wrap {
+  position: relative;
   background: rgba(8, 11, 18, 0.85);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -882,6 +883,95 @@ button, input, select {
   user-select: none;
   display: flex;
   flex-direction: column;
+}
+
+.minimap-mode-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 6;
+  background: linear-gradient(180deg, #161E27 0%, #0D131A 100%);
+  border: 1px solid #C89B54;
+  color: #E5D4B3;
+  border-radius: 5px;
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+  transition: border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+.minimap-mode-btn:hover {
+  border-color: #E8C068;
+  color: #FDE68A;
+}
+.minimap-mode-btn.is-active {
+  border-color: #D97706;
+  color: #FDE68A;
+  background: linear-gradient(180deg, rgba(217, 119, 6, 0.24) 0%, #161E27 100%);
+  box-shadow: 0 0 10px rgba(217, 119, 6, 0.45), inset 0 1px 0 rgba(253, 230, 138, 0.2);
+}
+.minimap-mode-ic {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 auto;
+}
+
+body[data-mode="day"] .minimap-mode-btn {
+  background: linear-gradient(180deg, #f8f1e4 0%, #e7d9bf 100%);
+  border-color: #9a6d2a;
+  color: #3a2a14;
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.15);
+}
+body[data-mode="day"] .minimap-mode-btn.is-active {
+  background: linear-gradient(180deg, rgba(217, 119, 6, 0.22) 0%, #f5e2bd 100%);
+  border-color: #b45309;
+  color: #78350f;
+  box-shadow: 0 0 8px rgba(217, 119, 6, 0.35);
+}
+
+.minimap-wrap.is-overview .minimap-viewport {
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.minimap-wrap.is-overview .minimap-pad-stage {
+  padding: 36px 8px 8px 8px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+}
+.minimap-wrap.is-overview .map-cell {
+  border-radius: clamp(3px, calc(var(--cell-px) * 0.14), 7px);
+}
+.minimap-wrap.is-overview .map-cell.current {
+  transform: scale(1.04);
+  box-shadow: 0 0 8px var(--accent-glow), inset 0 0 5px var(--accent-soft);
+}
+.minimap-wrap.is-overview .map-key-svg {
+  width: clamp(10px, calc(var(--cell-px) * 0.44), 24px);
+  height: clamp(10px, calc(var(--cell-px) * 0.44), 24px);
+}
+.minimap-wrap.is-overview .map-key-tag {
+  font-size: clamp(6px, calc(var(--cell-px) * 0.22), 10px);
+}
+.minimap-wrap.is-overview .map-key-req {
+  gap: 1px;
+}
+.minimap-wrap.is-overview .door-pip.n { top: -2px; width: clamp(5px, calc(var(--cell-px) * 0.26), 9px); height: 3px; }
+.minimap-wrap.is-overview .door-pip.s { bottom: -2px; width: clamp(5px, calc(var(--cell-px) * 0.26), 9px); height: 3px; }
+.minimap-wrap.is-overview .door-pip.w { left: -2px; width: 3px; height: clamp(5px, calc(var(--cell-px) * 0.26), 9px); }
+.minimap-wrap.is-overview .door-pip.e { right: -2px; width: 3px; height: clamp(5px, calc(var(--cell-px) * 0.26), 9px); }
+.minimap-wrap.is-overview .gs-pin {
+  font-size: 7px;
+  padding: 0 2px;
 }
 
 .minimap-viewport {
@@ -4745,6 +4835,28 @@ body[data-mode="day"] .card-themed::before {
   flex-direction: column;
   gap: 6px;
   padding: 7px 8px !important;
+}
+
+.combat-deck-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 360px;
+  opacity: 1;
+  overflow: hidden;
+  transition: max-height 220ms ease, opacity 180ms ease, margin 200ms ease;
+}
+
+.action-dock-card.combat-deck--compact {
+  gap: 4px;
+  padding: 6px 8px !important;
+}
+
+.action-dock-card.combat-deck--compact .combat-deck-body {
+  max-height: 0;
+  opacity: 0;
+  margin-top: -4px;
+  pointer-events: none;
 }
 
 .dock-combat-strip {

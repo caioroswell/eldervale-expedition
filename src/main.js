@@ -12,6 +12,7 @@
 
     const state = DH.State.get();
     const dirty = DH.Combat.tick(dt);
+    if (DH.UI && DH.UI.tickPractice) DH.UI.tickPractice(dt);
     liveUiAccum += dt;
     const inLiveTownTab = !state.run && (state.ui.townTab === 'garden' || state.ui.townTab === 'contracts');
     if (dirty || (state.run && liveUiAccum >= 0.05) || (state.townAction && liveUiAccum >= 0.05) || (inLiveTownTab && liveUiAccum >= 0.25)) {

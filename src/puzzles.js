@@ -148,6 +148,10 @@ window.Eldervale = window.Eldervale || {};
     if (!p || p.solved) return;
     p.solved = true;
     room.cleared = true;
+    if (room.isPractice) {
+      DH.UI.toast(`✅ ${p.title} Solved! (Practice Mode)`, 'success');
+      return;
+    }
     const state = DH.State.get();
     state.records.puzzlesSolved += 1;
     if (state.run) state.run.puzzlesSolved += 1;
@@ -195,14 +199,22 @@ window.Eldervale = window.Eldervale || {};
         if (p.activated.length >= 4) completePuzzle(room);
       } else if (kind === 'brute') {
         p.noise += 1;
-        const run = DH.State.get().run;
-        if (run) applyTrapDamage(run, 0.13, 'Woke a Sleeping Brute!');
+        if (room.isPractice) {
+          DH.UI.toast('❌ Woke a Sleeping Brute! (Practice Mode — no HP lost)', 'danger');
+        } else {
+          const run = DH.State.get().run;
+          if (run) applyTrapDamage(run, 0.13, 'Woke a Sleeping Brute!');
+        }
       }
     } else if (p.type === 'seeker_sentinel' && action === 'sneak') {
       if (p.eyeWatching) {
         p.progress = Math.max(0, p.progress - 1);
-        const run = DH.State.get().run;
-        if (run) applyTrapDamage(run, 0.15, 'Spotted by Sentinel!');
+        if (room.isPractice) {
+          DH.UI.toast('❌ Spotted by Sentinel! Step -1 (Practice Mode — no HP lost)', 'danger');
+        } else {
+          const run = DH.State.get().run;
+          if (run) applyTrapDamage(run, 0.15, 'Spotted by Sentinel!');
+        }
       } else {
         p.progress += 1;
         if (p.progress >= p.goal) completePuzzle(room);
@@ -235,7 +247,11 @@ window.Eldervale = window.Eldervale || {};
           setTimeout(() => {
             if (p.tiles[prevIdx] && !p.tiles[prevIdx].matched) p.tiles[prevIdx].revealed = false;
             if (p.tiles[idx] && !p.tiles[idx].matched) p.tiles[idx].revealed = false;
-            if (DH.UI && DH.UI.render) DH.UI.render();
+            if (room.isPractice) {
+              if (DH.UI && DH.UI.renderPracticePuzzle) DH.UI.renderPracticePuzzle();
+            } else if (DH.UI && DH.UI.render) {
+              DH.UI.render();
+            }
           }, 550);
         }
       }
