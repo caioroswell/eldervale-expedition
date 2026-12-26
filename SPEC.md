@@ -3,6 +3,23 @@
 > Dette dokument er en menneskelæsbar kontrakt over, hvordan **Eldervale Expedition** fungerer i dag, baseret direkte på kodebasen (`src/balance.js`, `src/data.js`, `src/state.js`, `src/generator.js`, `src/combat.js`, `src/dungeon.js`, `src/puzzles.js`, `src/ui.js`, `styles.css`, `index.html`, `manifest.json`, `sw.js`).
 
 ---
+---
+
+## Status
+- Senest: [1 linje]
+- Næste: [1 linje]
+- Filer: [f.eks. src/ui.js]
+
+## Regler
+- Læs kun nævnte filer. Scan ikke hele mappen.
+- Kort og direkte svar.
+
+## Kodeord
+- `læs SPEC` = Læs denne fil og start på "Næste".
+- `opdater status` = Opdater kun `## Status`.
+- `kun diff` = Vis kun ændrede linjer, ikke hele filen.
+- `plan først` = Skriv en kort plan (3–5 punkter) før du ændrer filer.
+- `kort svar` = Ingen lange forklaringer, kun det vigtigste.
 
 ## 1. Overblik
 
