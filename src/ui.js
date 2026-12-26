@@ -51,9 +51,39 @@ window.Eldervale = window.Eldervale || {};
 
     document.getElementById('app').addEventListener('click', handleActionClick);
     document.getElementById('app').addEventListener('input', handleRangeInput);
+    document.getElementById('app').addEventListener('change', handleControlChange);
+  }
+
+  function handleControlChange(e) {
+    const state = DH.State.get();
+    const sortSel = e.target.closest('select[data-action="set-stash-sort"]');
+    if (sortSel) {
+      state.ui.stashSort = sortSel.value || 'tier';
+      render();
+      return;
+    }
+    const swapSel = e.target.closest('select[data-action="set-swap-mode"]');
+    if (swapSel) {
+      state.ui.swapMode = swapSel.value || 'slot';
+      state.ui.showAllSwapGear = state.ui.swapMode === 'all';
+      render();
+      return;
+    }
   }
 
   function handleRangeInput(e) {
+    if (e.target && e.target.id === 'stash-search-input') {
+      const state = DH.State.get();
+      const pos = e.target.selectionStart || e.target.value.length;
+      state.ui.stashSearch = e.target.value;
+      render();
+      const next = document.getElementById('stash-search-input');
+      if (next) {
+        next.focus();
+        try { next.setSelectionRange(pos, pos); } catch (_) {}
+      }
+      return;
+    }
     const target = e.target.closest('[data-range]');
     if (!target) return;
     const state = DH.State.get();
@@ -2402,10 +2432,85 @@ window.Eldervale = window.Eldervale || {};
     }
     const packHtml = packSlotRows.join('');
 
-    const allBankIds = Object.keys(state.bank).filter((id) => state.bank[id] > 0 && DH.Data.ITEMS[id]);
+    const isGearUpgrade = (itemId, eq, toolbelt) => {
+      const it = DH.Data.ITEMS[itemId];
+      if (!it) return false;
+      if (it.toolType) {
+        const curId = toolbelt && toolbelt[it.toolType];
+        const curTier = (curId && DH.Data.ITEMS[curId] && DH.Data.ITEMS[curId].tier) || 0;
+        return (it.tier || 0) > curTier;
+      }
+      if (it.slot && it.slot !== 'ammo') {
+        const score = (id) => {
+          if (!id || !DH.Data.ITEMS[id]) return 0;
+          const es = DH.Combat.getItemEffectiveStats(id);
+          const sb = DH.Data.ITEMS[id].statBonus || {};
+          const sbSum = Object.values(sb).reduce((acc, v) => acc + (Number(v) || 0), 0);
+          return (es.power || 0) + (es.armour || 0) + (es.hpBonus || 0) * 0.25 + sbSum * 2;
+        };
+        const curId = eq && eq[it.slot];
+        return score(itemId) > score(curId);
+      }
+      return false;
+    };
+
+    const getVisibleBankIds = () => {
+      const allIds = Object.keys(state.bank).filter((id) => state.bank[id] > 0 && DH.Data.ITEMS[id]);
+      const filter = state.ui.stashFilter || 'all';
+      const gearStyle = state.ui.stashGearStyle || 'all';
+      const q = (state.ui.stashSearch || '').trim().toLowerCase();
+      const sortMode = state.ui.stashSort || 'tier';
+      const SLOT_ORDER = { weapon: 1, shield: 2, head: 3, body: 4, legs: 5, gloves: 6, boots: 7, cape: 8, neck: 9, ring: 10, ammo: 11 };
+
+      let ids = filter === 'all' ? allIds : allIds.filter((id) => DH.Data.hasTag(id, filter));
+      if (filter === 'equipment' && gearStyle !== 'all') {
+        ids = ids.filter((id) => DH.Data.hasTag(id, gearStyle));
+      }
+      if (q) {
+        ids = ids.filter((id) => (DH.Data.ITEMS[id].name || '').toLowerCase().includes(q));
+      }
+      ids = ids.slice().sort((a, b) => {
+        const ia = DH.Data.ITEMS[a];
+        const ib = DH.Data.ITEMS[b];
+        if (sortMode === 'name') return (ia.name || '').localeCompare(ib.name || '');
+        if (sortMode === 'qty') return (state.bank[b] || 0) - (state.bank[a] || 0) || (ia.name || '').localeCompare(ib.name || '');
+        if (sortMode === 'slot') {
+          const sa = ia.slot ? (SLOT_ORDER[ia.slot] || 20) : (ia.toolType ? 25 : 40);
+          const sb = ib.slot ? (SLOT_ORDER[ib.slot] || 20) : (ib.toolType ? 25 : 40);
+          return sa - sb || (ib.tier || 0) - (ia.tier || 0) || (ia.name || '').localeCompare(ib.name || '');
+        }
+        return (ib.tier || 0) - (ia.tier || 0) || (ia.name || '').localeCompare(ib.name || '');
+      });
+      return { allIds, ids };
+    };
+
+    const { allIds: allBankIds, ids: bankIds } = getVisibleBankIds();
     const stashFilter = state.ui.stashFilter || 'all';
-    const bankIds = stashFilter === 'all' ? allBankIds : allBankIds.filter((id) => DH.Data.hasTag(id, stashFilter));
+    const stashGearStyle = state.ui.stashGearStyle || 'all';
+    const stashSort = state.ui.stashSort || 'tier';
+    const stashSearch = state.ui.stashSearch || '';
     const stashFilterBar = renderTagFilterStrip(allBankIds, stashFilter, 'set-stash-filter');
+    const gearSubFilterBar = stashFilter === 'equipment'
+      ? `<div class="stash-subfilter-strip">${[
+          { id: 'all', label: 'All Gear', icon: '📦' },
+          { id: 'melee', label: 'Melee', icon: '⚔️' },
+          { id: 'ranged', label: 'Ranged', icon: '🏹' },
+          { id: 'magic', label: 'Magic', icon: '🪄' },
+        ].map((s) => `<button class="filter-pill ${stashGearStyle === s.id ? 'active' : ''}" data-action="set-stash-gear-style" data-style="${s.id}">${s.icon} ${s.label}</button>`).join('')}</div>`
+      : '';
+    const stashToolbarHtml = `
+      <div class="stash-toolbar">
+        <input id="stash-search-input" class="stash-search-input" type="search" value="${esc(stashSearch)}" placeholder="Search items…" aria-label="Search Strongbox" autocomplete="off" />
+        <select class="stash-sort-select" data-action="set-stash-sort" aria-label="Sort Strongbox">
+          <option value="tier" ${stashSort === 'tier' ? 'selected' : ''}>Tier ↓</option>
+          <option value="slot" ${stashSort === 'slot' ? 'selected' : ''}>Slot</option>
+          <option value="name" ${stashSort === 'name' ? 'selected' : ''}>Name A–Z</option>
+          <option value="qty" ${stashSort === 'qty' ? 'selected' : ''}>Qty ↓</option>
+        </select>
+      </div>
+    `;
+    const eqNow = DH.State.getEquippedGearIds();
+    const hasPackTemplate = !!(state.lastPackTemplate && Object.keys(state.lastPackTemplate).some((k) => (Number(state.lastPackTemplate[k]) || 0) > 0 && DH.Data.ITEMS[k]));
 
     const selId = (state.ui.selectedStashId && bankIds.includes(state.ui.selectedStashId))
       ? state.ui.selectedStashId
@@ -2413,6 +2518,8 @@ window.Eldervale = window.Eldervale || {};
     const selItem = selId ? DH.Data.ITEMS[selId] : null;
     const selQty = selId ? (state.bank[selId] || 0) : 0;
     const selMw = selId ? !!state.masterwork[selId] : false;
+    const selLocked = selId ? DH.State.isItemLocked(selId) : false;
+    const selSellUnit = selId && DH.Dungeon.getBankSellUnitPrice ? DH.Dungeon.getBankSellUnitPrice(selId) : 0;
 
     let infoCardHtml = `
       <div class="card card-themed">
@@ -2450,8 +2557,13 @@ window.Eldervale = window.Eldervale || {};
         if (selQty >= 5) actionBtns += `<button class="btn btn-xs" data-action="pack-item" data-id="${selId}" data-qty="5" ${canFit <= 0 ? 'disabled' : ''}>+5</button>`;
         if (selQty > 1) actionBtns += `<button class="btn btn-xs" data-action="pack-item" data-id="${selId}" data-qty="${Math.max(1, canFit)}" ${canFit <= 0 ? 'disabled' : ''}>Fill (${canFit})</button>`;
       }
+      actionBtns += `<button class="btn btn-xs ${selLocked ? 'btn-gold' : ''}" data-action="stash-toggle-lock" data-id="${selId}">${selLocked ? '🔓 Unlock' : '🔒 Lock'}</button>`;
+      actionBtns += `<button class="btn btn-xs btn-danger" data-action="stash-quick-sell" data-id="${selId}" data-qty="1" ${selLocked ? 'disabled' : ''} title="${selLocked ? 'Unlock item first' : 'Quick-sell 1'}">🪙 Sell 1 (${formatMoneyText(selSellUnit)})</button>`;
+      if (selQty > 1) {
+        actionBtns += `<button class="btn btn-xs btn-danger" data-action="stash-quick-sell" data-id="${selId}" data-qty="${selQty}" ${selLocked ? 'disabled' : ''}>Sell All (${selQty})</button>`;
+      }
 
-      const compareGridHtml = renderItemCompareGrid(selId, DH.State.getEquippedGearIds(), state.toolbelt);
+      const compareGridHtml = renderItemCompareGrid(selId, eqNow, state.toolbelt);
       const tagBadge = selItem.toolType
         ? `TOOL T${selItem.tier || 1}`
         : (selItem.slot ? `${selItem.slot.toUpperCase()}${selItem.tier ? ' T' + selItem.tier : ''}` : (selItem.tier ? `T${selItem.tier}` : (selItem.category || '').toUpperCase()));
@@ -2459,7 +2571,7 @@ window.Eldervale = window.Eldervale || {};
       infoCardHtml = `
         <div class="inline-inspect-bar" style="margin-bottom:10px">
           <div class="card-header" style="margin-bottom:6px">
-            <div class="card-title">🔍 Item Info</div>
+            <div class="card-title">🔍 Item Info${selLocked ? ' <span class="badge">🔒 Locked</span>' : ''}</div>
             <span class="chip">×${selQty} in Strongbox</span>
           </div>
           <div class="stash-info-top">
@@ -2482,10 +2594,14 @@ window.Eldervale = window.Eldervale || {};
           const qty = state.bank[id];
           const mw = !!state.masterwork[id];
           const isSel = id === selId;
+          const isLocked = DH.State.isItemLocked(id);
+          const isUpg = isGearUpgrade(id, eqNow, state.toolbelt);
           const topBadge = mw ? '★' : (it.tier ? `T${it.tier}` : '');
           return `
             <button class="stash-tile ${isSel ? 'selected' : ''} ${mw ? 'is-mw' : ''}" data-action="select-stash-item" data-id="${id}" title="${esc(it.name)} (×${qty})">
+              ${isLocked ? `<span class="stash-tile-lock" title="Locked">🔒</span>` : ''}
               ${topBadge ? `<span class="stash-tile-tier ${mw ? 'mw' : ''}">${topBadge}</span>` : ''}
+              ${isUpg ? `<span class="stash-tile-upg" title="Upgrade over equipped">↑</span>` : ''}
               <span class="stash-tile-ic">${itemIcon(id)}</span>
               <span class="stash-tile-qty">${qty > 999 ? Math.floor(qty / 1000) + 'k' : qty}</span>
             </button>
@@ -2494,6 +2610,7 @@ window.Eldervale = window.Eldervale || {};
       : `<div class="empty-state">${allBankIds.length > 0 ? 'No items match this filter.' : 'Your Strongbox is empty. Buy supplies from the Merchant or delve the Dungeon!'}</div>`;
 
     const packExpanded = !!state.ui.packExpanded;
+    const unlockedCountInView = bankIds.filter((id) => id !== 'soul_heart' && !DH.State.isItemLocked(id)).length;
     return `
       ${subBar}
       <div class="split-pane">
@@ -2502,7 +2619,8 @@ window.Eldervale = window.Eldervale || {};
             <div class="card-header" style="${packExpanded ? '' : 'margin-bottom:0;border-bottom:none;padding-bottom:0;'}cursor:pointer" data-action="toggle-pack-dropdown">
               <div class="card-title">🎒 Dungeon Pack</div>
               <div style="display:flex;align-items:center;gap:6px">
-                <span class="chip chip-accent">${packIds.length}/${maxPackSlots} slots • Max ${packLimit}</span>
+                <button type="button" class="btn btn-xs btn-gold" data-action="refill-pack" ${!hasPackTemplate ? 'disabled' : ''} title="Refill Pack from last setup">🔁 Refill</button>
+                <span class="chip chip-accent">${packIds.length}/${maxPackSlots} • Max ${packLimit}</span>
                 <span class="card-sub" style="font-size:13px">${packExpanded ? '▴' : '▾'}</span>
               </div>
             </div>
@@ -2513,9 +2631,11 @@ window.Eldervale = window.Eldervale || {};
           <div class="card">
             <div class="card-header">
               <div class="card-title">📦 Strongbox Vault (${bankIds.length}/${allBankIds.length})</div>
-              <span class="card-sub">Tap tile to inspect</span>
+              <button type="button" class="btn btn-xs btn-danger" data-action="stash-sell-unlocked-prompt" ${unlockedCountInView <= 0 ? 'disabled' : ''}>🪙 Sell Unlocked</button>
             </div>
             ${stashFilterBar}
+            ${gearSubFilterBar}
+            ${stashToolbarHtml}
             ${infoCardHtml}
             ${bankHtml}
           </div>
@@ -2829,9 +2949,102 @@ window.Eldervale = window.Eldervale || {};
       const it = DH.Data.ITEMS[id];
       return isToolSel ? it.toolType === selToolKey : it.slot === selSlot;
     });
+    const swapMode = state.ui.swapMode || (showAllGear ? 'all' : 'slot');
+    const isBisAny = swapMode === 'bis' || swapMode === 'bis_slot';
+    const bisStyle = state.ui.bisStyle || style || 'melee';
+    const slotLabel = isToolSel
+      ? ((DH.Data.TOOL_SLOTS.find((t) => t.key === selToolKey) || {}).name || selToolKey)
+      : ((PD_META.find((m) => m.key === selSlot) || {}).label || selSlot);
+    const BIS_SLOTS = ['weapon', 'shield', 'head', 'body', 'legs', 'gloves', 'boots', 'cape', 'neck', 'ring', 'ammo'];
+    const scoreForBis = (id, slot, targetStyle) => {
+      const it = DH.Data.ITEMS[id];
+      if (!it || combatLvl < (it.req || 1)) return -1;
+      if (slot === 'ammo') {
+        if (it.style !== targetStyle && !DH.Data.hasTag(id, targetStyle)) return -1;
+        return (it.tier || 0) * 100 + (it.ammoBonusPct || 0) * 100;
+      }
+      const es = DH.Combat.getItemEffectiveStats(id);
+      const sb = it.statBonus || {};
+      const sbSum = Object.values(sb).reduce((acc, v) => acc + (Number(v) || 0), 0);
+      const isExactStyle = it.style === targetStyle || DH.Data.hasTag(id, targetStyle);
+      const isNeutral = !it.style || it.style === 'neutral' || it.style === 'all';
+      if (slot === 'weapon' || slot === 'shield') {
+        if (!isExactStyle) return -1;
+      } else if (!isExactStyle && !isNeutral) {
+        return -1;
+      }
+      const stylePref = isExactStyle ? 15 : 0;
+      return (es.power || 0) + (es.armour || 0) + (es.hpBonus || 0) * 0.25 + sbSum * 2 + stylePref;
+    };
+    const bisMap = new Map();
+    const bisIds = [];
+    if (swapMode === 'bis_slot') {
+      if (isToolSel) {
+        let bestId = null;
+        let bestTier = -1;
+        for (const id of allGearIds) {
+          const it = DH.Data.ITEMS[id];
+          if (it.toolType !== selToolKey) continue;
+          const ts = DH.State.getToolEffectiveStats(id);
+          const isArt = ts.kind === 'artisan';
+          if ((isArt ? artLvl : gatherLvl) < (it.req || 1)) continue;
+          if ((it.tier || 0) > bestTier) {
+            bestTier = it.tier || 0;
+            bestId = id;
+          }
+        }
+        if (bestId) {
+          const curId = state.toolbelt && state.toolbelt[selToolKey];
+          const curTier = (curId && DH.Data.ITEMS[curId] && DH.Data.ITEMS[curId].tier) || 0;
+          bisMap.set(bestId, { isUpg: bestTier > curTier });
+          bisIds.push(bestId);
+        }
+      } else {
+        let bestId = null;
+        let bestScore = -1;
+        for (const id of allGearIds) {
+          const it = DH.Data.ITEMS[id];
+          if (it.slot !== selSlot) continue;
+          const sc = scoreForBis(id, selSlot, bisStyle);
+          if (sc > bestScore) {
+            bestScore = sc;
+            bestId = id;
+          }
+        }
+        if (bestId) {
+          const eqId = eq && eq[selSlot];
+          const eqScore = eqId ? scoreForBis(eqId, selSlot, bisStyle) : -1;
+          bisMap.set(bestId, { isUpg: bestScore > eqScore });
+          bisIds.push(bestId);
+        }
+      }
+    } else if (swapMode === 'bis') {
+      for (const sl of BIS_SLOTS) {
+        let bestId = null;
+        let bestScore = -1;
+        for (const id of allGearIds) {
+          const it = DH.Data.ITEMS[id];
+          if (it.slot !== sl) continue;
+          const sc = scoreForBis(id, sl, bisStyle);
+          if (sc > bestScore) {
+            bestScore = sc;
+            bestId = id;
+          }
+        }
+        if (bestId) {
+          const eqId = eq && eq[sl];
+          const eqScore = eqId ? scoreForBis(eqId, sl, bisStyle) : -1;
+          bisMap.set(bestId, { isUpg: bestScore > eqScore });
+          bisIds.push(bestId);
+        }
+      }
+    }
+
     const swapFilter = state.ui.swapFilter || 'all';
-    const basePool = showAllGear || matchingIds.length === 0 ? allGearIds : matchingIds;
-    const displayIds = (showAllGear || matchingIds.length === 0) && swapFilter !== 'all'
+    const basePool = isBisAny
+      ? bisIds
+      : (swapMode === 'all' || matchingIds.length === 0 ? allGearIds : matchingIds);
+    const displayIds = !isBisAny && (swapMode === 'all' || matchingIds.length === 0) && swapFilter !== 'all'
       ? basePool.filter((id) => DH.Data.hasTag(id, swapFilter))
       : basePool;
     const swapGroups = [
@@ -2844,9 +3057,15 @@ window.Eldervale = window.Eldervale || {};
       { id: 'ammo', label: 'Ammo', icon: '➶' },
       { id: 'tool', label: 'Tools', icon: '🧰' },
     ];
-    const swapFilterBar = (showAllGear || matchingIds.length === 0)
-      ? renderTagFilterStrip(allGearIds, swapFilter, 'set-swap-filter', swapGroups)
-      : '';
+    const swapFilterBar = (swapMode === 'bis' || (swapMode === 'bis_slot' && !isToolSel))
+      ? `<div class="stash-subfilter-strip">${[
+          { id: 'melee', label: 'Melee', icon: '⚔️' },
+          { id: 'ranged', label: 'Ranged', icon: '🏹' },
+          { id: 'magic', label: 'Magic', icon: '🪄' },
+        ].map((s) => `<button class="filter-pill ${bisStyle === s.id ? 'active' : ''}" data-action="set-bis-style" data-style="${s.id}">${s.icon} ${s.label}</button>`).join('')}</div>`
+      : (!isBisAny && (swapMode === 'all' || matchingIds.length === 0)
+          ? renderTagFilterStrip(allGearIds, swapFilter, 'set-swap-filter', swapGroups)
+          : '');
 
     const swapRows = displayIds.length > 0
       ? displayIds.map((id) => {
@@ -2860,12 +3079,17 @@ window.Eldervale = window.Eldervale || {};
             const bonusLine = isArt
               ? `⚡ +${Math.round(ts.artisanSpeedBonus * 100)}% Craft • ${ts.saveMatBonus > 0 ? `✨ +${Math.round(ts.saveMatBonus * 100)}% Save` : `⚔️ +${Math.round(ts.masterworkBonus * 100)}% MW`}`
               : `⚡ +${Math.round(ts.speedBonus * 100)}% Speed • ⛏️ +${Math.round(ts.yieldBonus * 100)}% Yield`;
+            const bisInfo = isBisAny ? bisMap.get(id) : null;
+            const bisBadge = bisInfo
+              ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin:2px 0"><span class="badge" style="border-color:#E0B262;color:#FDE68A;background:rgba(182,138,74,0.22)">★ BiS</span>${bisInfo.isUpg ? '<span class="badge badge-clear">↑ Upgrade</span>' : ''}</div>`
+              : '';
             return `
-              <div class="item-row" style="${isMatch ? 'border-color:var(--accent-glow)' : ''}">
+              <div class="item-row" style="${isMatch || bisInfo ? 'border-color:var(--accent-glow)' : ''}">
                 <div class="item-left">
                   <div class="item-ic">${itemIcon(id)}</div>
                   <div style="min-width:0">
                     <div class="item-title">${ts.isMasterwork ? '★ ' : ''}${it.name}${qty > 1 ? ' ×' + qty : ''} <span class="badge">TOOL T${it.tier}</span></div>
+                    ${bisBadge}
                     <div class="item-meta">Req ${isArt ? 'Art' : 'Gath'} Lv.${it.req || 1} • Always-active Toolbelt</div>
                     <div class="item-meta" style="color:var(--accent)">${bonusLine}</div>
                   </div>
@@ -2879,12 +3103,17 @@ window.Eldervale = window.Eldervale || {};
           const isMatch = !isToolSel && it.slot === selSlot;
           const ringSub = it.ringEffect ? formatRingEffectText(it) : '';
           const bonusSub = it.slot === 'ammo' ? '' : (ringSub || formatGearBonusText(id));
+          const bisInfo = isBisAny ? bisMap.get(id) : null;
+          const bisBadge = bisInfo
+            ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin:2px 0"><span class="badge" style="border-color:#E0B262;color:#FDE68A;background:rgba(182,138,74,0.22)">★ BiS</span>${bisInfo.isUpg ? '<span class="badge badge-clear">↑ Upgrade</span>' : ''}${(it.slot !== 'ammo' && es.artQual > 0) ? `<span class="badge badge-clear">+${Math.round(es.artQual * 100)}%</span>` : ''}</div>`
+            : '';
           return `
-            <div class="item-row" style="${isMatch ? 'border-color:var(--accent-glow)' : ''}">
+            <div class="item-row" style="${isMatch || bisInfo ? 'border-color:var(--accent-glow)' : ''}">
               <div class="item-left">
                 <div class="item-ic">${itemIcon(id)}</div>
                 <div style="min-width:0">
-                  <div class="item-title">${es.isMasterwork ? '★ ' : ''}${it.name}${qty > 1 ? ' ×' + qty : ''} <span class="badge">${it.slot.toUpperCase()}${it.tier ? ' T' + it.tier : ''}</span>${(it.slot !== 'ammo' && es.artQual > 0) ? ` <span class="badge badge-clear">+${Math.round(es.artQual * 100)}%</span>` : ''}</div>
+                  <div class="item-title">${es.isMasterwork ? '★ ' : ''}${it.name}${qty > 1 ? ' ×' + qty : ''} <span class="badge">${it.slot.toUpperCase()}${it.tier ? ' T' + it.tier : ''}</span>${!bisInfo && (it.slot !== 'ammo' && es.artQual > 0) ? ` <span class="badge badge-clear">+${Math.round(es.artQual * 100)}%</span>` : ''}</div>
+                  ${bisBadge}
                   <div class="item-meta">${it.slot === 'ammo' ? it.guide : `Req Cbt Lv.${it.req || 1} • Pwr ${es.power} • Arm ${es.armour}${it.handed ? ` • ${it.handed.toUpperCase()}` : ''}`}</div>
                   ${bonusSub ? `<div class="item-meta" style="color:var(--accent)">${bonusSub}</div>` : ''}
                 </div>
@@ -2893,9 +3122,10 @@ window.Eldervale = window.Eldervale || {};
             </div>
           `;
         }).join('')
-      : `<div class="empty-state">No matching gear or tools in Strongbox. Craft at the Artificer or loot in the Dungeon!</div>`;
+      : `<div class="empty-state">${swapMode === 'bis_slot' ? (isToolSel ? `No wearable ${slotLabel} in Strongbox.` : `No wearable ${bisStyle} ${slotLabel} in Strongbox.`) : 'No matching gear or tools in Strongbox. Craft at the Artificer or loot in the Dungeon!'}</div>`;
 
-    const presetButtons = [0, 1, 2].map((idx) => {
+    const maxPresets = DH.State.getMaxLoadoutPresets ? DH.State.getMaxLoadoutPresets() : 6;
+    const presetButtons = Array.from({ length: maxPresets }, (_, idx) => {
       const unlocked = DH.State.isLoadoutUnlocked(idx);
       const isActive = unlocked && state.activeLoadoutIndex === idx;
       const preset = state.loadouts && state.loadouts[idx];
@@ -2928,6 +3158,11 @@ window.Eldervale = window.Eldervale || {};
       : null;
     const activePreset = activeIdx !== null && state.loadouts ? state.loadouts[activeIdx] : null;
     const activeIcon = (activePreset && activePreset.customIcon) || styleMeta.icon;
+    const activeLabel = activePreset
+      ? ((activePreset.customName) ? esc(activePreset.name) : `Loadout ${activeIdx + 1}`)
+      : null;
+    const presetsExpanded = state.ui.presetsExpanded !== false;
+    const unlockedPresetCount = Array.from({ length: maxPresets }, (_, i) => i).filter((i) => DH.State.isLoadoutUnlocked(i)).length;
 
     return `
       <div class="split-pane">
@@ -2964,7 +3199,14 @@ window.Eldervale = window.Eldervale || {};
               </div>
             </div>
             <div class="card-sub" style="text-align:center;margin:4px 0 8px">${styleMeta.note}</div>
-            <div class="seg-row">${presetButtons}</div>
+            <button type="button" class="preset-dropdown-head" data-action="toggle-presets-dropdown" aria-expanded="${presetsExpanded}">
+              <span class="preset-dropdown-title">📋 Loadout Presets</span>
+              <span class="preset-dropdown-meta">
+                <span class="chip chip-accent">${activeLabel ? `${activeIcon} ${activeLabel}` : `${unlockedPresetCount}/${maxPresets} unlocked`}</span>
+                <span class="card-sub" style="font-size:13px">${presetsExpanded ? '▴' : '▾'}</span>
+              </span>
+            </button>
+            ${presetsExpanded ? `<div class="preset-grid-6" style="margin-top:6px">${presetButtons}</div>` : ''}
           </div>
           ${renderToolbeltCard(false)}
         </div>
@@ -2981,9 +3223,12 @@ window.Eldervale = window.Eldervale || {};
           <div class="card">
             <div class="card-header">
               <div class="card-title">🔄 Swap from Strongbox (${displayIds.length})</div>
-              <button class="btn btn-xs ${showAllGear ? 'btn-primary' : ''}" data-action="toggle-all-gear">
-                ${showAllGear ? 'Showing All' : (matchingIds.length > 0 ? `Only ${isToolSel ? selToolKey : selSlot}` : 'All Gear')}
-              </button>
+              <select class="stash-sort-select" data-action="set-swap-mode" aria-label="Swap filter mode">
+                <option value="slot" ${swapMode === 'slot' ? 'selected' : ''}>Only ${slotLabel}</option>
+                <option value="bis_slot" ${swapMode === 'bis_slot' ? 'selected' : ''}>★ Best for ${slotLabel}</option>
+                <option value="bis" ${swapMode === 'bis' ? 'selected' : ''}>★ Best Full Set</option>
+                <option value="all" ${swapMode === 'all' ? 'selected' : ''}>All Gear</option>
+              </select>
             </div>
             ${swapFilterBar}
             <div class="list-stack">${swapRows}</div>
@@ -5381,10 +5626,79 @@ window.Eldervale = window.Eldervale || {};
         break;
       case 'toggle-all-gear':
         state.ui.showAllSwapGear = !state.ui.showAllSwapGear;
+        state.ui.swapMode = state.ui.showAllSwapGear ? 'all' : 'slot';
+        render();
+        break;
+      case 'set-bis-style':
+        state.ui.bisStyle = target.dataset.style || 'melee';
         render();
         break;
       case 'set-stash-filter':
         state.ui.stashFilter = target.dataset.filter || 'all';
+        if (state.ui.stashFilter !== 'equipment') state.ui.stashGearStyle = 'all';
+        render();
+        break;
+      case 'set-stash-gear-style':
+        state.ui.stashGearStyle = target.dataset.style || 'all';
+        render();
+        break;
+      case 'stash-toggle-lock': {
+        const nowLocked = DH.State.toggleItemLock(target.dataset.id);
+        toast(nowLocked ? '🔒 Item locked (protected from selling).' : '🔓 Item unlocked.', 'info');
+        render();
+        break;
+      }
+      case 'stash-quick-sell':
+        DH.Dungeon.sellFromBank(target.dataset.id, Number(target.dataset.qty || 1));
+        render();
+        break;
+      case 'stash-sell-unlocked-prompt': {
+        const allIds = Object.keys(state.bank).filter((id) => state.bank[id] > 0 && DH.Data.ITEMS[id]);
+        const filter = state.ui.stashFilter || 'all';
+        const gearStyle = state.ui.stashGearStyle || 'all';
+        const q = (state.ui.stashSearch || '').trim().toLowerCase();
+        let ids = filter === 'all' ? allIds : allIds.filter((id) => DH.Data.hasTag(id, filter));
+        if (filter === 'equipment' && gearStyle !== 'all') ids = ids.filter((id) => DH.Data.hasTag(id, gearStyle));
+        if (q) ids = ids.filter((id) => (DH.Data.ITEMS[id].name || '').toLowerCase().includes(q));
+        const unlocked = ids.filter((id) => id !== 'soul_heart' && !DH.State.isItemLocked(id));
+        const totalQty = unlocked.reduce((sum, id) => sum + (state.bank[id] || 0), 0);
+        const totalGold = unlocked.reduce((sum, id) => sum + DH.Dungeon.getBankSellUnitPrice(id) * (state.bank[id] || 0), 0);
+        if (unlocked.length === 0) {
+          toast('No unlocked items to sell in this view.', 'info');
+          break;
+        }
+        state.ui._pendingSellIds = unlocked;
+        openSheet('🪙 Sell All Unlocked', `
+          <div class="card-sub" style="margin-bottom:10px">
+            Sell <strong>${totalQty}</strong> unlocked item${totalQty === 1 ? '' : 's'} across <strong>${unlocked.length}</strong> stack${unlocked.length === 1 ? '' : 's'} in the current filter for <strong>${formatMoneyText(totalGold)}</strong>?
+          </div>
+          <div class="card-sub" style="margin-bottom:12px">🔒 Locked items and Soul Hearts are always kept safe.</div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-danger" style="flex:1" data-action="stash-sell-unlocked-confirm">Confirm Sell</button>
+            <button class="btn" style="flex:1" data-action="close-sheet">Cancel</button>
+          </div>
+        `);
+        break;
+      }
+      case 'stash-sell-unlocked-confirm': {
+        const ids = Array.isArray(state.ui._pendingSellIds) ? state.ui._pendingSellIds : [];
+        delete state.ui._pendingSellIds;
+        closeSheet();
+        DH.Dungeon.sellAllUnlockedInFilter(ids);
+        render();
+        break;
+      }
+      case 'close-sheet':
+        closeSheet();
+        break;
+      case 'refill-pack':
+        e.stopPropagation();
+        DH.Dungeon.refillDungeonPack();
+        render();
+        break;
+      case 'toggle-presets-dropdown':
+        state.ui.presetsExpanded = state.ui.presetsExpanded === false;
+        DH.State.save();
         render();
         break;
       case 'toggle-pack-dropdown':

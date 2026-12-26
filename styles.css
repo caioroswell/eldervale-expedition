@@ -2318,6 +2318,115 @@ body[data-mode="day"] .skill-ring-track {
 }
 
 /* Stash Vault Icon Grid + Selected Item Info */
+/* Strongbox & Loadout QoL */
+.stash-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.stash-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-panel-2);
+  color: var(--text);
+  font-size: 12px;
+  font-family: inherit;
+}
+
+.stash-sort-select {
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-panel-2);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-family: inherit;
+  flex-shrink: 0;
+}
+
+.stash-subfilter-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: -2px 0 8px;
+}
+
+.stash-tile-upg {
+  position: absolute;
+  bottom: 2px;
+  left: 3px;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1;
+  color: #34d399;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+
+.stash-tile-lock {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  font-size: 8.5px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.preset-dropdown-head {
+  width: 100%;
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-panel-2);
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.preset-dropdown-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.preset-dropdown-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.preset-grid-6 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+body[data-mode="day"] .preset-dropdown-head {
+  background: #F4EBDA;
+  border-color: #C4B297;
+  color: #241D17;
+}
+
+body[data-mode="day"] .stash-search-input,
+body[data-mode="day"] .stash-sort-select {
+  background: #F6EFE0;
+  border-color: #C4B297;
+  color: #241D17;
+}
+
 .stash-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));

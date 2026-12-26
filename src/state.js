@@ -189,10 +189,13 @@ window.Eldervale = window.Eldervale || {};
         law_rune: 12,
       },
 
-      // Supplies pre-loaded from Bank to bring into the next Dungeon run (1 free slot + 3 unlockable at Orin, max 25/slot)
+      // Supplies pre-loaded from Bank to bring into the next Dungeon run (1 free slot + 3 unlockable at Orin, max 25/50 per slot)
       dungeonPack: {
         heal_pot_1: 5,
       },
+      // Strongbox item protection locks & last packed Dungeon Pack template for 1-click Refill
+      lockedItems: {},
+      lastPackTemplate: {},
 
       // Crafted Masterwork tracking (+15% stats on itemId), STR craft power bonus & Artisan Craft Quality (+2.5%/lvl over req, max +30%)
       masterwork: {},
@@ -279,8 +282,8 @@ window.Eldervale = window.Eldervale || {};
         showSplats: true,
       },
 
-      // Saved Loadout Presets (3 slots unlocked via Marmaros Trader)
-      loadouts: [null, null, null],
+      // Saved Loadout Presets (6 slots unlocked via Quartermaster Orin)
+      loadouts: [null, null, null, null, null, null],
       activeLoadoutIndex: null,
 
       // Dungeon Launch Configuration (in Base Camp)
@@ -298,6 +301,9 @@ window.Eldervale = window.Eldervale || {};
         townTab: 'townhall', // townhall | altar | crafter | apothecary | bank | market | stats
         craftCategory: 'smithing', // smithing | woodworking | tools | cooking
         stashFilter: 'all',
+        stashSort: 'tier',
+        stashSearch: '',
+        stashGearStyle: 'all',
         swapFilter: 'all',
         sellFilter: 'all',
         runTab: 'room', // room | map | bag | stats | info
@@ -737,14 +743,51 @@ window.Eldervale = window.Eldervale || {};
 
   // --- Floors, Prestige & Ring ---
   const PACK_STACK_LIMIT = 25;
+  const MAX_LOADOUT_PRESETS = 6;
 
   function getMaxPackSlots() {
     const r = state.rewards || {};
     return 1 + (r.pack_slot_2 ? 1 : 0) + (r.pack_slot_3 ? 1 : 0) + (r.pack_slot_4 ? 1 : 0);
   }
 
+  function getMaxPackStack() {
+    return (state && state.rewards && state.rewards.pack_stack_50) ? 50 : PACK_STACK_LIMIT;
+  }
+
   function getPackStackLimit() {
-    return PACK_STACK_LIMIT;
+    return getMaxPackStack();
+  }
+
+  function getMaxLoadoutPresets() {
+    return MAX_LOADOUT_PRESETS;
+  }
+
+  function isItemLocked(itemId) {
+    return !!(state && state.lockedItems && state.lockedItems[itemId]);
+  }
+
+  function toggleItemLock(itemId) {
+    if (!itemId) return false;
+    if (!state.lockedItems || typeof state.lockedItems !== 'object') state.lockedItems = {};
+    if (state.lockedItems[itemId]) {
+      delete state.lockedItems[itemId];
+      save();
+      return false;
+    }
+    state.lockedItems[itemId] = true;
+    save();
+    return true;
+  }
+
+  function savePackTemplate() {
+    const tpl = {};
+    for (const id of Object.keys(state.dungeonPack || {})) {
+      const q = Number(state.dungeonPack[id]) || 0;
+      if (q > 0 && DH.Data.ITEMS[id]) tpl[id] = q;
+    }
+    if (Object.keys(tpl).length > 0) {
+      state.lastPackTemplate = tpl;
+    }
   }
 
   function enforcePackLimits() {
@@ -945,12 +988,12 @@ window.Eldervale = window.Eldervale || {};
       }
 
       const migratedLoadouts = Array.isArray(parsed.loadouts)
-        ? [0, 1, 2].map((i) => {
+        ? Array.from({ length: MAX_LOADOUT_PRESETS }, (_, i) => {
             const p = parsed.loadouts[i];
             if (!p) return null;
             return { ...p, equipment: migrateEquipmentObj(p.equipment) };
           })
-        : [null, null, null];
+        : Array.from({ length: MAX_LOADOUT_PRESETS }, () => null);
 
       const hasExistingProgress = Boolean(
         (parsed.combat && parsed.combat.xp > 0) ||
@@ -1020,6 +1063,8 @@ window.Eldervale = window.Eldervale || {};
           : { floor1: 0, camp: 0 },
         loadouts: migratedLoadouts,
         activeLoadoutIndex: typeof parsed.activeLoadoutIndex === 'number' ? parsed.activeLoadoutIndex : null,
+        lockedItems: (parsed.lockedItems && typeof parsed.lockedItems === 'object') ? { ...parsed.lockedItems } : {},
+        lastPackTemplate: (parsed.lastPackTemplate && typeof parsed.lastPackTemplate === 'object') ? { ...parsed.lastPackTemplate } : {},
         setup: { ...fresh.setup, ...(parsed.setup || {}), partySize: 1 },
         ui: { ...fresh.ui, ...(parsed.ui || {}) },
         records: { ...fresh.records, ...(parsed.records || {}) },
@@ -1261,7 +1306,12 @@ window.Eldervale = window.Eldervale || {};
     addBankItem,
     removeBankItem,
     getMaxPackSlots,
+    getMaxPackStack,
     getPackStackLimit,
+    getMaxLoadoutPresets,
+    isItemLocked,
+    toggleItemLock,
+    savePackTemplate,
     enforcePackLimits,
     getMaxTeleportCharges,
     chargeTeleporter,

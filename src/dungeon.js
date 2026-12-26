@@ -57,7 +57,10 @@ window.Eldervale = window.Eldervale || {};
         }
       }
     }
-    // Consume the withdrawn pack so duplicates aren't created (unused items bank back on return!)
+    // Save template for 1-click Refill Pack, then consume the withdrawn pack so duplicates aren't created
+    if (Object.keys(state.dungeonPack || {}).some((id) => (state.dungeonPack[id] || 0) > 0 && DH.Data.ITEMS[id])) {
+      DH.State.savePackTemplate();
+    }
     state.dungeonPack = {};
 
     // Equipped Ammo/Runes auto-carry: the whole equipped stack travels with you (unused ammo banks back on return)
@@ -1149,7 +1152,48 @@ window.Eldervale = window.Eldervale || {};
     if (move <= 0) return;
     DH.State.removeBankItem(itemId, move);
     state.dungeonPack[itemId] = curInPack + move;
+    DH.State.savePackTemplate();
     DH.State.save();
+  }
+
+  function refillDungeonPack() {
+    const state = DH.State.get();
+    const tpl = state.lastPackTemplate;
+    if (!tpl || typeof tpl !== 'object') {
+      DH.UI.toast('🎒 Pack items once first to save a Refill template!', 'info');
+      return false;
+    }
+    const tplIds = Object.keys(tpl).filter((id) => (Number(tpl[id]) || 0) > 0 && DH.Data.ITEMS[id]);
+    if (tplIds.length === 0) {
+      DH.UI.toast('🎒 Pack items once first to save a Refill template!', 'info');
+      return false;
+    }
+    if (!state.dungeonPack) state.dungeonPack = {};
+    const maxSlots = DH.State.getMaxPackSlots();
+    const stackLimit = DH.State.getMaxPackStack ? DH.State.getMaxPackStack() : DH.State.getPackStackLimit();
+    let totalMoved = 0;
+
+    for (const id of tplIds) {
+      const target = Math.min(stackLimit, Number(tpl[id]) || 0);
+      const curInPack = state.dungeonPack[id] || 0;
+      const usedSlots = Object.keys(state.dungeonPack).filter((k) => (state.dungeonPack[k] || 0) > 0 && DH.Data.ITEMS[k]).length;
+      if (curInPack <= 0 && usedSlots >= maxSlots) continue;
+      const need = Math.max(0, target - curInPack);
+      const avail = state.bank[id] || 0;
+      const move = Math.min(need, avail);
+      if (move > 0) {
+        DH.State.removeBankItem(id, move);
+        state.dungeonPack[id] = curInPack + move;
+        totalMoved += move;
+      }
+    }
+    if (totalMoved > 0) {
+      DH.UI.toast(`🔁 Refilled ${totalMoved} items into Dungeon Pack!`, 'success');
+      DH.State.save();
+      return true;
+    }
+    DH.UI.toast('🎒 Pack already matches your template (or Strongbox is out of stock).', 'info');
+    return false;
   }
 
   function unpackToBank(itemId, qty = 1) {
@@ -1178,20 +1222,56 @@ window.Eldervale = window.Eldervale || {};
     DH.State.save();
   }
 
+  function getBankSellUnitPrice(itemId) {
+    const state = DH.State.get();
+    const item = DH.Data.ITEMS[itemId];
+    if (!item) return 0;
+    const ec = DH.Balance.economy;
+    const mwMult = state.masterwork && state.masterwork[itemId] ? ec.masterworkSellMult : 1.0;
+    const sellBonus = (state.rewards && state.rewards.charming_imp ? 0.15 : 0) + (DH.State.getEquippedRingEffects().goldFindBonus || 0);
+    return Math.max(5, Math.round((item.price || 20) * ec.merchantSellRatio * mwMult * (1 + sellBonus)));
+  }
+
   function sellFromBank(itemId, qty = 1) {
     const state = DH.State.get();
     const item = DH.Data.ITEMS[itemId];
+    if (DH.State.isItemLocked && DH.State.isItemLocked(itemId)) {
+      DH.UI.toast('🔒 Item is locked! Unlock it in Item Info before selling.', 'danger');
+      return false;
+    }
     const avail = state.bank[itemId] || 0;
     const count = Math.min(avail, qty);
-    if (!item || count <= 0) return;
+    if (!item || count <= 0) return false;
     DH.State.removeBankItem(itemId, count);
-    const ec = DH.Balance.economy;
-    const mwMult = state.masterwork[itemId] ? ec.masterworkSellMult : 1.0;
-    const sellBonus = (state.rewards.charming_imp ? 0.15 : 0) + (DH.State.getEquippedRingEffects().goldFindBonus || 0);
-    const goldGain = Math.max(5, Math.round((item.price || 20) * ec.merchantSellRatio * mwMult * (1 + sellBonus))) * count;
+    const goldGain = getBankSellUnitPrice(itemId) * count;
     state.gold += goldGain;
     DH.UI.toast(`🪙 Sold ${count}× ${item.name} for ${DH.UI.formatMoneyText(goldGain)}!`, 'gold');
     DH.State.save();
+    return true;
+  }
+
+  function sellAllUnlockedInFilter(itemIds) {
+    const state = DH.State.get();
+    let totalCount = 0;
+    let totalGold = 0;
+    for (const id of (itemIds || [])) {
+      if (id === 'soul_heart') continue;
+      if (DH.State.isItemLocked && DH.State.isItemLocked(id)) continue;
+      const qty = state.bank[id] || 0;
+      if (qty <= 0 || !DH.Data.ITEMS[id]) continue;
+      const unit = getBankSellUnitPrice(id);
+      DH.State.removeBankItem(id, qty);
+      totalCount += qty;
+      totalGold += unit * qty;
+    }
+    if (totalCount > 0) {
+      state.gold += totalGold;
+      DH.UI.toast(`🪙 Sold ${totalCount} unlocked items for ${DH.UI.formatMoneyText(totalGold)}!`, 'gold');
+      DH.State.save();
+    } else {
+      DH.UI.toast('Nothing unlocked to sell in this view.', 'info');
+    }
+    return { count: totalCount, gold: totalGold };
   }
 
   function activateAltarBlessing(blessingId) {
@@ -3326,9 +3406,12 @@ window.Eldervale = window.Eldervale || {};
     setLoadoutPresetIcon,
     renameLoadoutPreset,
     packFromBank,
+    refillDungeonPack,
     unpackToBank,
     buyFromMarket,
+    getBankSellUnitPrice,
     sellFromBank,
+    sellAllUnlockedInFilter,
     activateAltarBlessing,
     upgradeAltarBlessing,
     getTownCraftRecipes,
