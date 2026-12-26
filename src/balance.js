@@ -15,13 +15,13 @@ window.Eldervale = window.Eldervale || {};
       startingStatPoints: 3,
       startingStatValue: 5,
       statPointsPerCombatLevel: 3,
-      merchantSellRatio: 0.55,
+      merchantSellRatio: 0.42,
       masterworkSellMult: 1.35,
       quickBuyMarkup: 1.20, // +20% convenience fee for Quick-Buy / Buy & Craft at crafting stations
       smugglerSellRatio: 0.45,
       abandonGoldRetention: 0.60,
-      ringUpgradeBaseCost: 150,
-      ringUpgradeGrowth: 1.85,
+      ringUpgradeBaseCost: 400,
+      ringUpgradeGrowth: 1.95,
     },
 
     // ------------------------------------------------------------------------
@@ -206,9 +206,9 @@ window.Eldervale = window.Eldervale || {};
     // 6. LOOT & RARE DUNGEON MATERIAL DROP CHANCES
     // ------------------------------------------------------------------------
     drops: {
-      mobRareMatBaseChance: 0.25,
-      mobRareMatPerScale: 0.45,
-      mobLootBaseChance: 0.42,
+      mobRareMatBaseChance: 0.04,
+      mobRareMatPerScale: 0.12,
+      mobLootBaseChance: 0.48,
       roomRareMatBonusChance: 0.55,
       roomRareMatCritChance: 0.28,
       nodeRareMatBaseChance: 0.18,

@@ -60,32 +60,39 @@
   <script defer src="src/ui.js"></script>
   <script defer src="src/main.js"></script>
   <script>
-    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-      const hadController = !!navigator.serviceWorker.controller;
-      let refreshing = false;
+    if ('serviceWorker' in navigator) {
+      if (location.protocol === 'https:') {
+        const hadController = !!navigator.serviceWorker.controller;
+        let refreshing = false;
 
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (!hadController || refreshing) return;
-        refreshing = true;
-        window.location.reload();
-      });
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (!hadController || refreshing) return;
+          refreshing = true;
+          window.location.reload();
+        });
 
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
-          .then((reg) => {
-            window.__eldervaleSwReg = reg;
-            reg.update().catch(() => {});
-            document.addEventListener('visibilitychange', () => {
-              if (document.visibilityState === 'visible') {
-                reg.update().catch(() => {});
-              }
-            });
-            setInterval(() => {
-              if (navigator.onLine) reg.update().catch(() => {});
-            }, 10 * 60 * 1000);
-          })
-          .catch(() => {});
-      });
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+            .then((reg) => {
+              window.__eldervaleSwReg = reg;
+              reg.update().catch(() => {});
+              document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') {
+                  reg.update().catch(() => {});
+                }
+              });
+              setInterval(() => {
+                if (navigator.onLine) reg.update().catch(() => {});
+              }, 10 * 60 * 1000);
+            })
+            .catch(() => {});
+        });
+      } else {
+        // On localhost / LAN dev server, unregister SW so edits always load live
+        navigator.serviceWorker.getRegistrations().then((regs) => {
+          regs.forEach((r) => r.unregister());
+        }).catch(() => {});
+      }
     }
   </script>
 </body>

@@ -151,23 +151,47 @@ window.Eldervale = window.Eldervale || {};
     const kIcon = (info && info.killerIcon) || '💀';
     const kLv = (info && info.killerLevel) || 1;
     const flr = (info && info.floor) || 1;
-    const deaths = (info && info.deaths) || 1;
-    const pen = (info && info.totalPenalty) || 6;
-    openSheet('💀 You Have Fallen', `
+
+    if (info && info.revived) {
+      const deaths = info.deaths || 1;
+      const pen = info.totalPenalty || 6;
+      const left = info.soulHeartsLeft || 0;
+      const used = info.revivesUsed || 1;
+      const maxR = info.maxRevives || 2;
+      openSheet('💜 Soul Heart Triggered', `
+        <div style="text-align:center;padding:6px 4px 10px">
+          <div style="width:58px;height:58px;margin:0 auto 8px;border-radius:50%;background:radial-gradient(circle, rgba(168,85,247,0.32), rgba(24,14,28,0.95));border:2px solid rgba(192,132,252,0.85);display:grid;place-items:center;font-size:28px;box-shadow:0 0 18px rgba(168,85,247,0.35)">💜</div>
+          <div style="font-size:16px;font-weight:900;color:#e9d5ff;letter-spacing:0.6px;margin-bottom:4px">SOUL HEART CONSUMED ON FLOOR ${flr}</div>
+          <div class="card-sub">Struck down by <strong>${kIcon} ${kName}</strong> (Lv.${kLv})</div>
+        </div>
+        <div class="breakdown-table" style="margin-bottom:12px">
+          <div class="breakdown-row"><span>💜 Soul Hearts Left</span><strong>${left} in Pack (${used}/${maxR} revives used)</strong></div>
+          <div class="breakdown-row"><span>🏠 Respawn Location</span><strong>Home Room (Full HP/MP)</strong></div>
+          <div class="breakdown-row"><span>⚠️ Floor XP Penalty</span><strong class="text-neg">-${pen}% (${deaths} ${deaths === 1 ? 'death' : 'deaths'})</strong></div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-primary" style="flex:1.4" data-action="close-death-prompt">🏠 Rise in Home Room</button>
+          <button class="btn btn-danger" style="flex:1" data-action="abandon-floor">🔥 Campfire</button>
+        </div>
+      `);
+      return;
+    }
+
+    const reason = (info && info.capReached)
+      ? 'Max Soul Heart revives (2/2) reached'
+      : 'No Soul Heart in Dungeon Pack';
+    openSheet('💀 Expedition Failed', `
       <div style="text-align:center;padding:6px 4px 10px">
         <div style="width:58px;height:58px;margin:0 auto 8px;border-radius:50%;background:radial-gradient(circle, rgba(244,63,94,0.28), rgba(24,14,18,0.95));border:2px solid rgba(244,63,94,0.8);display:grid;place-items:center;font-size:28px;box-shadow:0 0 18px rgba(244,63,94,0.3)">💀</div>
-        <div style="font-size:16px;font-weight:900;color:#fda4af;letter-spacing:0.6px;margin-bottom:4px">DEFEATED ON FLOOR ${flr}</div>
+        <div style="font-size:16px;font-weight:900;color:#fda4af;letter-spacing:0.6px;margin-bottom:4px">KICKED OUT OF FLOOR ${flr}</div>
         <div class="card-sub">Struck down by <strong>${kIcon} ${kName}</strong> (Lv.${kLv})</div>
       </div>
       <div class="breakdown-table" style="margin-bottom:12px">
-        <div class="breakdown-row"><span>🛡️ Equipment &amp; Bag</span><strong class="text-pos">Safe (All Kept)</strong></div>
-        <div class="breakdown-row"><span>🏠 Respawn Location</span><strong>Home Room (Full HP/MP)</strong></div>
-        <div class="breakdown-row"><span>⚠️ Floor XP Penalty</span><strong class="text-neg">-${pen}% (${deaths} ${deaths === 1 ? 'death' : 'deaths'})</strong></div>
+        <div class="breakdown-row"><span>💜 Respawn Safety Net</span><strong class="text-neg">${reason}</strong></div>
+        <div class="breakdown-row"><span>🛡️ Equipment &amp; Loot</span><strong class="text-pos">Extracted to Strongbox</strong></div>
+        <div class="breakdown-row"><span>🔥 Status</span><strong>Returned to Campfire</strong></div>
       </div>
-      <div style="display:flex;gap:8px">
-        <button class="btn btn-primary" style="flex:1.4" data-action="close-death-prompt">🏠 Rise in Home Room</button>
-        <button class="btn btn-danger" style="flex:1" data-action="abandon-floor">🔥 Campfire</button>
-      </div>
+      <button class="btn btn-danger btn-block" data-action="close-death-prompt">🔥 Continue at Campfire</button>
     `);
   }
 
@@ -184,6 +208,93 @@ window.Eldervale = window.Eldervale || {};
   // ==========================================================================
   // TOP HUD RENDERING (THREE LEVEL SYSTEMS + STAT POINTS + LIVE BARS)
   // ==========================================================================
+  function renderContextGuide() {
+    const state = DH.State.get();
+    const shell = document.querySelector('.app-shell') || document.body;
+    let layer = document.getElementById('guide-layer');
+    if (!layer) {
+      layer = document.createElement('div');
+      layer.id = 'guide-layer';
+      layer.className = 'guide-layer hidden';
+      shell.appendChild(layer);
+    }
+
+    if (!state.hero || !state.hero.created) {
+      layer.classList.add('hidden');
+      layer.innerHTML = '';
+      return;
+    }
+
+    if (!state.tutorialsDone) state.tutorialsDone = { floor1: true, camp: true };
+    if (!state.tutorialStep) state.tutorialStep = { floor1: 0, camp: 0 };
+
+    let guideKey = null;
+    let steps = null;
+    if (state.run && state.run.floor === 1 && !state.tutorialsDone.floor1) {
+      guideKey = 'floor1';
+      const run = state.run;
+      const cur = state.tutorialStep.floor1 || 0;
+      if (cur === 0 && run.currentKey !== run.map.homeKey) state.tutorialStep.floor1 = 1;
+      if (state.tutorialStep.floor1 === 1 && (run.inCombat || run.kills > 0)) state.tutorialStep.floor1 = 2;
+      if (state.tutorialStep.floor1 === 2 && state.ui.runTab === 'bag') state.tutorialStep.floor1 = 3;
+      if (state.tutorialStep.floor1 === 3 && run.currentKey === run.map.homeKey && (run.kills > 0 || run.exploredRooms > 1)) {
+        state.tutorialsDone.floor1 = true;
+        DH.State.save();
+        layer.classList.add('hidden');
+        layer.innerHTML = '';
+        return;
+      }
+      steps = [
+        { title: 'Explore', text: 'Move to an adjacent room on the Map.' },
+        { title: 'Fight', text: 'Engage an enemy to start combat.' },
+        { title: 'Bag & Gear', text: 'Open Bag & Gear to equip loot or eat food.' },
+        { title: 'Return', text: 'Return to Home Base to store loot, craft, or heal.' },
+      ];
+    } else if (!state.run && !state.tutorialsDone.camp) {
+      guideKey = 'camp';
+      const cur = state.tutorialStep.camp || 0;
+      if (cur === 0 && state.ui.townTab === 'loadout') state.tutorialStep.camp = 1;
+      if (state.tutorialStep.camp === 1 && ['crafter', 'apothecary', 'kitchen'].includes(state.ui.townTab)) state.tutorialStep.camp = 2;
+      if (state.tutorialStep.camp === 2 && ['garden', 'contracts', 'market'].includes(state.ui.townTab)) state.tutorialStep.camp = 3;
+      if (state.tutorialStep.camp === 3 && state.ui.townTab === 'expedition') {
+        state.tutorialsDone.camp = true;
+        DH.State.save();
+        layer.classList.add('hidden');
+        layer.innerHTML = '';
+        return;
+      }
+      steps = [
+        { title: 'Strongbox', text: 'Store valuable gear and materials safely here.' },
+        { title: 'Crafting', text: 'Forge gear and cook meals from gathered resources.' },
+        { title: 'Farming & Guild', text: 'Plant seeds for steady supplies or take Contracts.' },
+        { title: 'Next Expedition', text: 'Ready up in Dungeon and launch your next floor run.' },
+      ];
+    }
+
+    if (!guideKey || !steps) {
+      layer.classList.add('hidden');
+      layer.innerHTML = '';
+      return;
+    }
+
+    const idx = Math.max(0, Math.min(steps.length - 1, state.tutorialStep[guideKey] || 0));
+    const step = steps[idx];
+    const isLast = idx === steps.length - 1;
+    layer.classList.remove('hidden');
+    layer.innerHTML = `
+      <div class="guide-card">
+        <div class="guide-head">
+          <span class="guide-badge">${guideKey === 'floor1' ? '🧭 Floor 1 Guide' : '🔥 Camp Guide'} • ${idx + 1}/${steps.length}</span>
+          <div style="display:flex;gap:6px;align-items:center">
+            <button class="btn btn-xs btn-primary" data-action="next-guide" data-guide="${guideKey}">${isLast ? 'Done' : 'Next ▸'}</button>
+            <button class="btn btn-xs" data-action="skip-guide" data-guide="${guideKey}">Skip</button>
+          </div>
+        </div>
+        <div class="guide-body"><strong>${step.title}:</strong> ${step.text}</div>
+      </div>
+    `;
+  }
+
   function renderHud() {
     const state = DH.State.get();
     const run = state.run;
@@ -273,11 +384,11 @@ window.Eldervale = window.Eldervale || {};
       const isStash = t === 'loadout' || t === 'bank';
       const isMerchant = t === 'market' || t === 'rewards';
       const tabs = [
-        { id: 'townhall', icon: '🔥', label: 'Campfire', active: isCampfire },
-        { id: 'loadout', icon: '📦', label: 'Stash', active: isStash },
-        { id: 'expedition', icon: '🧭', label: 'Dungeon', active: isExpedition },
-        { id: 'market', icon: '⚖️', label: 'Merchant', active: isMerchant },
-        { id: 'stats', icon: '📊', label: 'Stats', active: t === 'stats', dot: hasPts },
+        { id: 'townhall', icon: DH.Icons ? DH.Icons.nav('townhall') : '🔥', label: 'Campfire', active: isCampfire },
+        { id: 'loadout', icon: DH.Icons ? DH.Icons.nav('loadout') : '📦', label: 'Strongbox', active: isStash },
+        { id: 'expedition', icon: DH.Icons ? DH.Icons.nav('expedition') : '🧭', label: 'Dungeon', active: isExpedition },
+        { id: 'market', icon: DH.Icons ? DH.Icons.nav('market') : '⚖️', label: 'Merchant', active: isMerchant },
+        { id: 'stats', icon: DH.Icons ? DH.Icons.nav('stats') : '📊', label: 'Stats', active: t === 'stats', dot: hasPts },
       ];
       el.nav.innerHTML = tabs.map((tb) => `
         <button class="nav-btn ${tb.active ? 'active' : ''}" data-action="town-tab" data-tab="${tb.id}">
@@ -290,11 +401,11 @@ window.Eldervale = window.Eldervale || {};
     }
 
     const tabs = [
-      { id: 'room', icon: '⚔️', label: 'Room' },
-      { id: 'map', icon: '🗺️', label: 'Map' },
-      { id: 'bag', icon: '🎒', label: 'Bag & Gear' },
-      { id: 'stats', icon: '📊', label: 'Stats', dot: hasPts },
-      { id: 'info', icon: '📜', label: 'Run Info' },
+      { id: 'room', icon: DH.Icons ? DH.Icons.nav('room') : '⚔️', label: 'Room' },
+      { id: 'map', icon: DH.Icons ? DH.Icons.nav('map') : '🗺️', label: 'Map' },
+      { id: 'bag', icon: DH.Icons ? DH.Icons.nav('bag') : '🎒', label: 'Bag & Gear' },
+      { id: 'stats', icon: DH.Icons ? DH.Icons.nav('stats') : '📊', label: 'Stats', dot: hasPts },
+      { id: 'info', icon: DH.Icons ? DH.Icons.nav('info') : '📜', label: 'Run Info' },
     ];
     el.nav.innerHTML = tabs.map((t) => `
       <button class="nav-btn ${state.ui.runTab === t.id ? 'active' : ''}" data-action="run-tab" data-tab="${t.id}">
@@ -612,11 +723,153 @@ window.Eldervale = window.Eldervale || {};
     `;
   }
 
+  const CAMP_HUB_SVGS = {
+    monolith: `<svg viewBox="0 0 48 48" class="cm-svg" aria-hidden="true">
+      <path d="M16 40 L19 10 L24 6 L29 10 L32 40 Z" fill="#5D6770" stroke="#0D131A" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M19 10 L24 6 L25 40 L16 40 Z" fill="#737E88" opacity="0.55"/>
+      <path d="M24 16 L28 21 L24 26 L20 21 Z M24 26 L28 31 L24 36 L20 31 Z" fill="none" stroke="#F0BE69" stroke-width="2" stroke-linejoin="round"/>
+      <ellipse cx="24" cy="40" rx="11" ry="3" fill="#2E362E" stroke="#0D131A" stroke-width="1.5"/>
+    </svg>`,
+    artificer: `<svg viewBox="0 0 48 48" class="cm-svg" aria-hidden="true">
+      <path d="M11 26 L37 26 L33 32 L30 32 L33 39 L15 39 L18 32 L14 32 Z" fill="#5D6770" stroke="#0D131A" stroke-width="2.1" stroke-linejoin="round"/>
+      <path d="M6 26 L13 26 L14 31 L8 29 Z" fill="#7E8A94" stroke="#0D131A" stroke-width="2" stroke-linejoin="round"/>
+      <line x1="18" y1="22" x2="31" y2="9" stroke="#8C5A32" stroke-width="3.6" stroke-linecap="round"/>
+      <rect x="24" y="6" width="12" height="7" rx="1.5" transform="rotate(42 30 9.5)" fill="#8B96A1" stroke="#0D131A" stroke-width="2"/>
+    </svg>`,
+    apothecary: `<svg viewBox="0 0 48 48" class="cm-svg" aria-hidden="true">
+      <path d="M16 11 L21 11 L21 18 L27 29 C29 33 26 38 21 38 L15 38 C10 38 7 33 9 29 L15 18 L15 11 Z" fill="#3B4E63" stroke="#0D131A" stroke-width="2.1" stroke-linejoin="round"/>
+      <path d="M10.5 29 C14 27 22 27 25.5 29 C27.2 32.5 25 36.2 21 36.2 L15 36.2 C11 36.2 8.8 32.5 10.5 29 Z" fill="#8B5CF6"/>
+      <circle cx="15.5" cy="31.5" r="1.8" fill="#C4B5FD"/>
+      <rect x="14" y="8" width="8" height="3.5" rx="1" fill="#A16207" stroke="#0D131A" stroke-width="1.6"/>
+      <path d="M27 28 L41 28 C40 35 37 38 34 38 C31 38 28 35 27 28 Z" fill="#8A9298" stroke="#0D131A" stroke-width="2" stroke-linejoin="round"/>
+      <line x1="33" y1="28" x2="39" y2="18" stroke="#C0C7CC" stroke-width="3.2" stroke-linecap="round"/>
+    </svg>`,
+    kitchen: `<svg viewBox="0 0 48 48" class="cm-svg" aria-hidden="true">
+      <path d="M12 20 L36 20 C37 31 33 36 24 36 C15 36 11 31 12 20 Z" fill="#2A323A" stroke="#0D131A" stroke-width="2.2" stroke-linejoin="round"/>
+      <ellipse cx="24" cy="20" rx="12.5" ry="3.8" fill="#D9822B" stroke="#0D131A" stroke-width="1.8"/>
+      <path d="M18 14 C17 11 19 9 18 7 M24 13 C23 10 25 8 24 6 M30 14 C29 11 31 9 30 7" fill="none" stroke="#E5E7EB" stroke-width="1.8" stroke-linecap="round" opacity="0.8"/>
+      <path d="M18 39 C19 35 22 34 24 39 C26 34 29 35 30 39 Z" fill="#F97316"/>
+      <circle cx="24" cy="39" r="3" fill="#FACC15"/>
+    </svg>`,
+    garden: `<svg viewBox="0 0 48 48" class="cm-svg" aria-hidden="true">
+      <path d="M8 29 L24 21 L40 29 L24 38 Z" fill="#4B3423" stroke="#0D131A" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M8 29 L24 38 L24 41 L8 32 Z M40 29 L24 38 L24 41 L40 32 Z" fill="#6E4E34" stroke="#0D131A" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M24 28 L24 15 M24 22 C19 20 17 16 18 13 C22 14 24 17 24 22 Z M24 20 C29 18 31 14 30 11 C26 12 24 15 24 20 Z" fill="#4ADE80" stroke="#0D131A" stroke-width="1.8" stroke-linejoin="round"/>
+      <circle cx="16" cy="28" r="3" fill="#22C55E" stroke="#0D131A" stroke-width="1.4"/>
+      <circle cx="32" cy="28" r="3" fill="#22C55E" stroke="#0D131A" stroke-width="1.4"/>
+    </svg>`,
+    contracts: `<svg viewBox="0 0 48 48" class="cm-svg" aria-hidden="true">
+      <rect x="8" y="10" width="32" height="25" rx="2" fill="#6D4A2E" stroke="#0D131A" stroke-width="2.2"/>
+      <rect x="11" y="13" width="26" height="19" rx="1" fill="#46301D"/>
+      <rect x="14" y="15" width="9" height="12" rx="0.8" fill="#E8D8B8" stroke="#0D131A" stroke-width="1.2"/>
+      <rect x="25" y="16" width="10" height="13" rx="0.8" fill="#DFCAA4" stroke="#0D131A" stroke-width="1.2"/>
+      <line x1="16" y1="19" x2="21" y2="19" stroke="#7A6248" stroke-width="1.2"/>
+      <line x1="16" y1="22" x2="21" y2="22" stroke="#7A6248" stroke-width="1.2"/>
+      <line x1="27" y1="20" x2="33" y2="20" stroke="#7A6248" stroke-width="1.2"/>
+      <circle cx="30" cy="26" r="2.2" fill="#C04848"/>
+      <line x1="14" y1="35" x2="14" y2="41" stroke="#5A3C24" stroke-width="3" stroke-linecap="round"/>
+      <line x1="34" y1="35" x2="34" y2="41" stroke="#5A3C24" stroke-width="3" stroke-linecap="round"/>
+    </svg>`,
+  };
+
   function renderCampfireHub() {
     const state = DH.State.get();
     const activeBlessing = DH.Data.ALTAR_BLESSINGS.find((b) => b.id === state.altarBlessing);
     const gardenReady = DH.State.getGardenReadyCount();
     const contractsReady = DH.State.getReadyContractsCount ? DH.State.getReadyContractsCount() : 0;
+
+    // Live Monolith upgrade availability
+    let canUpgradeMonolith = false;
+    for (const b of DH.Data.ALTAR_BLESSINGS || []) {
+      const t = DH.State.getBlessingTier(b.id);
+      if (t < (b.maxTier || 5) && state.gold >= DH.State.getBlessingUpgradeCost(b.id)) {
+        canUpgradeMonolith = true;
+        break;
+      }
+    }
+    if (!canUpgradeMonolith) {
+      for (const c of DH.Data.RING_CLASSES || []) {
+        const t = (state.ringTiers && state.ringTiers[c.id]) || 0;
+        if (t < (c.maxTier || 3) && state.tokens >= DH.State.getRingUpgradeCost(c.id)) {
+          canUpgradeMonolith = true;
+          break;
+        }
+      }
+    }
+
+    // Live Artisan level & active craft station
+    const artLvl = DH.State.getSkillLevel('artisan');
+    let craftingTab = null;
+    if (state.townAction && state.townAction.recipeId) {
+      const rId = String(state.townAction.recipeId);
+      if (/^pot_|^runes_|wand|staff|robe|hood|cowl|mage/i.test(rId)) craftingTab = 'apothecary';
+      else if (/^food_|^meal_|cook/i.test(rId)) craftingTab = 'kitchen';
+      else craftingTab = 'crafter';
+    }
+
+    // Live Garden counts
+    const g = state.garden || {};
+    const gardenActive = (Array.isArray(g.plots) ? g.plots.filter(Boolean).length : 0) + (g.treePlot ? 1 : 0) + (g.tree2Plot ? 1 : 0);
+    const gardenTotal = (g.unlockedPlots || 1) + (g.treeUnlocked ? 1 : 0) + (g.tree2Unlocked ? 1 : 0);
+
+    // Live Contract counts
+    const board = DH.Dungeon.ensureContractsState ? DH.Dungeon.ensureContractsState() : { active: [] };
+    const rankInfo = DH.Dungeon.getGuildRankInfo ? DH.Dungeon.getGuildRankInfo() : { maxActive: 1 };
+    const activeContracts = Array.isArray(board.active) ? board.active.length : 0;
+    const maxContracts = rankInfo.maxActive || 1;
+
+    const nodes = [
+      {
+        id: 'monolith',
+        tab: 'altar',
+        name: 'Monolith',
+        pill: canUpgradeMonolith ? 'Can Upgrade' : 'Blessings & Relic',
+        pillCls: canUpgradeMonolith ? 'is-alert' : '',
+      },
+      {
+        id: 'artificer',
+        tab: 'crafter',
+        name: 'Artificer',
+        pill: craftingTab === 'crafter' ? 'Crafting…' : `Lv. ${artLvl}`,
+        pillCls: craftingTab === 'crafter' ? 'is-alert' : '',
+      },
+      {
+        id: 'apothecary',
+        tab: 'apothecary',
+        name: 'Apothecary',
+        pill: craftingTab === 'apothecary' ? 'Crafting…' : `Lv. ${artLvl}`,
+        pillCls: craftingTab === 'apothecary' ? 'is-alert' : '',
+      },
+      {
+        id: 'kitchen',
+        tab: 'kitchen',
+        name: 'Camp Kitchen',
+        pill: craftingTab === 'kitchen' ? 'Crafting…' : `Lv. ${artLvl}`,
+        pillCls: craftingTab === 'kitchen' ? 'is-alert' : '',
+      },
+      {
+        id: 'garden',
+        tab: 'garden',
+        name: 'Camp Garden',
+        pill: gardenReady > 0 ? `${gardenReady} Ready!` : `${gardenActive}/${gardenTotal} Active`,
+        pillCls: gardenReady > 0 ? 'is-ready' : '',
+      },
+      {
+        id: 'contracts',
+        tab: 'contracts',
+        name: 'Contracts',
+        pill: contractsReady > 0 ? `${contractsReady} Claimable` : `${activeContracts}/${maxContracts} Active`,
+        pillCls: contractsReady > 0 ? 'is-alert' : '',
+      },
+    ];
+
+    const nodesHtml = nodes.map((n) => `
+      <button type="button" class="camp-medallion-btn ${n.pillCls}" data-action="town-tab" data-tab="${n.tab}">
+        <img class="camp-medallion-img" src="assets/camp-${n.id}.png" alt="" draggable="false" />
+        <span class="camp-medallion-name">${n.name}</span>
+        <span class="camp-medallion-pill ${n.pillCls}">${n.pill}</span>
+      </button>
+    `).join('');
 
     return `
       <div class="split-single">
@@ -625,38 +878,9 @@ window.Eldervale = window.Eldervale || {};
             <div class="card-title">🔥 Campfire — Quick Access</div>
             ${activeBlessing ? `<span class="chip chip-accent">${activeBlessing.icon} ${activeBlessing.name}</span>` : ''}
           </div>
-          <div class="card-sub" style="margin-bottom:12px">Rest by the Campfire, craft gear, cook rations, brew potions, farm Dungeon seeds, fulfill contracts, or attune to the Monolith.</div>
-          <div class="camp-hub-grid">
-            <button class="camp-hub-tile" data-action="town-tab" data-tab="altar">
-              <span class="camp-hub-emblem is-relic" aria-hidden="true">🗿</span>
-              <span class="camp-hub-name">Monolith</span>
-              <span class="camp-hub-sub">Blessings &amp; Relic</span>
-            </button>
-            <button class="camp-hub-tile" data-action="town-tab" data-tab="crafter">
-              <span class="camp-hub-emblem is-forge" aria-hidden="true">🔨</span>
-              <span class="camp-hub-name">Artificer</span>
-              <span class="camp-hub-sub">Melee, Ranged &amp; Tools</span>
-            </button>
-            <button class="camp-hub-tile" data-action="town-tab" data-tab="apothecary">
-              <span class="camp-hub-emblem is-arcane" aria-hidden="true">🧪</span>
-              <span class="camp-hub-name">Apothecary</span>
-              <span class="camp-hub-sub">Potions, Magic &amp; Runes</span>
-            </button>
-            <button class="camp-hub-tile" data-action="town-tab" data-tab="kitchen">
-              <span class="camp-hub-emblem is-hearth" aria-hidden="true">🍳</span>
-              <span class="camp-hub-name">Camp Kitchen</span>
-              <span class="camp-hub-sub">Fish &amp; Farmed Meals</span>
-            </button>
-            <button class="camp-hub-tile ${gardenReady > 0 ? 'has-ready' : ''}" data-action="town-tab" data-tab="garden">
-              <span class="camp-hub-emblem is-garden" aria-hidden="true">🌱</span>
-              <span class="camp-hub-name">Camp Garden ${gardenReady > 0 ? `<span class="badge badge-clear">${gardenReady}</span>` : ''}</span>
-              <span class="camp-hub-sub">Herbs, Crops &amp; Trees</span>
-            </button>
-            <button class="camp-hub-tile ${contractsReady > 0 ? 'has-ready' : ''}" data-action="town-tab" data-tab="contracts">
-              <span class="camp-hub-emblem is-relic" aria-hidden="true">📜</span>
-              <span class="camp-hub-name">Contracts ${contractsReady > 0 ? `<span class="badge badge-clear">${contractsReady}</span>` : ''}</span>
-              <span class="camp-hub-sub">Coins &amp; Mat Caches</span>
-            </button>
+          <div class="camp-clearing-stage">
+            <div class="camp-clearing-ember" aria-hidden="true"></div>
+            <div class="camp-clearing-nodes">${nodesHtml}</div>
           </div>
         </div>
       </div>
@@ -801,6 +1025,10 @@ window.Eldervale = window.Eldervale || {};
     { idx: 1, name: 'Herb Patch',  sub: 'Herbal Flora', icon: '🌿', seedKind: 'herb' },
     { idx: 2, name: 'Allotment 2', sub: 'Mid-Tier Crops', icon: '🌾', seedKind: 'crop' },
     { idx: 3, name: 'Allotment 3', sub: 'Root & Herbs', icon: '🥔', seedKind: 'any' },
+    { idx: 4, name: 'Herb Grove',  sub: 'High-Tier Flora', icon: '🌺', seedKind: 'herb' },
+    { idx: 5, name: 'Grand Plot',  sub: 'Any Seed', icon: '🌻', seedKind: 'any' },
+    { idx: 6, name: 'Elder Bed',   sub: 'Rich Crops', icon: '🎃', seedKind: 'crop' },
+    { idx: 7, name: 'Mystic Plot', sub: 'Any Seed', icon: '🍄', seedKind: 'any' },
   ];
 
   function openGardenCompostSheet(focusPlotKey) {
@@ -818,6 +1046,9 @@ window.Eldervale = window.Eldervale || {};
     }
     if (g.treeUnlocked && g.treePlot) {
       activePatches.push({ key: 'tree', name: 'Tree Patch', plot: g.treePlot });
+    }
+    if (g.tree2Unlocked && g.tree2Plot) {
+      activePatches.push({ key: 'tree2', name: 'Elder Tree', plot: g.tree2Plot });
     }
 
     const filteredPatches = focusPlotKey !== undefined && focusPlotKey !== null
@@ -870,7 +1101,7 @@ window.Eldervale = window.Eldervale || {};
     }).join('');
     openSheet('🪣 Compost Bin', `
       ${applySection}
-      <div class="card-sub" style="margin-bottom:6px"><strong>Brew Compost</strong> — Herbs &amp; Crops in Stash: <strong>${orgCount}</strong></div>
+      <div class="card-sub" style="margin-bottom:6px"><strong>Brew Compost</strong> — Herbs &amp; Crops in Strongbox: <strong>${orgCount}</strong></div>
       <div class="list-stack">${rows}</div>
     `);
   }
@@ -878,8 +1109,10 @@ window.Eldervale = window.Eldervale || {};
   function openGardenPlantSheet(plotKey) {
     const state = DH.State.get();
     const g = state.garden || { compost: { compost_1: 0, compost_2: 0, compost_3: 0 }, selectedCompost: 'none', wellTier: 0 };
-    const isTree = plotKey === 'tree';
-    const meta = isTree ? { name: 'Central Tree Patch', icon: '🌳', seedKind: 'tree' } : (FARM_PATCH_META[Number(plotKey)] || FARM_PATCH_META[0]);
+    const isTree = plotKey === 'tree' || plotKey === 'tree2';
+    const meta = isTree
+      ? { name: plotKey === 'tree2' ? 'Elder Tree Patch' : 'Central Tree Patch', icon: '🌳', seedKind: 'tree' }
+      : (FARM_PATCH_META[Number(plotKey)] || FARM_PATCH_META[0]);
     const gathLvl = DH.State.getSkillLevel('gathering');
     const wellDef = DH.Data.GARDEN_WELL_TIERS[g.wellTier || 0] || DH.Data.GARDEN_WELL_TIERS[0];
 
@@ -931,7 +1164,7 @@ window.Eldervale = window.Eldervale || {};
             </div>
           `;
         }).join('')
-      : `<div class="empty-state">No matching ${isTree ? 'Tree Acorns' : (meta.seedKind === 'herb' ? 'Herb Seeds' : 'Crop Seeds')} in Stash. Forage patches, chop trees, or fight monsters in Dungeons to find seeds!</div>`;
+      : `<div class="empty-state">No matching ${isTree ? 'Tree Acorns' : (meta.seedKind === 'herb' ? 'Herb Seeds' : 'Crop Seeds')} in Strongbox. Forage patches, chop trees, or fight monsters in Dungeons to find seeds!</div>`;
 
     openSheet(`${meta.icon} Plant in ${meta.name}`, `
       <div class="card-sub" style="margin-bottom:6px"><strong>🪣 Apply Compost before planting:</strong></div>
@@ -942,7 +1175,7 @@ window.Eldervale = window.Eldervale || {};
 
   function renderCampGardenView() {
     const state = DH.State.get();
-    const g = state.garden || { unlockedPlots: 1, treeUnlocked: false, wellTier: 0, scarecrowTier: 0, compost: { compost_1: 0, compost_2: 0, compost_3: 0 }, plots: [null, null, null, null], treePlot: null };
+    const g = state.garden || { unlockedPlots: 1, treeUnlocked: false, tree2Unlocked: false, wellTier: 0, scarecrowTier: 0, compost: { compost_1: 0, compost_2: 0, compost_3: 0 }, plots: [null, null, null, null, null, null, null, null], treePlot: null, tree2Plot: null };
     const now = Date.now();
     const readyCount = DH.State.getGardenReadyCount();
     const wellDef = DH.Data.GARDEN_WELL_TIERS[g.wellTier || 0] || DH.Data.GARDEN_WELL_TIERS[0];
@@ -981,8 +1214,8 @@ window.Eldervale = window.Eldervale || {};
     const cropSeedCount = countSeedsByKind('crop');
     const herbSeedCount = countSeedsByKind('herb');
     const treeSeedCount = countSeedsByKind('tree');
-    const activePlotsCount = g.plots.filter(Boolean).length + (g.treePlot ? 1 : 0);
-    const totalUnlockedCount = (g.unlockedPlots || 1) + (g.treeUnlocked ? 1 : 0);
+    const activePlotsCount = g.plots.filter(Boolean).length + (g.treePlot ? 1 : 0) + (g.tree2Plot ? 1 : 0);
+    const totalUnlockedCount = (g.unlockedPlots || 1) + (g.treeUnlocked ? 1 : 0) + (g.tree2Unlocked ? 1 : 0);
 
     const renderTierPips = (tier, max = 3) => {
       let html = '<span class="farm-tier-pips" aria-label="Tier ' + tier + ' of ' + max + '">';
@@ -1029,7 +1262,9 @@ window.Eldervale = window.Eldervale || {};
 
       const p = g.plots[i];
       if (!p) {
-        const availSeeds = meta.seedKind === 'herb' ? herbSeedCount : cropSeedCount;
+        const availSeeds = meta.seedKind === 'herb'
+          ? herbSeedCount
+          : (meta.seedKind === 'any' ? herbSeedCount + cropSeedCount : cropSeedCount);
         return `
           <div class="garden-plot ${kindCls} is-empty">
             <div class="garden-plot-top">
@@ -1082,42 +1317,46 @@ window.Eldervale = window.Eldervale || {};
 
     const TREE_R = 72;
     const TREE_CIRC = 2 * Math.PI * TREE_R;
-    let treeCircleHtml = '';
-    if (!g.treeUnlocked) {
-      const tCost = DH.Data.GARDEN_TREE_COST || 20000;
-      const tReq = DH.Data.GARDEN_TREE_REQ || 15;
-      const tMats = DH.Data.GARDEN_TREE_MATS || [];
-      const canTree = gathLvl >= tReq && state.gold >= tCost && hasMats(tMats);
-      treeCircleHtml = `
-        <div class="farm-tree-circle is-locked">
-          <div class="farm-tree-ring-svg" aria-hidden="true">
-            <svg viewBox="0 0 156 156"><circle class="farm-ring-track" cx="78" cy="78" r="${TREE_R}" stroke-dasharray="6 5"/></svg>
+    const renderTreeCircle = (treeKey) => {
+      const isTree2 = treeKey === 'tree2';
+      const tUnlocked = isTree2 ? g.tree2Unlocked : g.treeUnlocked;
+      const tp = isTree2 ? g.tree2Plot : g.treePlot;
+      const tTitle = isTree2 ? 'Elder Tree' : 'Tree Patch';
+      if (!tUnlocked) {
+        const tCost = isTree2 ? (DH.Data.GARDEN_TREE2_COST || 350000) : (DH.Data.GARDEN_TREE_COST || 20000);
+        const tReq = isTree2 ? (DH.Data.GARDEN_TREE2_REQ || 70) : (DH.Data.GARDEN_TREE_REQ || 15);
+        const tMats = isTree2 ? (DH.Data.GARDEN_TREE2_MATS || []) : (DH.Data.GARDEN_TREE_MATS || []);
+        const canTree = gathLvl >= tReq && state.gold >= tCost && hasMats(tMats);
+        return `
+          <div class="farm-tree-circle is-locked">
+            <div class="farm-tree-ring-svg" aria-hidden="true">
+              <svg viewBox="0 0 156 156"><circle class="farm-ring-track" cx="78" cy="78" r="${TREE_R}" stroke-dasharray="6 5"/></svg>
+            </div>
+            <div class="farm-tree-inner">
+              <span class="farm-tree-ic-locked">${SVG.lock}</span>
+              <div class="farm-tree-title">${tTitle}</div>
+              <div class="farm-plot-sub">Gath Lv.${tReq} • ${formatMoneyText(tCost)}</div>
+              <div class="farm-plot-sub" style="font-size:10px;text-align:center;line-height:1.2">${tMats.map((m) => { const it = DH.Data.ITEMS[m.id]; const have = (state.bank && state.bank[m.id]) || 0; return `<span class="${have >= m.qty ? 'text-pos' : 'text-neg'}">${it ? it.icon : ''}${have}/${m.qty}</span>`; }).join(' ')}</div>
+              <button class="btn btn-xs btn-gold farm-tree-btn" data-action="garden-unlock-tree" data-plot="${treeKey}" ${!canTree ? 'disabled' : ''}>${gathLvl < tReq ? `Gath Lv.${tReq}` : `Unlock (${formatMoneyText(tCost)})`}</button>
+            </div>
           </div>
-          <div class="farm-tree-inner">
-            <span class="farm-tree-ic-locked">${SVG.lock}</span>
-            <div class="farm-tree-title">Tree Patch</div>
-            <div class="farm-plot-sub">Gath Lv.${tReq} • ${formatMoneyText(tCost)}</div>
-            <div class="farm-plot-sub" style="font-size:10px;text-align:center;line-height:1.2">${tMats.map((m) => { const it = DH.Data.ITEMS[m.id]; const have = (state.bank && state.bank[m.id]) || 0; return `<span class="${have >= m.qty ? 'text-pos' : 'text-neg'}">${it ? it.icon : ''}${have}/${m.qty}</span>`; }).join(' ')}</div>
-            <button class="btn btn-xs btn-gold farm-tree-btn" data-action="garden-unlock-tree" ${!canTree ? 'disabled' : ''}>${gathLvl < tReq ? `Gath Lv.${tReq}` : `Unlock (${formatMoneyText(tCost)})`}</button>
+        `;
+      }
+      if (!tp) {
+        return `
+          <div class="farm-tree-circle is-empty">
+            <div class="farm-tree-ring-svg" aria-hidden="true">
+              <svg viewBox="0 0 156 156"><circle class="farm-ring-track" cx="78" cy="78" r="${TREE_R}"/></svg>
+            </div>
+            <div class="farm-tree-inner">
+              <span class="farm-medallion is-tree-ic" aria-hidden="true">🌳</span>
+              <div class="farm-tree-title">${tTitle}</div>
+              <span class="farm-seed-pill ${treeSeedCount > 0 ? 'has-seeds' : ''}">${treeSeedCount > 0 ? `${treeSeedCount} acorns` : 'No acorns'}</span>
+              <button class="btn btn-xs btn-primary farm-tree-btn" data-action="garden-open-plant" data-plot="${treeKey}">${SVG.sprout} Plant</button>
+            </div>
           </div>
-        </div>
-      `;
-    } else if (!g.treePlot) {
-      treeCircleHtml = `
-        <div class="farm-tree-circle is-empty">
-          <div class="farm-tree-ring-svg" aria-hidden="true">
-            <svg viewBox="0 0 156 156"><circle class="farm-ring-track" cx="78" cy="78" r="${TREE_R}"/></svg>
-          </div>
-          <div class="farm-tree-inner">
-            <span class="farm-medallion is-tree-ic" aria-hidden="true">🌳</span>
-            <div class="farm-tree-title">Tree Patch</div>
-            <span class="farm-seed-pill ${treeSeedCount > 0 ? 'has-seeds' : ''}">${treeSeedCount > 0 ? `${treeSeedCount} acorns` : 'No acorns'}</span>
-            <button class="btn btn-xs btn-primary farm-tree-btn" data-action="garden-open-plant" data-plot="tree">${SVG.sprout} Plant</button>
-          </div>
-        </div>
-      `;
-    } else {
-      const tp = g.treePlot;
+        `;
+      }
       const seed = DH.Data.ITEMS[tp.seedId];
       const out = seed ? DH.Data.ITEMS[seed.yieldId] : null;
       const totalMs = Math.max(1000, tp.readyAt - tp.plantedAt);
@@ -1125,29 +1364,141 @@ window.Eldervale = window.Eldervale || {};
       const pct = Math.min(100, Math.max(0, ((totalMs - remMs) / totalMs) * 100));
       const isReady = remMs <= 0;
       const offset = TREE_CIRC * (1 - pct / 100);
-      treeCircleHtml = `
+      return `
         <div class="farm-tree-circle ${isReady ? 'is-ready' : 'is-growing'}">
           <div class="farm-tree-ring-svg" aria-hidden="true">
             <svg viewBox="0 0 156 156">
               <circle class="farm-ring-track" cx="78" cy="78" r="${TREE_R}"/>
-              <circle id="live-garden-ring-tree" class="farm-ring-fill ${isReady ? 'is-ready' : ''}" cx="78" cy="78" r="${TREE_R}"
+              <circle id="live-garden-ring-${treeKey}" class="farm-ring-fill ${isReady ? 'is-ready' : ''}" cx="78" cy="78" r="${TREE_R}"
                       stroke-dasharray="${TREE_CIRC.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"/>
             </svg>
           </div>
           <div class="farm-tree-inner">
             <span class="farm-medallion is-tree-ic ${isReady ? 'is-ready' : ''}" aria-hidden="true">🌳</span>
             <div class="farm-tree-title">${out ? out.name : tp.seedId}</div>
-            <span class="farm-timer-pill ${isReady ? 'is-ready' : ''}" id="live-garden-txt-tree">${isReady ? 'Ready!' : formatRemainSec(remMs)}</span>
-            <div id="live-garden-fill-tree" style="display:none;width:${pct.toFixed(1)}%"></div>
+            <span class="farm-timer-pill ${isReady ? 'is-ready' : ''}" id="live-garden-txt-${treeKey}">${isReady ? 'Ready!' : formatRemainSec(remMs)}</span>
+            <div id="live-garden-fill-${treeKey}" style="display:none;width:${pct.toFixed(1)}%"></div>
             ${isReady
-              ? `<button class="btn btn-xs btn-success farm-tree-btn" data-action="garden-harvest" data-plot="tree">${SVG.harvest} Harvest</button>`
+              ? `<button class="btn btn-xs btn-success farm-tree-btn" data-action="garden-harvest" data-plot="${treeKey}">${SVG.harvest} Harvest</button>`
               : (!tp.compostId && totalCompost > 0
-                  ? `<button class="btn btn-xs farm-tree-btn" data-action="garden-open-compost" data-plot="tree">🪣 Compost</button>`
+                  ? `<button class="btn btn-xs farm-tree-btn" data-action="garden-open-compost" data-plot="${treeKey}">🪣 Compost</button>`
                   : `<div class="farm-plot-sub">${tp.compostId ? '🪣 Composted' : 'Growing timber…'}</div>`)}
           </div>
         </div>
       `;
-    }
+    };
+
+    const renderCompassPlot = (meta, posCls) => {
+      const i = meta.idx;
+      const kindCls = meta.seedKind === 'herb' ? 'is-herb' : 'is-allotment';
+      if (i >= g.unlockedPlots) {
+        const isNext = i === g.unlockedPlots;
+        const cost = DH.Data.GARDEN_PLOT_COSTS[i] || 8000;
+        const req = (DH.Data.GARDEN_PLOT_REQS && DH.Data.GARDEN_PLOT_REQS[i]) || 1;
+        const mats = (DH.Data.GARDEN_PLOT_MATS && DH.Data.GARDEN_PLOT_MATS[i]) || [];
+        const canUnlock = gathLvl >= req && state.gold >= cost && hasMats(mats);
+        if (isNext) {
+          return `
+            <button type="button" class="farm-rose-plot ${posCls} ${kindCls} is-locked is-next-unlock" data-action="garden-unlock-plot" ${!canUnlock ? 'disabled' : ''}>
+              <div class="frp-head">
+                <span class="frp-title">${SVG.lock} ${meta.name}</span>
+                <span class="farm-seed-pill ${gathLvl >= req ? 'has-seeds' : ''}">Lv.${req}</span>
+              </div>
+              <div class="frp-sub">${formatMoneyText(cost)}</div>
+              ${renderMatsLine(mats)}
+            </button>
+          `;
+        }
+        return `
+          <div class="farm-rose-plot ${posCls} ${kindCls} is-locked">
+            <div class="frp-head">
+              <span class="frp-title">${SVG.lock} ${meta.name}</span>
+            </div>
+            <div class="frp-sub">Unlock Plot ${i}</div>
+            <div class="frp-sub">${formatMoneyText(cost)}</div>
+          </div>
+        `;
+      }
+
+      const p = g.plots[i];
+      if (!p) {
+        const availSeeds = meta.seedKind === 'herb'
+          ? herbSeedCount
+          : (meta.seedKind === 'any' ? herbSeedCount + cropSeedCount : cropSeedCount);
+        return `
+          <button type="button" class="farm-rose-plot ${posCls} ${kindCls} is-empty" data-action="garden-open-plant" data-plot="${i}">
+            <div class="frp-head">
+              <span class="frp-title">${meta.name}</span>
+            </div>
+            <div class="frp-mid">
+              <span class="farm-medallion is-empty-ic" aria-hidden="true">${meta.icon}</span>
+              <span class="farm-seed-pill ${availSeeds > 0 ? 'has-seeds' : ''}">${availSeeds > 0 ? `${availSeeds} seeds` : 'No seeds'}</span>
+            </div>
+            <div class="frp-act">${SVG.sprout} Plant</div>
+          </button>
+        `;
+      }
+
+      const seed = DH.Data.ITEMS[p.seedId];
+      const out = seed ? DH.Data.ITEMS[seed.yieldId] : null;
+      const totalMs = Math.max(1000, p.readyAt - p.plantedAt);
+      const remMs = Math.max(0, p.readyAt - now);
+      const pct = Math.min(100, Math.max(0, ((totalMs - remMs) / totalMs) * 100));
+      const isReady = remMs <= 0;
+      const cDef = p.compostId ? DH.Data.COMPOST_DEFS.find((c) => c.id === p.compostId) : null;
+      const canCompost = !isReady && !cDef && totalCompost > 0;
+      const actionAttr = isReady
+        ? `data-action="garden-harvest" data-plot="${i}"`
+        : (canCompost ? `data-action="garden-open-compost" data-plot="${i}"` : '');
+
+      return `
+        <button type="button" class="farm-rose-plot ${posCls} ${kindCls} ${isReady ? 'is-ready' : 'is-growing'}" ${actionAttr} ${!actionAttr ? 'disabled' : ''}>
+          <div class="frp-head">
+            <span class="frp-title">${meta.name}</span>
+            <span class="farm-timer-pill ${isReady ? 'is-ready' : ''}" id="live-garden-txt-${i}">${isReady ? 'Ready!' : formatRemainSec(remMs)}</span>
+          </div>
+          <div class="frp-mid">
+            <span class="farm-medallion ${isReady ? 'is-ready' : ''}" aria-hidden="true">${out ? out.icon : '🌿'}</span>
+            <span class="frp-crop">${out ? out.name : p.seedId}</span>
+          </div>
+          <div class="bar-track farm-bar">
+            <div id="live-garden-fill-${i}" class="bar-fill ${isReady ? 'bar-hp' : 'bar-action'}" style="width:${pct.toFixed(1)}%"></div>
+          </div>
+          <div class="frp-act">${isReady ? `${SVG.harvest} Harvest` : (canCompost ? '🪣 +Compost' : (cDef ? `🪣 +${Math.round(cDef.yieldBonus * 100)}%` : 'Growing…'))}</div>
+        </button>
+      `;
+    };
+
+    const gardenTab = state.ui.gardenTab === 'courtyard2' ? 'courtyard2' : 'courtyard1';
+    const gardenTabsHtml = `
+      <div class="seg-row" style="margin-bottom:8px">
+        <button class="seg-btn ${gardenTab === 'courtyard1' ? 'active' : ''}" data-action="garden-tab" data-tab="courtyard1"><span>🌱 Courtyard I</span><span class="seg-sub">Plots 1–4 + Tree</span></button>
+        <button class="seg-btn ${gardenTab === 'courtyard2' ? 'active' : ''}" data-action="garden-tab" data-tab="courtyard2"><span>🌺 Courtyard II</span><span class="seg-sub">Plots 5–8 + Tree</span></button>
+      </div>
+    `;
+    const sitePlanHtml = gardenTab === 'courtyard1'
+      ? `
+          <div class="farm-site-plan is-compass">
+            <div class="farm-compass-stage">
+              ${renderCompassPlot(FARM_PATCH_META[0], 'frp-nw')}
+              ${renderCompassPlot(FARM_PATCH_META[1], 'frp-ne')}
+              <div class="farm-compass-hub">${renderTreeCircle('tree')}</div>
+              ${renderCompassPlot(FARM_PATCH_META[2], 'frp-sw')}
+              ${renderCompassPlot(FARM_PATCH_META[3], 'frp-se')}
+            </div>
+          </div>
+        `
+      : `
+          <div class="farm-site-plan is-compass">
+            <div class="farm-compass-stage">
+              ${renderCompassPlot(FARM_PATCH_META[4], 'frp-nw')}
+              ${renderCompassPlot(FARM_PATCH_META[5], 'frp-ne')}
+              <div class="farm-compass-hub">${renderTreeCircle('tree2')}</div>
+              ${renderCompassPlot(FARM_PATCH_META[6], 'frp-sw')}
+              ${renderCompassPlot(FARM_PATCH_META[7], 'frp-se')}
+            </div>
+          </div>
+        `;
 
     return `
       <div class="split-single">
@@ -1163,23 +1514,15 @@ window.Eldervale = window.Eldervale || {};
             <span class="chip chip-gold">🪙 ${formatMoney(state.gold)}</span>
           </div>
 
+          ${gardenTabsHtml}
+
           <div class="farm-summary-strip">
             <span class="farm-stat-chip">${SVG.drop} ${wellDef.speedCut > 0 ? `-${Math.round(wellDef.speedCut * 100)}% Time` : 'Base Speed'}</span>
             <span class="farm-stat-chip">${SVG.shield} ${scDef.yieldBonus > 0 ? `+${Math.round(scDef.yieldBonus * 100)}% Yield` : 'No Ward'}</span>
             <span class="farm-stat-chip">${SVG.compost} ${totalCompost} Compost</span>
           </div>
 
-          <div class="farm-site-plan">
-            <div class="garden-grid">
-              ${renderCornerPlot(FARM_PATCH_META[0])}
-              ${renderCornerPlot(FARM_PATCH_META[1])}
-            </div>
-            <div class="farm-center-row">${treeCircleHtml}</div>
-            <div class="garden-grid">
-              ${renderCornerPlot(FARM_PATCH_META[2])}
-              ${renderCornerPlot(FARM_PATCH_META[3])}
-            </div>
-          </div>
+          ${sitePlanHtml}
 
           <div class="farm-stations-label">Perimeter Support Stations</div>
           <div class="farm-perim-row">
@@ -1458,9 +1801,116 @@ window.Eldervale = window.Eldervale || {};
     return parts.join(' • ');
   }
 
-  function renderRecipeInspector(recipe) {
+  function renderItemCompareGrid(itemId, eqGear, toolbelt) {
+    const it = DH.Data.ITEMS[itemId];
+    if (!it) return '';
+    const fmtDelta = (nv, cv, suf = '') => {
+      const d = nv - cv;
+      if (d > 0) return `<span class="text-pos">+${d}${suf}</span>`;
+      if (d < 0) return `<span class="text-neg">${d}${suf}</span>`;
+      return `<span class="card-sub">=</span>`;
+    };
+
+    if (it.toolType) {
+      const slotDef = DH.Data.TOOL_SLOTS.find((t) => t.key === it.toolType);
+      const curId = toolbelt && toolbelt[it.toolType];
+      const curItem = curId ? DH.Data.ITEMS[curId] : null;
+      const curTs = DH.State.getToolEffectiveStats(curId);
+      const newTs = DH.State.getToolEffectiveStats(itemId);
+      const isArt = it.toolKind === 'artisan';
+      const newSpd = Math.round((isArt ? newTs.artisanSpeedBonus : newTs.speedBonus) * 100);
+      const curSpd = Math.round((isArt ? curTs.artisanSpeedBonus : curTs.speedBonus) * 100);
+      const eqLabel = curItem ? `${curTs.isMasterwork ? '★ ' : ''}${curItem.name}` : `Empty ${slotDef ? slotDef.name : it.toolType}`;
+      const isSave = (it.saveMatBonus || 0) > 0;
+      const nv = Math.round((isArt ? (isSave ? newTs.saveMatBonus : newTs.masterworkBonus) : newTs.yieldBonus) * 100);
+      const cv = Math.round((isArt ? (isSave ? curTs.saveMatBonus : curTs.masterworkBonus) : curTs.yieldBonus) * 100);
+      const secLbl = isArt ? (isSave ? '✨ Save' : '★ MW') : '⛏️ Yield';
+      return `
+        <div class="cmp-head">
+          <span><strong>🧰 vs. ${eqLabel}</strong></span>
+          ${curId === itemId ? `<span class="badge badge-clear">Equipped</span>` : ''}
+        </div>
+        <div class="cmp-grid">
+          <div class="cmp-cell"><span>⚡ Speed</span><span><strong>+${newSpd}%</strong> ${fmtDelta(newSpd, curSpd, '%')}</span></div>
+          <div class="cmp-cell"><span>${secLbl}</span><span><strong>+${nv}%</strong> ${fmtDelta(nv, cv, '%')}</span></div>
+        </div>
+      `;
+    }
+
+    if (it.slot && it.slot !== 'ammo') {
+      const curId = eqGear && eqGear[it.slot];
+      const curItem = curId ? DH.Data.ITEMS[curId] : null;
+      const newEs = DH.Combat.getItemEffectiveStats(itemId);
+      const curEs = curId
+        ? DH.Combat.getItemEffectiveStats(curId)
+        : { power: 0, armour: 0, hpBonus: 0, isMasterwork: false, gearStats: { atk: 0, str: 0, con: 0, int: 0, per: 0, gatherMultBonus: 0 } };
+      const cells = [];
+      if (newEs.power || curEs.power) cells.push(`<div class="cmp-cell"><span>⚔️ Pwr</span><span><strong>${newEs.power}</strong> ${fmtDelta(newEs.power, curEs.power)}</span></div>`);
+      if (newEs.armour || curEs.armour) cells.push(`<div class="cmp-cell"><span>🛡️ Arm</span><span><strong>${newEs.armour}</strong> ${fmtDelta(newEs.armour, curEs.armour)}</span></div>`);
+      if (newEs.hpBonus || curEs.hpBonus) cells.push(`<div class="cmp-cell"><span>❤️ HP</span><span><strong>+${newEs.hpBonus}</strong> ${fmtDelta(newEs.hpBonus, curEs.hpBonus)}</span></div>`);
+      for (const [k, lbl] of [['atk', 'ATK'], ['str', 'STR'], ['con', 'CON'], ['int', 'INT'], ['per', 'PER']]) {
+        const nv = newEs.gearStats[k] || 0;
+        const cv = curEs.gearStats[k] || 0;
+        if (nv || cv) cells.push(`<div class="cmp-cell"><span>${lbl}</span><span><strong>+${nv}</strong> ${fmtDelta(nv, cv)}</span></div>`);
+      }
+      const newGPct = Math.round((newEs.gearStats.gatherMultBonus || 0) * 100);
+      const curGPct = Math.round((curEs.gearStats.gatherMultBonus || 0) * 100);
+      if (newGPct || curGPct) cells.push(`<div class="cmp-cell"><span>⛏️ Yld</span><span><strong>+${newGPct}%</strong> ${fmtDelta(newGPct, curGPct, '%')}</span></div>`);
+      if (it.ringEffect) cells.push(`<div class="cmp-cell" style="grid-column:span 2"><span>💍 Perk</span><strong class="text-pos">${formatRingEffectText(it)}</strong></div>`);
+      const eqLabel = curItem ? `${curEs.isMasterwork ? '★ ' : ''}${curItem.name}` : `Empty ${it.slot.toUpperCase()}`;
+      return `
+        <div class="cmp-head">
+          <span><strong>⚖️ vs. ${eqLabel}</strong>${it.handed ? ` <span class="card-sub">(${it.handed.toUpperCase()})</span>` : ''}</span>
+          ${curId === itemId ? `<span class="badge badge-clear">Equipped</span>` : ''}
+        </div>
+        <div class="cmp-grid">${cells.join('')}</div>
+      `;
+    }
+
+    if (it.slot === 'ammo') {
+      const curId = eqGear && eqGear.ammo;
+      const curItem = curId ? DH.Data.ITEMS[curId] : null;
+      const newPct = it.ammoBonusPct || 0;
+      const curPct = (curItem && curItem.ammoBonusPct) || 0;
+      const eqLabel = curItem ? curItem.name : 'Empty AMMO';
+      const cells = [`<div class="cmp-cell"><span>🎯 Dmg</span><span><strong>+${newPct}%</strong> ${fmtDelta(newPct, curPct, '%')}</span></div>`];
+      const sb = it.statBonus || {};
+      const csb = (curItem && curItem.statBonus) || {};
+      for (const [k, lbl] of [['per', 'PER'], ['int', 'INT'], ['atk', 'ATK']]) {
+        if (sb[k] || csb[k]) cells.push(`<div class="cmp-cell"><span>${lbl}</span><span><strong>+${sb[k] || 0}</strong> ${fmtDelta(sb[k] || 0, csb[k] || 0)}</span></div>`);
+      }
+      return `
+        <div class="cmp-head">
+          <span><strong>⚖️ vs. ${eqLabel}</strong></span>
+          ${curId === itemId ? `<span class="badge badge-clear">Active</span>` : ''}
+        </div>
+        <div class="cmp-grid">${cells.join('')}</div>
+      `;
+    }
+
+    if (it.foodBuff) {
+      const fb = it.foodBuff;
+      const b = DH.State.getStatBonuses();
+      const durSec = Math.round((fb.duration || 180) * (1 + (b.foodDurationBonus || 0)));
+      const cells = [
+        `<div class="cmp-cell"><span>⭐ All Stats</span><strong class="text-pos">+${fb.stat || 0}</strong></div>`,
+        `<div class="cmp-cell"><span>⏱️ Duration</span><strong>${durSec}s</strong></div>`,
+      ];
+      if (fb.conExtra) cells.push(`<div class="cmp-cell" style="grid-column:span 2"><span>❤️ Extra CON</span><strong class="text-pos">+${fb.conExtra} CON</strong></div>`);
+      return `
+        <div class="cmp-head"><span><strong>🍲 Meal Buff Effects</strong></span></div>
+        <div class="cmp-grid">${cells.join('')}</div>
+      `;
+    }
+
+    return '';
+  }
+
+  function renderRecipeInspector(recipe, inline = false) {
     if (!recipe) {
-      return `<div class="card"><div class="empty-state">Tap any recipe on the right to inspect applicable bonuses & gear comparison.</div></div>`;
+      return inline
+        ? `<div class="inline-inspect-bar" style="margin-bottom:10px"><div class="empty-state">Tap any recipe below to inspect materials, bonuses & gear comparison.</div></div>`
+        : `<div class="card"><div class="empty-state">Tap any recipe on the right to inspect applicable bonuses & gear comparison.</div></div>`;
     }
     const state = DH.State.get();
     const b = DH.State.getStatBonuses();
@@ -1480,53 +1930,29 @@ window.Eldervale = window.Eldervale || {};
     const inStash = state.bank[recipe.outId] || 0;
     const batchQty = recipe.outQty || 1;
 
-    const bonusRows = [
-      `<div class="breakdown-row"><span>⚡ Craft Speed (${speedStat})</span><strong>+${pctStr(speedBonus)} (${recipe.baseTime.toFixed(1)}s → ${finalTime.toFixed(1)}s)</strong></div>`,
-    ];
-    if (cb.tool && cb.tool.item) {
-      const tPerks = [`+${pctStr(cb.toolSpeed)} Speed`];
-      if (cb.tool.masterworkBonus) tPerks.push(`+${pctStr(cb.tool.masterworkBonus)} MW`);
-      if (cb.tool.saveMatBonus) tPerks.push(`+${pctStr(cb.tool.saveMatBonus)} Save`);
-      bonusRows.push(`<div class="breakdown-row"><span>🧰 ${cb.tool.item.icon} ${cb.tool.item.name}</span><strong class="text-pos">${tPerks.join(' • ')}</strong></div>`);
-    } else if (cb.tool && cb.tool.slotDef) {
-      bonusRows.push(`<div class="breakdown-row"><span>🧰 No ${cb.tool.slotDef.name} on Toolbelt</span><strong class="card-sub">Craft one in Artificer → Tools</strong></div>`);
-    }
+    const bonusChips = [];
     b.masterworkChance = cb.masterwork;
     b.saveMatChance = cb.saveMat;
 
     if (isTool) {
-      bonusRows.push(`<div class="breakdown-row"><span>⚔️ ATK Masterwork (+15% Tool)</span><strong>${isMw ? '★ Already Masterwork!' : pctStr(b.masterworkChance)}</strong></div>`);
-      bonusRows.push(`<div class="breakdown-row"><span>✨ INT Save Materials</span><strong>${pctStr(b.saveMatChance)}</strong></div>`);
+      bonusChips.push(`<span class="recipe-bonus-chip">★ ${isMw ? 'MW' : pctStr(b.masterworkChance) + ' MW'}</span>`);
+      bonusChips.push(`<span class="recipe-bonus-chip">✨ ${pctStr(b.saveMatChance)} Save</span>`);
     } else if (isGear) {
-      const artLvlNow = DH.State.getSkillLevel('artisan');
-      const curArtQual = DH.State.getArtisanCraftQuality(recipe.req || 1);
-      const savedQual = (state.craftQuality && state.craftQuality[recipe.outId]) || 0;
-      const qualPct = Math.round(curArtQual * 100);
-      const qualNote = curArtQual > savedQual && savedQual > 0
-        ? ` (Reforge from +${Math.round(savedQual * 100)}%!)`
-        : curArtQual >= 0.20 ? ' (Max)' : ' (max +20%)';
-      bonusRows.push(`<div class="breakdown-row"><span>🔨 Artisan Quality (Lv.${artLvlNow})</span><strong class="${qualPct > 0 ? 'text-pos' : ''}">+${qualPct}% Stats<span class="card-sub">${qualNote}</span></strong></div>`);
-      bonusRows.push(`<div class="breakdown-row"><span>⚔️ ATK Masterwork (+15%)</span><strong>${isMw ? '★ Already Masterwork!' : pctStr(b.masterworkChance)}</strong></div>`);
-      bonusRows.push(`<div class="breakdown-row"><span>💪 STR Bonus Gear Power</span><strong>+${b.craftGearPowerBonus} Pwr</strong></div>`);
-      bonusRows.push(`<div class="breakdown-row"><span>✨ INT Save Materials</span><strong>${pctStr(b.saveMatChance)}</strong></div>`);
+      bonusChips.push(`<span class="recipe-bonus-chip">★ ${isMw ? 'MW' : pctStr(b.masterworkChance) + ' MW'}</span>`);
+      bonusChips.push(`<span class="recipe-bonus-chip">✨ ${pctStr(b.saveMatChance)} Save</span>`);
     } else {
       if (recipe.category === 'arrows' || recipe.category === 'runes' || recipe.category === 'ammo') {
-        bonusRows.push(`<div class="breakdown-row"><span>📦 Batch Output</span><strong class="text-pos">${batchQty}× (${batchQty * 2}× on PER 2×!)</strong></div>`);
-        if (out.ammoBonusPct) {
-          bonusRows.push(`<div class="breakdown-row"><span>🎯 Combat Bonus</span><strong>+${out.ammoBonusPct}% ${out.ammoStyle === 'magic' ? 'Magic' : 'Ranged'} • ${Math.round((out.salvageRate || 0.85) * 100)}% Salvage</strong></div>`);
-        }
+        bonusChips.push(`<span class="recipe-bonus-chip is-pos">📦 ${batchQty}×</span>`);
+        if (out.ammoBonusPct) bonusChips.push(`<span class="recipe-bonus-chip">🎯 +${out.ammoBonusPct}% Dmg</span>`);
       } else if (out.heal) {
-        const boostedHeal = Math.round(out.heal * (1 + b.foodHealBonus));
-        bonusRows.push(`<div class="breakdown-row"><span>❤️ CON Food Heal (+${pctStr(b.foodHealBonus)})</span><strong class="text-pos">${out.heal} → ${boostedHeal} HP</strong></div>`);
+        bonusChips.push(`<span class="recipe-bonus-chip is-pos">❤️ ${Math.round(out.heal * (1 + b.foodHealBonus))} HP</span>`);
       } else if (out.effect === 'heal') {
-        const boostedHeal = Math.round((out.healFlat || out.value || 0) * (1 + b.foodHealBonus));
-        bonusRows.push(`<div class="breakdown-row"><span>❤️ CON Pot Heal (+${pctStr(b.foodHealBonus)})</span><strong class="text-pos">${out.healFlat || out.value} → ${boostedHeal} HP</strong></div>`);
+        bonusChips.push(`<span class="recipe-bonus-chip is-pos">❤️ ${Math.round((out.healFlat || out.value || 0) * (1 + b.foodHealBonus))} HP</span>`);
       } else if (out.duration) {
-        const boostedDur = Math.round(out.duration * (1 + b.potionDurationBonus));
-        bonusRows.push(`<div class="breakdown-row"><span>⏳ CON Duration (+${pctStr(b.potionDurationBonus)})</span><strong class="text-pos">${out.duration}s → ${boostedDur}s</strong></div>`);
+        bonusChips.push(`<span class="recipe-bonus-chip is-pos">⏳ ${Math.round(out.duration * (1 + b.potionDurationBonus))}s</span>`);
       }
-      bonusRows.push(`<div class="breakdown-row"><span>✨ INT Save Materials</span><strong>${pctStr(b.saveMatChance)}</strong></div>`);
-      bonusRows.push(`<div class="breakdown-row"><span>👁️ PER 2× Consumables</span><strong>${pctStr(b.extraOutputChance)}</strong></div>`);
+      bonusChips.push(`<span class="recipe-bonus-chip">✨ ${pctStr(b.saveMatChance)} Save</span>`);
+      bonusChips.push(`<span class="recipe-bonus-chip">👁️ ${pctStr(b.extraOutputChance)} 2×</span>`);
     }
 
     let compareHtml = '';
@@ -1534,7 +1960,7 @@ window.Eldervale = window.Eldervale || {};
       const d = nv - cv;
       if (d > 0) return `<span class="text-pos">+${d}${suf}</span>`;
       if (d < 0) return `<span class="text-neg">${d}${suf}</span>`;
-      return `<span class="card-sub">(=)</span>`;
+      return `<span class="card-sub">=</span>`;
     };
 
     if (isTool && out.toolType) {
@@ -1548,33 +1974,29 @@ window.Eldervale = window.Eldervale || {};
       const curSpd = Math.round((isArtTool ? curTs.artisanSpeedBonus : curTs.speedBonus) * 100);
       const sameEquipped = curId === recipe.outId;
       const eqLabel = curItem
-        ? `${curItem.icon} ${curTs.isMasterwork ? '★ ' : ''}${curItem.name}`
+        ? `${curTs.isMasterwork ? '★ ' : ''}${curItem.name}`
         : `Empty ${slotDef ? slotDef.name : out.toolType}`;
 
-      let secRow = '';
+      let secCell = '';
       if (isArtTool) {
         const isSave = (out.saveMatBonus || 0) > 0;
         const nv = Math.round((isSave ? newTs.saveMatBonus : newTs.masterworkBonus) * 100);
         const cv = Math.round((isSave ? curTs.saveMatBonus : curTs.masterworkBonus) * 100);
-        secRow = `<div class="breakdown-row"><span>${isSave ? '✨ Save Mats' : '⚔️ Masterwork'}</span><span><strong>+${nv}%</strong> <span class="card-sub">vs +${cv}%</span> ${fmtDelta(nv, cv, '%')}</span></div>`;
+        secCell = `<div class="cmp-cell"><span>${isSave ? '✨ Save' : '★ MW'}</span><span><strong>+${nv}%</strong> ${fmtDelta(nv, cv, '%')}</span></div>`;
       } else {
         const newYld = Math.round(newTs.yieldBonus * 100);
         const curYld = Math.round(curTs.yieldBonus * 100);
-        secRow = `<div class="breakdown-row"><span>⛏️ Gather Yield</span><span><strong>+${newYld}%</strong> <span class="card-sub">vs +${curYld}%</span> ${fmtDelta(newYld, curYld, '%')}</span></div>`;
+        secCell = `<div class="cmp-cell"><span>⛏️ Yield</span><span><strong>+${newYld}%</strong> ${fmtDelta(newYld, curYld, '%')}</span></div>`;
       }
 
-      const reqSkillName = isArtTool ? 'Artisan' : 'Gathering';
-      const reqCurLvl = DH.State.getSkillLevel(isArtTool ? 'artisan' : 'gathering');
-
       compareHtml = `
-        <div class="card-sub" style="margin:8px 0 4px;display:flex;justify-content:space-between;align-items:center;gap:6px">
-          <span><strong>🧰 vs. Toolbelt (${slotDef ? slotDef.activity : out.toolType}):</strong> ${eqLabel}</span>
+        <div class="cmp-head">
+          <span><strong>🧰 vs. ${eqLabel}</strong></span>
           ${sameEquipped ? `<span class="badge badge-clear">Equipped</span>` : ''}
         </div>
-        <div class="breakdown-table">
-          <div class="breakdown-row"><span>⚡ ${isArtTool ? 'Craft' : 'Gather'} Speed</span><span><strong>+${newSpd}%</strong> <span class="card-sub">vs +${curSpd}%</span> ${fmtDelta(newSpd, curSpd, '%')}</span></div>
-          ${secRow}
-          <div class="breakdown-row"><span>📋 ${reqSkillName} Req</span><span><strong>Lv.${out.req || 1}</strong> <span class="card-sub">(You: Lv.${reqCurLvl})</span></span></div>
+        <div class="cmp-grid">
+          <div class="cmp-cell"><span>⚡ Speed</span><span><strong>+${newSpd}%</strong> ${fmtDelta(newSpd, curSpd, '%')}</span></div>
+          ${secCell}
         </div>
       `;
     } else if (isGear && out.slot) {
@@ -1594,58 +2016,53 @@ window.Eldervale = window.Eldervale || {};
       const newHp = Math.round((out.hpBonus || 0) * mwMult * qualMult);
       const newGear = DH.State.getItemGearBonus(recipe.outId);
 
-      const cmpRows = [];
-      if (newPwr || curEs.power) {
-        cmpRows.push(`<div class="breakdown-row"><span>⚔️ Power</span><span><strong>${newPwr}</strong> <span class="card-sub">vs ${curEs.power}</span> ${fmtDelta(newPwr, curEs.power)}</span></div>`);
-      }
-      if (newArm || curEs.armour) {
-        cmpRows.push(`<div class="breakdown-row"><span>🛡️ Armour</span><span><strong>${newArm}</strong> <span class="card-sub">vs ${curEs.armour}</span> ${fmtDelta(newArm, curEs.armour)}</span></div>`);
-      }
-      if (newHp || curEs.hpBonus) {
-        cmpRows.push(`<div class="breakdown-row"><span>❤️ Max HP</span><span><strong>+${newHp}</strong> <span class="card-sub">vs +${curEs.hpBonus}</span> ${fmtDelta(newHp, curEs.hpBonus)}</span></div>`);
-      }
+      const cmpCells = [];
+      if (newPwr || curEs.power) cmpCells.push(`<div class="cmp-cell"><span>⚔️ Pwr</span><span><strong>${newPwr}</strong> ${fmtDelta(newPwr, curEs.power)}</span></div>`);
+      if (newArm || curEs.armour) cmpCells.push(`<div class="cmp-cell"><span>🛡️ Arm</span><span><strong>${newArm}</strong> ${fmtDelta(newArm, curEs.armour)}</span></div>`);
+      if (newHp || curEs.hpBonus) cmpCells.push(`<div class="cmp-cell"><span>❤️ HP</span><span><strong>+${newHp}</strong> ${fmtDelta(newHp, curEs.hpBonus)}</span></div>`);
 
-      const statLabels = [
-        ['atk', '⚔️ ATK'],
-        ['str', '💪 STR'],
-        ['con', '🛡️ CON'],
-        ['int', '✨ INT'],
-        ['per', '👁️ PER'],
-      ];
-      for (const [k, lbl] of statLabels) {
+      for (const [k, lbl] of [['atk', 'ATK'], ['str', 'STR'], ['con', 'CON'], ['int', 'INT'], ['per', 'PER']]) {
         const nv = newGear[k] || 0;
         const cv = curEs.gearStats[k] || 0;
-        if (nv || cv) {
-          cmpRows.push(`<div class="breakdown-row"><span>${lbl}</span><span><strong>+${nv}</strong> <span class="card-sub">vs +${cv}</span> ${fmtDelta(nv, cv)}</span></div>`);
-        }
+        if (nv || cv) cmpCells.push(`<div class="cmp-cell"><span>${lbl}</span><span><strong>+${nv}</strong> ${fmtDelta(nv, cv)}</span></div>`);
       }
 
       const newGPct = Math.round((newGear.gatherMultBonus || 0) * 100);
       const curGPct = Math.round((curEs.gearStats.gatherMultBonus || 0) * 100);
-      if (newGPct || curGPct) {
-        cmpRows.push(`<div class="breakdown-row"><span>⛏️ Gather Yield</span><span><strong>+${newGPct}%</strong> <span class="card-sub">vs +${curGPct}%</span> ${fmtDelta(newGPct, curGPct, '%')}</span></div>`);
-      }
-      if (out.ringEffect) {
-        cmpRows.push(`<div class="breakdown-row"><span>💍 Ring Perk</span><strong class="text-pos">${formatRingEffectText(out)}</strong></div>`);
-      }
-      if (out.handed) {
-        cmpRows.push(`<div class="breakdown-row"><span>✋ Handed</span><strong>${out.handed === '2h' ? '2-Handed (Burst)' : '1-Handed (+Off-Hand)'}</strong></div>`);
-      }
+      if (newGPct || curGPct) cmpCells.push(`<div class="cmp-cell"><span>⛏️ Yld</span><span><strong>+${newGPct}%</strong> ${fmtDelta(newGPct, curGPct, '%')}</span></div>`);
+      if (out.ringEffect) cmpCells.push(`<div class="cmp-cell" style="grid-column:span 2"><span>💍 Perk</span><strong class="text-pos">${formatRingEffectText(out)}</strong></div>`);
 
       const sameEquipped = curId === recipe.outId;
       const eqLabel = curItem
-        ? `${curItem.icon} ${curEs.isMasterwork ? '★ ' : ''}${curItem.name}`
-        : `Empty ${out.slot.toUpperCase()} slot`;
+        ? `${curEs.isMasterwork ? '★ ' : ''}${curItem.name}`
+        : `Empty ${out.slot.toUpperCase()}`;
 
       compareHtml = `
-        <div class="card-sub" style="margin:8px 0 4px;display:flex;justify-content:space-between;align-items:center;gap:6px">
-          <span><strong>⚖️ vs. Equipped (${out.slot.toUpperCase()}):</strong> ${eqLabel}</span>
+        <div class="cmp-head">
+          <span><strong>⚖️ vs. ${eqLabel}</strong>${out.handed ? ` <span class="card-sub">(${out.handed.toUpperCase()})</span>` : ''}</span>
           ${sameEquipped ? `<span class="badge badge-clear">Equipped</span>` : ''}
         </div>
-        <div class="breakdown-table">${cmpRows.join('')}</div>
+        <div class="cmp-grid">${cmpCells.join('')}</div>
+      `;
+    } else if (out.foodBuff) {
+      const fb = out.foodBuff;
+      const durSec = Math.round((fb.duration || 180) * (1 + (b.foodDurationBonus || 0)));
+      const cells = [
+        `<div class="cmp-cell"><span>⭐ All Stats</span><strong class="text-pos">+${fb.stat || 0}</strong></div>`,
+        `<div class="cmp-cell"><span>⏱️ Duration</span><strong>${durSec}s</strong></div>`,
+      ];
+      if (fb.conExtra) {
+        cells.push(`<div class="cmp-cell" style="grid-column:span 2"><span>❤️ Extra CON</span><strong class="text-pos">+${fb.conExtra} CON</strong></div>`);
+      }
+      compareHtml = `
+        <div class="cmp-head">
+          <span><strong>🍲 Meal Buff Effects</strong></span>
+          <span class="card-sub">📦 In Strongbox: <strong>${inStash}</strong></span>
+        </div>
+        <div class="cmp-grid">${cells.join('')}</div>
       `;
     } else {
-      compareHtml = `<div class="card-sub" style="margin-top:6px">📦 Currently in Stash: <strong>${inStash}</strong> • Consumables get <strong>2× PER Extra Output</strong> instead of Masterwork.</div>`;
+      compareHtml = `<div class="card-sub" style="margin-top:6px">📦 In Strongbox: <strong>${inStash}</strong></div>`;
     }
 
     const actionVerb = recipe.category === 'alchemy' ? 'Brew' : (recipe.category === 'cooking' ? 'Cook' : 'Craft');
@@ -1683,7 +2100,15 @@ window.Eldervale = window.Eldervale || {};
       `;
     }).join('');
 
-    let primaryBtnHtml = `<button class="btn btn-xs ${actionBtnCls}" data-action="start-craft" data-id="${recipe.id}" ${!canCraft ? 'disabled' : ''}>${actionVerb}</button>`;
+    const maxCrafts = canCraft
+      ? Math.min(...recipe.inputs.map((inp) => Math.floor((state.bank[inp.id] || 0) / Math.max(1, inp.qty))))
+      : 0;
+    let primaryBtnHtml = `
+      <div style="display:flex;gap:5px;flex-shrink:0">
+        <button class="btn btn-xs ${actionBtnCls}" data-action="start-craft" data-id="${recipe.id}" ${!canCraft ? 'disabled' : ''}>${actionVerb}</button>
+        ${maxCrafts > 1 ? `<button class="btn btn-xs" data-action="start-craft-all" data-id="${recipe.id}" title="Auto-repeat (${maxCrafts}×) for training">🔁 All (${maxCrafts})</button>` : ''}
+      </div>
+    `;
     if (unlocked && !canCraft && matInfo.allBuyable) {
       const totalTxt = formatMoneyText(matInfo.totalBuyCost);
       primaryBtnHtml = `
@@ -1694,22 +2119,30 @@ window.Eldervale = window.Eldervale || {};
       `;
     }
 
+    const tagBadge = isTool
+      ? `TOOL T${out.tier || 1}`
+      : (isGear && out.slot ? `${out.slot.toUpperCase()}${out.tier ? ' T' + out.tier : ''}` : (out.tier ? `T${out.tier}` : recipe.category.toUpperCase()));
+    const reqPart = isGear ? ` • Cbt Lv.${out.req || 1}` : '';
+
+    const wrapOpen = inline ? `<div class="inline-inspect-bar" style="margin-bottom:10px">` : `<div class="card card-themed">`;
     return `
-      <div class="card card-themed">
-        <div class="card-header" style="margin-bottom:6px">
-          <div class="card-title">${out.icon} ${isMw ? '★ ' : ''}${batchQty > 1 ? `${batchQty}× ` : ''}${out.name} <span class="badge">${isTool ? 'TOOLBELT' : (isGear ? out.slot.toUpperCase() : recipe.category.toUpperCase())}</span></div>
-          ${primaryBtnHtml}
-        </div>
-        <div class="recipe-mats-list">
-          <div class="recipe-mat-head">
-            <span>📦 Materials Required${matInfo.hasBuyableMissing ? ` <span class="text-gold">(+${matInfo.markupPct}% Quick-Buy)</span>` : ''}</span>
-            <span><span class="${reqBadgeCls}">Art Lv.${recipe.req}</span> +${recipe.xp} XP</span>
+      ${wrapOpen}
+        <div class="stash-info-top">
+          <div class="stash-info-ic">${itemIcon(out.id)}</div>
+          <div style="min-width:0;flex:1">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+              <div class="item-title" style="min-width:0">${isMw ? '★ ' : ''}${batchQty > 1 ? `${batchQty}× ` : ''}${out.name} <span class="badge">${tagBadge}</span></div>
+              <span class="chip" style="flex-shrink:0">×${inStash}</span>
+            </div>
+            <div class="item-meta"><span class="${reqBadgeCls}">Art Lv.${recipe.req}</span> • +${recipe.xp} XP • ⏱ ${finalTime.toFixed(1)}s${reqPart}</div>
           </div>
+        </div>
+        <div class="recipe-bonus-strip">${bonusChips.join('')}</div>
+        ${compareHtml}
+        <div class="recipe-mats-list" style="margin-top:8px;margin-bottom:0">
           ${matRowsHtml}
         </div>
-        <div class="card-sub" style="margin-bottom:4px"><strong>✨ Bonuses That Apply to This Recipe</strong></div>
-        <div class="breakdown-table">${bonusRows.join('')}</div>
-        ${compareHtml}
+        <div class="stash-info-actions" style="margin-top:8px;justify-content:flex-end">${primaryBtnHtml}</div>
       </div>
     `;
   }
@@ -1811,30 +2244,25 @@ window.Eldervale = window.Eldervale || {};
     };
 
     return `
-      <div class="split-pane">
-        <div class="split-left">
-          ${renderRecipeInspector(selectedRecipe)}
-        </div>
-
-        <div class="split-right">
-          <div class="card">
-            <div class="card-header" style="margin-bottom:6px">
-              <div class="card-title">🔨 Artificer (Artisan Lv.${artLvl}/99)</div>
-              <span class="chip">💪 STR Speed</span>
-            </div>
-            <div class="seg-row" style="margin-bottom:8px">
-              <button class="seg-btn ${cat === 'melee' ? 'active' : ''}" data-action="craft-cat" data-cat="melee"><span>⚔️ Melee</span><span class="seg-sub">Plate & Rings</span></button>
-              <button class="seg-btn ${cat === 'ranged' ? 'active' : ''}" data-action="craft-cat" data-cat="ranged"><span>🏹 Ranged</span><span class="seg-sub">Bows & Hide</span></button>
-              <button class="seg-btn ${cat === 'arrows' ? 'active' : ''}" data-action="craft-cat" data-cat="arrows"><span>➶ Arrows</span><span class="seg-sub">15× Batch</span></button>
-              <button class="seg-btn ${cat === 'tools' ? 'active' : ''}" data-action="craft-cat" data-cat="tools"><span>🧰 Tools</span><span class="seg-sub">Toolbelt</span></button>
-            </div>
-            <div class="card-header" style="margin-bottom:4px">
-              <div class="card-title" style="font-size:12px">${catLabels[cat] || '📜 Recipes'} (${visible.length}/${recipes.length})</div>
-              <span class="card-sub">Tap tile to inspect</span>
-            </div>
-            ${filterBar}
-            ${gridHtml}
+      <div class="split-single">
+        <div class="card card-themed">
+          <div class="card-header" style="margin-bottom:6px">
+            <div class="card-title">🔨 Artificer (Artisan Lv.${artLvl}/99)</div>
+            <span class="chip">💪 STR Speed</span>
           </div>
+          <div class="seg-row" style="margin-bottom:8px">
+            <button class="seg-btn ${cat === 'melee' ? 'active' : ''}" data-action="craft-cat" data-cat="melee"><span>⚔️ Melee</span><span class="seg-sub">Plate & Rings</span></button>
+            <button class="seg-btn ${cat === 'ranged' ? 'active' : ''}" data-action="craft-cat" data-cat="ranged"><span>🏹 Ranged</span><span class="seg-sub">Bows & Hide</span></button>
+            <button class="seg-btn ${cat === 'arrows' ? 'active' : ''}" data-action="craft-cat" data-cat="arrows"><span>➶ Arrows</span><span class="seg-sub">15× Batch</span></button>
+            <button class="seg-btn ${cat === 'tools' ? 'active' : ''}" data-action="craft-cat" data-cat="tools"><span>🧰 Tools</span><span class="seg-sub">Toolbelt</span></button>
+          </div>
+          ${renderRecipeInspector(selectedRecipe, true)}
+          <div class="card-header" style="margin-bottom:4px">
+            <div class="card-title" style="font-size:12px">${catLabels[cat] || '📜 Recipes'} (${visible.length}/${recipes.length})</div>
+            <span class="card-sub">Tap tile to inspect</span>
+          </div>
+          ${filterBar}
+          ${gridHtml}
         </div>
       </div>
     `;
@@ -1861,29 +2289,24 @@ window.Eldervale = window.Eldervale || {};
     };
 
     return `
-      <div class="split-pane">
-        <div class="split-left">
-          ${renderRecipeInspector(selectedRecipe)}
-        </div>
-
-        <div class="split-right">
-          <div class="card">
-            <div class="card-header" style="margin-bottom:6px">
-              <div class="card-title">🧪 Apothecary (Artisan Lv.${artLvl}/99)</div>
-              <span class="chip">✨ INT Speed</span>
-            </div>
-            <div class="seg-row" style="margin-bottom:8px">
-              <button class="seg-btn ${aCat === 'potions' ? 'active' : ''}" data-action="apoth-cat" data-cat="potions"><span>⚗️ Potions</span><span class="seg-sub">Heal & Buff</span></button>
-              <button class="seg-btn ${aCat === 'magic' ? 'active' : ''}" data-action="apoth-cat" data-cat="magic"><span>🪄 Magic</span><span class="seg-sub">Staff & Robes</span></button>
-              <button class="seg-btn ${aCat === 'runes' ? 'active' : ''}" data-action="apoth-cat" data-cat="runes"><span>✨ Runes</span><span class="seg-sub">15× Batch</span></button>
-            </div>
-            <div class="card-header" style="margin-bottom:4px">
-              <div class="card-title" style="font-size:12px">${rightLabels[aCat]} (${visible.length}/${recipes.length})</div>
-              <span class="card-sub">Tap tile to inspect</span>
-            </div>
-            ${filterBar}
-            ${gridHtml}
+      <div class="split-single">
+        <div class="card card-themed">
+          <div class="card-header" style="margin-bottom:6px">
+            <div class="card-title">🧪 Apothecary (Artisan Lv.${artLvl}/99)</div>
+            <span class="chip">✨ INT Speed</span>
           </div>
+          <div class="seg-row" style="margin-bottom:8px">
+            <button class="seg-btn ${aCat === 'potions' ? 'active' : ''}" data-action="apoth-cat" data-cat="potions"><span>⚗️ Potions</span><span class="seg-sub">Heal & Buff</span></button>
+            <button class="seg-btn ${aCat === 'magic' ? 'active' : ''}" data-action="apoth-cat" data-cat="magic"><span>🪄 Magic</span><span class="seg-sub">Staff & Robes</span></button>
+            <button class="seg-btn ${aCat === 'runes' ? 'active' : ''}" data-action="apoth-cat" data-cat="runes"><span>✨ Runes</span><span class="seg-sub">15× Batch</span></button>
+          </div>
+          ${renderRecipeInspector(selectedRecipe, true)}
+          <div class="card-header" style="margin-bottom:4px">
+            <div class="card-title" style="font-size:12px">${rightLabels[aCat]} (${visible.length}/${recipes.length})</div>
+            <span class="card-sub">Tap tile to inspect</span>
+          </div>
+          ${filterBar}
+          ${gridHtml}
         </div>
       </div>
     `;
@@ -1901,25 +2324,20 @@ window.Eldervale = window.Eldervale || {};
     const { filterBar, gridHtml } = renderCraftGridPane(recipes, activeFilter, selectedRecipe, artLvl);
 
     return `
-      <div class="split-pane">
-        <div class="split-left">
-          ${renderRecipeInspector(selectedRecipe)}
-        </div>
-
-        <div class="split-right">
-          <div class="card">
-            <div class="card-header" style="margin-bottom:4px">
-              <div class="card-title">🍳 Camp Kitchen (Artisan Lv.${artLvl}/99)</div>
-              <span class="chip">✨ INT Speed</span>
-            </div>
-            <div class="card-sub" style="margin-bottom:8px">Cook fish gathered in dungeons into instant healing rations. Boosted by <strong>INT</strong> speed, <strong>CON</strong> healing, and <strong>PER</strong> 2× output!</div>
-            <div class="card-header" style="margin-bottom:4px">
-              <div class="card-title" style="font-size:12px">🍖 Recipes (${visible.length}/${recipes.length})</div>
-              <span class="card-sub">Tap tile to inspect</span>
-            </div>
-            ${filterBar}
-            ${gridHtml}
+      <div class="split-single">
+        <div class="card card-themed">
+          <div class="card-header" style="margin-bottom:4px">
+            <div class="card-title">🍳 Camp Kitchen (Artisan Lv.${artLvl}/99)</div>
+            <span class="chip">✨ INT Speed</span>
           </div>
+          <div class="card-sub" style="margin-bottom:8px">Cook fish gathered in dungeons into instant healing rations. Boosted by <strong>INT</strong> speed, <strong>CON</strong> healing, and <strong>PER</strong> 2× output!</div>
+          ${renderRecipeInspector(selectedRecipe, true)}
+          <div class="card-header" style="margin-bottom:4px">
+            <div class="card-title" style="font-size:12px">🍖 Recipes (${visible.length}/${recipes.length})</div>
+            <span class="card-sub">Tap tile to inspect</span>
+          </div>
+          ${filterBar}
+          ${gridHtml}
         </div>
       </div>
     `;
@@ -1936,7 +2354,7 @@ window.Eldervale = window.Eldervale || {};
           <span class="seg-sub">Equipped Gear</span>
         </button>
         <button class="seg-btn ${activeSub === 'bank' ? 'active' : ''}" data-action="town-tab" data-tab="bank">
-          <span>📦 Stash & Pack</span>
+          <span>📦 Strongbox & Pack</span>
           <span class="seg-sub">Store & Withdraw</span>
         </button>
       </div>
@@ -1957,28 +2375,27 @@ window.Eldervale = window.Eldervale || {};
         const it = DH.Data.ITEMS[id];
         const qty = state.dungeonPack[id];
         packSlotRows.push(`
-          <div class="item-row" style="border-color:var(--accent-glow)">
-            <div class="item-left">
-              <div class="item-ic">${it.icon}</div>
-              <div>
-                <div class="item-title">${state.masterwork[id] ? '★ ' : ''}${it.name} <span class="badge">${qty}/${packLimit}</span></div>
-                <div class="item-meta">Pack Slot ${s + 1} • Ready for next Dungeon</div>
+          <div class="item-row" style="border-color:var(--accent-glow);flex-direction:column;align-items:stretch;gap:6px;padding:8px">
+            <div class="item-left" style="min-width:0">
+              <div class="item-ic">${itemIcon(id)}</div>
+              <div style="min-width:0;flex:1">
+                <div class="item-title" style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${state.masterwork[id] ? '★ ' : ''}${it.name}</div>
+                <div class="item-meta">Slot ${s + 1} • <span class="badge">${qty}/${packLimit}</span></div>
               </div>
             </div>
-            <button class="btn btn-xs" data-action="unpack-item" data-id="${id}" data-qty="${qty}">Return</button>
+            <button class="btn btn-xs btn-block" data-action="unpack-item" data-id="${id}" data-qty="${qty}">Return</button>
           </div>
         `);
       } else {
         packSlotRows.push(`
-          <div class="item-row" style="border-style:dashed;opacity:0.75">
-            <div class="item-left">
+          <div class="item-row" style="border-style:dashed;opacity:0.75;flex-direction:column;align-items:stretch;gap:4px;padding:8px">
+            <div class="item-left" style="min-width:0">
               <div class="item-ic">🎒</div>
-              <div>
-                <div class="item-title">Pack Slot ${s + 1} — Empty</div>
-                <div class="item-meta">Tap "+1 Pack" on a Stash item below (max ${packLimit}/slot)</div>
+              <div style="min-width:0;flex:1">
+                <div class="item-title" style="font-size:11.5px">Slot ${s + 1} — Empty</div>
+                <div class="item-meta">0/${packLimit} • Tap "+1 Pack"</div>
               </div>
             </div>
-            <span class="badge">0/${packLimit}</span>
           </div>
         `);
       }
@@ -2002,7 +2419,7 @@ window.Eldervale = window.Eldervale || {};
         <div class="card-header" style="margin-bottom:4px">
           <div class="card-title">🔍 Item Info</div>
         </div>
-        <div class="empty-state">Tap any item in your Stash Vault to inspect its stats, equip it, or pack it for your next Dungeon run.</div>
+        <div class="empty-state">Tap any item in your Strongbox Vault to inspect its stats, equip it, or pack it for your next Dungeon run.</div>
       </div>
     `;
 
@@ -2017,20 +2434,12 @@ window.Eldervale = window.Eldervale || {};
         const ts = DH.State.getToolEffectiveStats(selId);
         const isArt = ts.kind === 'artisan';
         const canUse = (isArt ? artLvl : gatherLvl) >= (selItem.req || 1);
-        const perk = isArt
-          ? `⚡ +${Math.round(ts.artisanSpeedBonus * 100)}% Craft • ${ts.saveMatBonus > 0 ? `✨ +${Math.round(ts.saveMatBonus * 100)}% Save` : `⚔️ +${Math.round(ts.masterworkBonus * 100)}% MW`}`
-          : `⚡ +${Math.round(ts.speedBonus * 100)}% Speed • ⛏️ +${Math.round(ts.yieldBonus * 100)}% Yield`;
-        statLine = `<div class="item-meta" style="color:var(--accent)">Req ${isArt ? 'Art' : 'Gath'} Lv.${selItem.req || 1} • ${perk}</div>`;
+        statLine = `<div class="item-meta">Req ${isArt ? 'Art' : 'Gath'} Lv.${selItem.req || 1}</div>`;
         actionBtns = `<button class="btn btn-xs btn-success" data-action="stash-equip-tool" data-id="${selId}" ${!canUse ? 'disabled' : ''}>🧰 Equip to Toolbelt</button>`;
       } else {
         if (selItem.slot && selItem.slot !== 'ammo') {
-          const es = DH.Combat.getItemEffectiveStats(selId);
           const canWear = combatLvl >= (selItem.req || 1);
-          const extra = selItem.ringEffect ? formatRingEffectText(selItem) : formatGearBonusText(selId);
-          statLine = `
-            <div class="item-meta">Req Cbt Lv.${selItem.req || 1} • ⚔️ Pwr ${es.power} • 🛡️ Arm ${es.armour}${es.hpBonus ? ` • ❤️ +${es.hpBonus} HP` : ''}${selItem.handed ? ` • ✋ ${selItem.handed.toUpperCase()}` : ''}</div>
-            ${extra ? `<div class="item-meta" style="color:var(--accent)">${extra}</div>` : ''}
-          `;
+          statLine = `<div class="item-meta">Req Cbt Lv.${selItem.req || 1}${selItem.handed ? ` • ✋ ${selItem.handed.toUpperCase()}` : ''}</div>`;
           actionBtns += `<button class="btn btn-xs btn-success" data-action="stash-equip" data-id="${selId}" ${!canWear ? 'disabled' : ''}>🛡️ Equip</button>`;
         } else if (selItem.slot === 'ammo') {
           actionBtns += `<button class="btn btn-xs btn-success" data-action="stash-equip" data-id="${selId}">➶ Set Active Ammo</button>`;
@@ -2042,25 +2451,27 @@ window.Eldervale = window.Eldervale || {};
         if (selQty > 1) actionBtns += `<button class="btn btn-xs" data-action="pack-item" data-id="${selId}" data-qty="${Math.max(1, canFit)}" ${canFit <= 0 ? 'disabled' : ''}>Fill (${canFit})</button>`;
       }
 
+      const compareGridHtml = renderItemCompareGrid(selId, DH.State.getEquippedGearIds(), state.toolbelt);
       const tagBadge = selItem.toolType
         ? `TOOL T${selItem.tier || 1}`
         : (selItem.slot ? `${selItem.slot.toUpperCase()}${selItem.tier ? ' T' + selItem.tier : ''}` : (selItem.tier ? `T${selItem.tier}` : (selItem.category || '').toUpperCase()));
 
       infoCardHtml = `
-        <div class="card card-themed">
+        <div class="inline-inspect-bar" style="margin-bottom:10px">
           <div class="card-header" style="margin-bottom:6px">
             <div class="card-title">🔍 Item Info</div>
-            <span class="chip">×${selQty} in Stash</span>
+            <span class="chip">×${selQty} in Strongbox</span>
           </div>
           <div class="stash-info-top">
-            <div class="stash-info-ic">${selItem.icon}</div>
+            <div class="stash-info-ic">${itemIcon(selId)}</div>
             <div style="min-width:0;flex:1">
               <div class="item-title">${selMw ? '★ ' : ''}${selItem.name} <span class="badge">${tagBadge}</span></div>
               <div class="item-meta">${selItem.category === 'dungeon_mat' ? '✨ Dungeon Material • ' : ''}${selItem.guide || ''}</div>
               ${statLine}
             </div>
           </div>
-          <div class="stash-info-actions">${actionBtns}</div>
+          ${compareGridHtml}
+          <div class="stash-info-actions" style="margin-top:8px">${actionBtns}</div>
         </div>
       `;
     }
@@ -2080,28 +2491,32 @@ window.Eldervale = window.Eldervale || {};
             </button>
           `;
         }).join('')}</div>`
-      : `<div class="empty-state">${allBankIds.length > 0 ? 'No items match this filter.' : 'Your Stash is empty. Buy supplies from the Merchant or delve the Dungeon!'}</div>`;
+      : `<div class="empty-state">${allBankIds.length > 0 ? 'No items match this filter.' : 'Your Strongbox is empty. Buy supplies from the Merchant or delve the Dungeon!'}</div>`;
 
+    const packExpanded = !!state.ui.packExpanded;
     return `
       ${subBar}
       <div class="split-pane">
         <div class="split-left">
-          ${infoCardHtml}
           <div class="card">
-            <div class="card-header">
+            <div class="card-header" style="${packExpanded ? '' : 'margin-bottom:0;border-bottom:none;padding-bottom:0;'}cursor:pointer" data-action="toggle-pack-dropdown">
               <div class="card-title">🎒 Dungeon Pack</div>
-              <span class="chip chip-accent">${packIds.length}/${maxPackSlots} slots • Max ${packLimit}</span>
+              <div style="display:flex;align-items:center;gap:6px">
+                <span class="chip chip-accent">${packIds.length}/${maxPackSlots} slots • Max ${packLimit}</span>
+                <span class="card-sub" style="font-size:13px">${packExpanded ? '▴' : '▾'}</span>
+              </div>
             </div>
-            <div class="list-stack">${packHtml}</div>
+            ${packExpanded ? `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px">${packHtml}</div>` : ''}
           </div>
         </div>
         <div class="split-right">
           <div class="card">
             <div class="card-header">
-              <div class="card-title">📦 Stash Vault (${bankIds.length}/${allBankIds.length})</div>
+              <div class="card-title">📦 Strongbox Vault (${bankIds.length}/${allBankIds.length})</div>
               <span class="card-sub">Tap tile to inspect</span>
             </div>
             ${stashFilterBar}
+            ${infoCardHtml}
             ${bankHtml}
           </div>
         </div>
@@ -2271,7 +2686,7 @@ window.Eldervale = window.Eldervale || {};
               <div class="item-title">Teleporter <span class="badge">${tpCur}/${tpMax} Charges</span></div>
               <div class="item-meta">${inRun
                 ? 'Powers Waystone drops & Waystone TP (1 charge each; Home TP is free). Recharge at Camp Loadout.'
-                : `Charge with Teleport Runes before delving (${runesInStash} in Stash).`}</div>
+                : `Charge with Teleport Runes before delving (${runesInStash} in Strongbox).`}</div>
             </div>
           </div>
           ${!inRun
@@ -2289,7 +2704,7 @@ window.Eldervale = window.Eldervale || {};
       const ts = DH.Data.TOOL_SLOTS.find((t) => t.key === tKey);
       const toolId = state.toolbelt && state.toolbelt[tKey];
       if (!toolId || !DH.Data.ITEMS[toolId]) {
-        return `<div class="item-row"><div class="item-left"><div class="item-ic">${ts ? ts.icon : '🧰'}</div><div><div class="item-title">${ts ? ts.name : tKey} — Empty</div><div class="item-meta">Craft tools at Artificer → 🧰 Tools or equip one from Stash below.</div></div></div></div>`;
+        return `<div class="item-row"><div class="item-left"><div class="item-ic">${ts ? ts.icon : '🧰'}</div><div><div class="item-title">${ts ? ts.name : tKey} — Empty</div><div class="item-meta">Craft tools at Artificer → 🧰 Tools or equip one from Strongbox below.</div></div></div></div>`;
       }
       const it = DH.Data.ITEMS[toolId];
       const stats = DH.State.getToolEffectiveStats(toolId);
@@ -2478,7 +2893,7 @@ window.Eldervale = window.Eldervale || {};
             </div>
           `;
         }).join('')
-      : `<div class="empty-state">No matching gear or tools in Stash. Craft at the Artificer or loot in the Dungeon!</div>`;
+      : `<div class="empty-state">No matching gear or tools in Strongbox. Craft at the Artificer or loot in the Dungeon!</div>`;
 
     const presetButtons = [0, 1, 2].map((idx) => {
       const unlocked = DH.State.isLoadoutUnlocked(idx);
@@ -2565,7 +2980,7 @@ window.Eldervale = window.Eldervale || {};
 
           <div class="card">
             <div class="card-header">
-              <div class="card-title">🔄 Swap from Stash (${displayIds.length})</div>
+              <div class="card-title">🔄 Swap from Strongbox (${displayIds.length})</div>
               <button class="btn btn-xs ${showAllGear ? 'btn-primary' : ''}" data-action="toggle-all-gear">
                 ${showAllGear ? 'Showing All' : (matchingIds.length > 0 ? `Only ${isToolSel ? selToolKey : selSlot}` : 'All Gear')}
               </button>
@@ -2616,9 +3031,29 @@ window.Eldervale = window.Eldervale || {};
         `;
       }).join('');
 
+      const shQty = state.bank.soul_heart || 0;
       return `
         ${subBar}
         <div class="split-single">
+          <div class="card card-themed" style="margin-bottom:10px">
+            <div class="card-header">
+              <div class="card-title">💜 Quartermaster Supplies</div>
+              <span class="chip chip-token">🔮 ${state.tokens.toLocaleString()} Tokens</span>
+            </div>
+            <div class="item-row">
+              <div class="item-left">
+                <div class="item-ic">💜</div>
+                <div style="min-width:0">
+                  <div class="item-title">Soul Heart <span class="badge">In Strongbox: ${shQty}</span></div>
+                  <div class="item-meta">Pack before a hard floor push to revive in Home Room on death (max 2/floor).</div>
+                </div>
+              </div>
+              <div style="display:flex;gap:6px;flex-shrink:0">
+                <button class="btn btn-xs btn-primary" data-action="buy-qm-supply" data-id="soul_heart" data-qty="1" ${state.tokens < 2500 ? 'disabled' : ''}>1× (🔮 2,500)</button>
+                <button class="btn btn-xs btn-gold" data-action="buy-qm-supply" data-id="soul_heart" data-qty="3" ${state.tokens < 6800 ? 'disabled' : ''}>3× (🔮 6,800)</button>
+              </div>
+            </div>
+          </div>
           <div class="card card-themed">
             <div class="card-header">
               <div class="card-title">🧔 Quartermaster Orin — Token Rewards</div>
@@ -2642,7 +3077,7 @@ window.Eldervale = window.Eldervale || {};
             <div class="item-ic">${it.icon}</div>
             <div>
               <div class="item-title">${e.qty}× ${it.name}</div>
-              <div class="item-meta">In Stash: ${state.bank[e.id] || 0} • ${it.guide}</div>
+              <div class="item-meta">In Strongbox: ${state.bank[e.id] || 0} • ${it.guide}</div>
             </div>
           </div>
           <button class="btn btn-xs btn-gold market-buy-btn" data-action="market-buy" data-id="${e.id}" data-qty="${e.qty}" ${state.gold < cost ? 'disabled' : ''}>🪙 ${formatMoneyText(cost)}</button>
@@ -2697,7 +3132,7 @@ window.Eldervale = window.Eldervale || {};
             </button>
           `;
         }).join('')}</div>`
-      : `<div class="empty-state">${allSellIds.length > 0 ? 'No items match this filter.' : 'Nothing in Stash to sell.'}</div>`;
+      : `<div class="empty-state">${allSellIds.length > 0 ? 'No items match this filter.' : 'Nothing in Strongbox to sell.'}</div>`;
 
     return `
       ${subBar}
@@ -2715,7 +3150,7 @@ window.Eldervale = window.Eldervale || {};
         <div class="split-right">
           <div class="card">
             <div class="card-header">
-              <div class="card-title">💰 Sell Items from Stash (${sellIds.length}/${allSellIds.length})</div>
+              <div class="card-title">💰 Sell Items from Strongbox (${sellIds.length}/${allSellIds.length})</div>
               <span class="card-sub">Tap tile to sell</span>
             </div>
             ${sellInspectHtml}
@@ -3338,10 +3773,10 @@ window.Eldervale = window.Eldervale || {};
         <div class="chamber-cleared-stage boss-vanquished-stage">
           <div class="chamber-cleared-emblem is-victory">🏆</div>
           <div class="chamber-cleared-title" style="color:#E8C068">Floor ${run.floor} Boss Vanquished!</div>
-          <div class="card-sub" style="text-align:center;max-width:300px">Stash your gathered materials &amp; rare reagents, claim Expedition XP &amp; 20% Tokens, or trade with the Peddler.</div>
+          <div class="card-sub" style="text-align:center;max-width:300px">Store your gathered materials &amp; rare reagents, claim Expedition XP &amp; 20% Tokens, or trade with the Peddler.</div>
           <div style="display:flex;gap:8px;width:100%;margin-top:6px">
             <button class="btn btn-sm" data-action="open-smuggler-sheet" style="flex:1">🧔 Peddler</button>
-            <button class="btn btn-success" data-action="finish-floor" style="flex:1.6">✨ Finish &amp; Stash Loot</button>
+            <button class="btn btn-success" data-action="finish-floor" style="flex:1.6">✨ Finish &amp; Strongbox Loot</button>
           </div>
         </div>
       `;
@@ -3364,6 +3799,14 @@ window.Eldervale = window.Eldervale || {};
       tickerRightHtml = `<span class="room-ticker-pill is-safe">🏠 Rested</span>`;
     }
 
+    const stageCardHtml = (bodyHtml || bossCompleteHtml)
+      ? `<div class="card card-themed room-stage">
+           <div class="splat-layer" id="live-splats">${renderSplatsHtml()}</div>
+           ${bodyHtml}
+           ${bossCompleteHtml}
+         </div>`
+      : '';
+
     return `
       <div class="room-combat-shell">
         <div class="room-top-ticker">
@@ -3375,11 +3818,7 @@ window.Eldervale = window.Eldervale || {};
         </div>
 
         <div class="room-center-scroll">
-          <div class="card card-themed room-stage">
-            <div class="splat-layer" id="live-splats">${renderSplatsHtml()}</div>
-            ${bodyHtml}
-            ${bossCompleteHtml}
-          </div>
+          ${stageCardHtml}
           ${gatherCardHtml}
           ${lootHtml}
         </div>
@@ -3419,23 +3858,18 @@ window.Eldervale = window.Eldervale || {};
     const alive = room.monsters.filter((m) => m.hp > 0);
     if (alive.length === 0) {
       if (room.kind === 'boss') return '';
-      const theme = DH.Data.getThemeForFloor(run.floor);
       const lootCnt = (room.loot && room.loot.length) || 0;
       const nodeCnt = (room.nodes && room.nodes.filter((n) => n.charges > 0).length) || 0;
+      // Layering: show Resources & Loot first; only show Chamber Cleared once both are collected!
+      if (lootCnt > 0 || nodeCnt > 0 || run.activeGather) return '';
+      const theme = DH.Data.getThemeForFloor(run.floor);
       const openDoors = Object.values(room.doors || {}).filter((d) => d.ref && d.ref.unlocked).length;
-      const subTxt = lootCnt > 0
-        ? 'Collect your drops below or check for gathering nodes.'
-        : nodeCnt > 0
-          ? 'All enemies vanquished — harvest the nodes below or move on.'
-          : 'All clear! Open the Map to advance to the next chamber.';
       return `
         <div class="chamber-cleared-stage">
           <div class="chamber-cleared-emblem">${theme.icon}</div>
           <div class="chamber-cleared-title">✓ Chamber Cleared</div>
-          <div class="card-sub" style="text-align:center">${subTxt}</div>
+          <div class="card-sub" style="text-align:center">All clear! Open the Map to advance to the next chamber.</div>
           <div class="chamber-cleared-pills">
-            ${lootCnt > 0 ? `<span class="badge chip-gold">✨ ${lootCnt} Loot</span>` : ''}
-            ${nodeCnt > 0 ? `<span class="badge">⛏️ ${nodeCnt} ${nodeCnt === 1 ? 'Node' : 'Nodes'}</span>` : ''}
             <span class="badge">🚪 ${openDoors} Open</span>
           </div>
         </div>
@@ -3579,9 +4013,11 @@ window.Eldervale = window.Eldervale || {};
   }
 
   function renderRoomGatheringCard(run, room) {
-    // Combat State Lockout: hide Gathering Nodes while any monster in the room is still alive
+    // Strict 4-layer sequence: Monsters -> Loot -> Resources -> Chamber Cleared
     const hasAlive = !!(room && room.monsters && room.monsters.some((m) => m.hp > 0));
     if (hasAlive) return '';
+    const hasLoot = !!(room && room.loot && room.loot.length > 0);
+    if (hasLoot) return '';
     const nodes = room && room.nodes ? room.nodes.filter((n) => n.charges > 0) : [];
     if (nodes.length === 0 && !run.activeGather) return '';
 
@@ -3804,7 +4240,7 @@ window.Eldervale = window.Eldervale || {};
 
     const subtabs = `
       <div class="subtab-bar" style="margin-bottom:10px">
-        <button class="subtab ${sub === 'table' ? 'active' : ''}" data-action="home-subtab" data-sub="table">📦 Starter Table</button>
+        <button class="subtab ${sub === 'table' ? 'active' : ''}" data-action="home-subtab" data-sub="table">📦 Table</button>
         ${compDef.hasSmuggler ? `<button class="subtab ${sub === 'smuggler' ? 'active' : ''}" data-action="home-subtab" data-sub="smuggler">🧔 Peddler</button>` : ''}
         ${compDef.hasCrafting ? `<button class="subtab ${sub === 'craft' ? 'active' : ''}" data-action="home-subtab" data-sub="craft">🔨 Crafting</button>` : ''}
         <button class="subtab ${sub === 'guide' ? 'active' : ''}" data-action="home-subtab" data-sub="guide">❓ Guide</button>
@@ -3947,16 +4383,18 @@ window.Eldervale = window.Eldervale || {};
       if (it.category === 'potion') actions.push(`<button class="btn btn-xs btn-success" data-action="drink-item" data-id="${selBagId}">🧪 Drink</button>`);
       if (canPeddlerSell) actions.push(`<button class="btn btn-xs btn-gold" data-action="smuggler-sell" data-id="${selBagId}">💰 Sell</button>`);
 
+      const bagCompareHtml = renderItemCompareGrid(selBagId, run.equipment, state.toolbelt);
       bagInspectHtml = `
         <div class="inline-inspect-bar">
-          <div class="stash-info-top" style="margin-bottom:${actions.length > 0 ? '6px' : '0'}">
-            <div class="stash-info-ic">${it.icon}</div>
+          <div class="stash-info-top" style="margin-bottom:${(actions.length > 0 || bagCompareHtml) ? '6px' : '0'}">
+            <div class="stash-info-ic">${itemIcon(selBagId)}</div>
             <div style="min-width:0;flex:1">
               <div class="item-title">${mw ? '★ ' : ''}${it.name}${qty > 1 ? ` <span class="badge">×${qty}</span>` : ''}</div>
               <div class="item-meta">${it.guide || ''}</div>
             </div>
           </div>
-          ${actions.length > 0 ? `<div class="stash-info-actions" style="margin-top:0">${actions.join('')}</div>` : ''}
+          ${bagCompareHtml}
+          ${actions.length > 0 ? `<div class="stash-info-actions" style="margin-top:8px">${actions.join('')}</div>` : ''}
         </div>
       `;
     }
@@ -4040,8 +4478,8 @@ window.Eldervale = window.Eldervale || {};
       </div>
       <div class="card">
         <div class="card-header"><div class="card-title">🔥 Return to Campfire</div></div>
-        <div class="card-sub" style="margin-bottom:8px">Returning early extracts your gathered materials, rare Dungeon reagents, and 60% of Rusty Coins as Gold straight into your Stash!</div>
-        <button class="btn btn-danger btn-block" data-action="abandon-floor">🔥 Return to Campfire & Stash Loot</button>
+        <div class="card-sub" style="margin-bottom:8px">Returning early extracts your gathered materials, rare Dungeon reagents, and 60% of Rusty Coins as Gold straight into your Strongbox!</div>
+        <button class="btn btn-danger btn-block" data-action="abandon-floor">🔥 Return to Campfire & Strongbox Loot</button>
       </div>
     `;
   }
@@ -4054,11 +4492,10 @@ window.Eldervale = window.Eldervale || {};
         <div class="breakdown-row"><span>Complexity (C${r.complexity})</span><span class="${r.compModPct < 0 ? 'text-neg' : 'text-pos'}">${r.compModPct}%</span></div>
         <div class="breakdown-row"><span>Bonus Rooms (${r.bonusExplored}/${r.bonusTotal})</span><span class="text-pos">+${r.bonusRoomsPct}%</span></div>
         <div class="breakdown-row"><span>Monsters Cleared (${r.kills}/${r.totalMonsters})</span><span class="text-pos">+${r.levelModPct}%</span></div>
-        ${r.partyBonusPct > 0 ? `<div class="breakdown-row"><span>Party Bonus</span><span class="text-pos">+${r.partyBonusPct}%</span></div>` : ''}
         <div class="breakdown-row"><span>Safe Deaths (${r.deaths})</span><span class="${r.deathPenaltyPct < 0 ? 'text-neg' : ''}">${r.deathPenaltyPct}%</span></div>
         <div class="breakdown-row total"><span>Expedition XP</span><span class="text-pos">+${r.finalXp.toLocaleString()} XP</span></div>
         <div class="breakdown-row total"><span>Expedition Tokens (20%)</span><span class="text-token">+${r.tokens.toLocaleString()} 🔮</span></div>
-        ${r.bankedCount !== undefined ? `<div class="breakdown-row"><span>Extracted to Stash</span><span>${r.bankedCount} items • +${formatMoney(r.goldGained)}</span></div>` : ''}
+        ${r.bankedCount !== undefined ? `<div class="breakdown-row"><span>Extracted to Strongbox</span><span>${r.bankedCount} items • +${formatMoney(r.goldGained)}</span></div>` : ''}
         ${r.unlockedComplexity ? `<div class="breakdown-row"><span>🔓 New Complexity Unlocked!</span><span class="text-pos">${r.unlockedComplexity.name}</span></div>` : ''}
       </div>
     `;
@@ -4066,7 +4503,7 @@ window.Eldervale = window.Eldervale || {};
 
   function openFloorCompleteSheet(summary) {
     openSheet(`🏆 Floor ${summary.floor} Complete!`, `
-      <div class="card-sub">The Dungeon Peddler extracted your Tokens, Gold, and Dungeon materials to your Stash!</div>
+      <div class="card-sub">The Dungeon Peddler extracted your Tokens, Gold, and Dungeon materials to your Strongbox!</div>
       ${renderBreakdownHtml(summary)}
       <div style="display:flex;gap:8px;margin-top:6px">
         <button class="btn btn-block" data-action="exit-to-town">🔥 Return to Campfire</button>
@@ -4295,10 +4732,12 @@ window.Eldervale = window.Eldervale || {};
         <div class="card">
           <div class="card-header" style="margin-bottom:6px">
             <div class="card-title">💾 Save & Data</div>
+            <span class="card-sub">${state.lastSavedAt ? `Last saved: ${new Date(state.lastSavedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : 'Not saved yet'}</span>
           </div>
           <div class="seg-row">
-            <button class="btn btn-xs" data-action="export-save">📋 Export</button>
-            <button class="btn btn-xs" data-action="import-save">📥 Import</button>
+            <button class="btn btn-xs" data-action="export-save">📋 Copy Save</button>
+            <button class="btn btn-xs" data-action="import-save">📥 Import Save</button>
+            <button class="btn btn-xs" data-action="reset-guides">❓ Guides</button>
             <button class="btn btn-xs btn-gold" data-action="grant-test-kit">🧪 Test Kit</button>
             <button class="btn btn-xs btn-danger" data-action="hard-reset">🗑️ Reset</button>
           </div>
@@ -4374,6 +4813,7 @@ window.Eldervale = window.Eldervale || {};
     el.main.innerHTML = state.run ? renderRun() : renderTown();
     renderActionDock();
     renderBottomNav();
+    renderContextGuide();
 
     // Auto-center minimap viewport on the player's current room
     const mapVp = el.main.querySelector('.minimap-viewport');
@@ -4427,8 +4867,8 @@ window.Eldervale = window.Eldervale || {};
           const total = Math.max(1000, p.readyAt - p.plantedAt);
           const pct = Math.min(100, ((total - rem) / total) * 100);
           fill.style.width = `${pct.toFixed(1)}%`;
-          if (key === 'tree') {
-            const ring = document.getElementById('live-garden-ring-tree');
+          if (key === 'tree' || key === 'tree2') {
+            const ring = document.getElementById(`live-garden-ring-${key}`);
             if (ring) {
               const circ = 2 * Math.PI * 72;
               ring.style.strokeDashoffset = (circ * (1 - pct / 100)).toFixed(2);
@@ -4442,6 +4882,7 @@ window.Eldervale = window.Eldervale || {};
         };
         for (let i = 0; i < (state.garden.unlockedPlots || 1); i++) syncPlot(state.garden.plots[i], i);
         if (state.garden.treeUnlocked) syncPlot(state.garden.treePlot, 'tree');
+        if (state.garden.tree2Unlocked) syncPlot(state.garden.tree2Plot, 'tree2');
         if (needRender) render();
       }
       return;
@@ -4626,6 +5067,7 @@ window.Eldervale = window.Eldervale || {};
         'market-buy': 'coin',
         'market-sell': 'coin',
         'buy-reward': 'coin',
+        'buy-qm-supply': 'coin',
         'quick-buy-mat': 'coin',
         'buy-and-craft': 'craft',
         'craft-town': 'craft',
@@ -4815,10 +5257,6 @@ window.Eldervale = window.Eldervale || {};
         }
         break;
       }
-      case 'select-party':
-        state.setup.partySize = Number(target.dataset.party);
-        render();
-        break;
       case 'start-floor':
         if (DH.Dungeon.startFloor()) render();
         break;
@@ -4837,7 +5275,12 @@ window.Eldervale = window.Eldervale || {};
         break;
       case 'start-craft':
         state.ui.selectedCraftRecipeId = target.dataset.id;
-        DH.Dungeon.startTownCraft(target.dataset.id);
+        DH.Dungeon.startTownCraft(target.dataset.id, false);
+        render();
+        break;
+      case 'start-craft-all':
+        state.ui.selectedCraftRecipeId = target.dataset.id;
+        DH.Dungeon.startTownCraft(target.dataset.id, true);
         render();
         break;
       case 'buy-missing-mat':
@@ -4915,7 +5358,7 @@ window.Eldervale = window.Eldervale || {};
           if (DH.Audio) DH.Audio.play('craft');
           toast(`🌀 Charged Teleporter +${added} (${state.teleportCharges}/${DH.State.getMaxTeleportCharges()})!`, 'success');
         } else {
-          toast('Teleporter is full (10/10) or you have no Teleport Runes in Stash!', 'info');
+          toast('Teleporter is full (10/10) or you have no Teleport Runes in Strongbox!', 'info');
         }
         render();
         break;
@@ -4942,6 +5385,10 @@ window.Eldervale = window.Eldervale || {};
         break;
       case 'set-stash-filter':
         state.ui.stashFilter = target.dataset.filter || 'all';
+        render();
+        break;
+      case 'toggle-pack-dropdown':
+        state.ui.packExpanded = !state.ui.packExpanded;
         render();
         break;
       case 'select-stash-item':
@@ -4991,8 +5438,12 @@ window.Eldervale = window.Eldervale || {};
       case 'garden-unlock-plot':
         if (DH.Dungeon.unlockGardenPlot()) render();
         break;
+      case 'garden-tab':
+        state.ui.gardenTab = target.dataset.tab === 'courtyard2' ? 'courtyard2' : 'courtyard1';
+        render();
+        break;
       case 'garden-unlock-tree':
-        if (DH.Dungeon.unlockTreePatch()) render();
+        if (DH.Dungeon.unlockTreePatch(target.dataset.plot || 'tree')) render();
         break;
       case 'garden-open-compost':
         openGardenCompostSheet(target.dataset.plot);
@@ -5109,14 +5560,14 @@ window.Eldervale = window.Eldervale || {};
         DH.Dungeon.buyMarmarosReward(target.dataset.id);
         render();
         break;
+      case 'buy-qm-supply':
+        DH.Dungeon.buyQuartermasterSupply(target.dataset.id, Number(target.dataset.qty) || 1);
+        render();
+        break;
 
       // Active Dungeon Actions
       case 'toggle-minimap':
         state.ui.mapExpanded = !state.ui.mapExpanded;
-        render();
-        break;
-      case 'toggle-prayer':
-        DH.Combat.togglePrayer(target.dataset.id);
         render();
         break;
       case 'open-keys':
@@ -5155,16 +5606,32 @@ window.Eldervale = window.Eldervale || {};
           const tier = DH.Generator.getTierForLevel(mob.level, roomNow.isCritPath);
           const dt = DH.Combat.getMonsterDropTable(mob, tier);
           const rareItem = dt.rareMat ? DH.Data.ITEMS[dt.rareMat] : null;
-          const rows = [];
+          const rarityBadge = (rKey, rLbl) => `<span class="rarity-pill is-${rKey}">${rLbl}</span>`;
+          const rawRows = [];
           if (rareItem) {
-            rows.push(`<div class="breakdown-row"><span>${rareItem.icon} ${rareItem.name} (${dt.rareQtyText})</span><strong class="text-pos">${Math.round(dt.rareChance * 100)}%</strong></div>`);
+            const rKey = dt.rareRarity || 'rare';
+            rawRows.push({
+              order: rKey === 'always' ? 0 : 3,
+              pct: Math.round(dt.rareChance * 100),
+              html: `<div class="breakdown-row"><span>${rareItem.icon} ${rareItem.name} (${dt.rareQtyText})</span><span style="display:flex;align-items:center;gap:6px">${rarityBadge(rKey, rKey === 'always' ? 'Always' : 'Rare')}<strong>${Math.round(dt.rareChance * 100)}%</strong></span></div>`,
+            });
           }
           for (const entry of dt.entries) {
-            rows.push(`<div class="breakdown-row"><span>${entry.icon} ${entry.label}</span><strong>~${entry.effectivePct}%</strong></div>`);
+            rawRows.push({
+              order: entry.rarityOrder ?? 1,
+              pct: entry.effectivePct,
+              html: `<div class="breakdown-row"><span>${entry.icon} ${entry.label}</span><span style="display:flex;align-items:center;gap:6px">${rarityBadge(entry.rarity, entry.rarityLabel)}<strong>~${entry.effectivePct}%</strong></span></div>`,
+            });
           }
           if (mob.isBoss) {
-            rows.push(`<div class="breakdown-row"><span>🏆 Floor Clear Chest &amp; Expedition Tokens</span><strong class="text-pos">100%</strong></div>`);
+            rawRows.push({
+              order: 0,
+              pct: 100,
+              html: `<div class="breakdown-row"><span>🏆 Floor Clear Chest &amp; Tokens</span><span style="display:flex;align-items:center;gap:6px">${rarityBadge('always', 'Always')}<strong class="text-pos">100%</strong></span></div>`,
+            });
           }
+          rawRows.sort((a, b) => a.order - b.order || b.pct - a.pct);
+          const rows = rawRows.map((r) => r.html);
           const archLabel = mob.isBoss ? '👑 Boss Drop Table' : `${mob.style.toUpperCase()} Drop Table`;
           openSheet(`🎁 ${mob.name} — Drops`, `
             <div class="card-sub" style="margin-bottom:8px"><strong>${archLabel}</strong> • Lv.${mob.level} • ${mob.combatXp} Combat XP • Includes PER drop bonus.</div>
@@ -5343,22 +5810,85 @@ window.Eldervale = window.Eldervale || {};
       case 'export-save': {
         const code = DH.State.exportSave();
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(code).then(() => toast('📋 Save code copied!', 'success'));
+          navigator.clipboard.writeText(code).then(() => {
+            const orig = target.textContent;
+            target.textContent = '✓ Copied!';
+            setTimeout(() => { if (target) target.textContent = orig; }, 1600);
+            toast('📋 Save string copied!', 'success');
+          }).catch(() => {
+            openSheet('📋 Copy Save String', `<textarea readonly style="width:100%;height:120px;background:#090d16;color:#fff;border:1px solid var(--border);border-radius:8px;padding:8px" onclick="this.select()">${code}</textarea>`);
+          });
         } else {
-          openSheet('📋 Save Code', `<textarea style="width:100%;height:120px;background:#090d16;color:#fff;border:1px solid var(--border);border-radius:8px;padding:8px">${code}</textarea>`);
+          openSheet('📋 Copy Save String', `<textarea readonly style="width:100%;height:120px;background:#090d16;color:#fff;border:1px solid var(--border);border-radius:8px;padding:8px" onclick="this.select()">${code}</textarea>`);
         }
         break;
       }
       case 'import-save': {
-        const code = prompt('Paste your save code:');
-        if (code) {
-          try {
-            DH.State.importSave(code);
-            toast('✅ Save imported!', 'success');
-            render();
-          } catch (err) {
-            toast('Invalid save code.', 'danger');
-          }
+        openSheet('📥 Import Save String', `
+          <div class="card-sub" style="margin-bottom:8px">Paste your Base64 save string below to validate and preview before overwriting your current save.</div>
+          <textarea id="import-save-input" style="width:100%;height:110px;background:#090d16;color:#fff;border:1px solid var(--border);border-radius:8px;padding:8px;font-size:11px" placeholder="Paste Base64 save string…"></textarea>
+          <div id="import-save-preview" style="margin:8px 0"></div>
+          <div style="display:flex;gap:8px;justify-content:flex-end">
+            <button class="btn btn-sm" data-action="preview-import-save">🔍 Validate</button>
+            <button id="confirm-import-btn" class="btn btn-sm btn-primary" data-action="confirm-import-save" disabled>✅ Overwrite & Load</button>
+          </div>
+        `);
+        break;
+      }
+      case 'preview-import-save': {
+        const inp = document.getElementById('import-save-input');
+        const box = document.getElementById('import-save-preview');
+        const btn = document.getElementById('confirm-import-btn');
+        if (!inp || !box || !btn) break;
+        try {
+          const p = DH.State.previewImportSave(inp.value);
+          const ts = p.lastSavedAt ? new Date(p.lastSavedAt).toLocaleString() : 'Unknown';
+          box.innerHTML = `<div class="breakdown-table"><div class="breakdown-row"><span>Hero</span><strong>${esc(p.heroName)} (Cbt Lv.${p.combatLvl})</strong></div><div class="breakdown-row"><span>Progress</span><strong>Floor ${p.highestFloor} • Prestige ${p.prestige}</strong></div><div class="breakdown-row"><span>Saved</span><span>${esc(ts)}</span></div></div>`;
+          btn.disabled = false;
+        } catch (err) {
+          box.innerHTML = `<div class="card-sub text-neg">⚠️ ${esc(err.message || 'Invalid save string.')}</div>`;
+          btn.disabled = true;
+        }
+        break;
+      }
+      case 'confirm-import-save': {
+        const inp = document.getElementById('import-save-input');
+        if (!inp) break;
+        try {
+          DH.State.importSave(inp.value);
+          closeSheet();
+          toast('✅ Save imported!', 'success');
+          render();
+        } catch (err) {
+          toast('Invalid save string — current save kept.', 'danger');
+        }
+        break;
+      }
+      case 'reset-guides':
+        state.tutorialsDone = { floor1: false, camp: false };
+        state.tutorialStep = { floor1: 0, camp: 0 };
+        DH.State.save();
+        closeSheet();
+        toast('❓ Mini-guides reset!', 'info');
+        render();
+        break;
+      case 'skip-guide': {
+        const gk = target.dataset.guide;
+        if (gk && state.tutorialsDone) {
+          state.tutorialsDone[gk] = true;
+          DH.State.save();
+          renderContextGuide();
+        }
+        break;
+      }
+      case 'next-guide': {
+        const gk = target.dataset.guide;
+        if (gk && state.tutorialStep && state.tutorialsDone) {
+          const next = (state.tutorialStep[gk] || 0) + 1;
+          if (next >= 4) state.tutorialsDone[gk] = true;
+          else state.tutorialStep[gk] = next;
+          DH.State.save();
+          renderContextGuide();
         }
         break;
       }

@@ -207,3 +207,10 @@ Følgende elementer findes delvist i koden eller mangler endnu:
 - **Summoning Obelisk / Familiars (`C6`):** `combat.js` understøtter `run.familiar` (`bloodrager` / `titan`) og `C6` nævner *Summoning Obelisk*, men tjek om familiar-summoning i Home/Obelisk-UI er fuldt koblet op i alle flows.
 - **Test-funktion i `dungeon.js`:** `grantTestStash()` ligger stadig i `src/dungeon.js` som udvikler-hjælper (`🧪 Test Kit` i Settings).
 - **Live Hosting:** Publiceret som offentlig PWA på GitHub Pages (`https://caioroswell.github.io/eldervale-expedition/`, repo `caioroswell/eldervale-expedition`) med offline Service Worker (`sw.js`, `eldervale-cache-v5`).
+
+---
+
+## 9. Testing & Simulation Commands
+
+- When the user says **`"test combat"`**, follow `.agent/workflows/test-combat.md` to create or run `balance-sim.js` (read-only, no game file edits).
+- When the user says **`"test economy"`**, follow `.agent/workflows/test-economy.md` to create or run `economy-sim.js` (read-only, no game file edits).

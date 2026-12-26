@@ -57,6 +57,12 @@
     DH.UI.initDom();
     bindShortcuts();
     DH.UI.render();
+    DH.State.restoreFromIndexedDb().then((restored) => {
+      if (restored) {
+        DH.UI.render();
+        DH.UI.toast('💾 Save restored from local backup', 'gold');
+      }
+    });
     lastFrame = performance.now();
     requestAnimationFrame(loop);
   });

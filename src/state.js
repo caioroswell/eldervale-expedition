@@ -7,10 +7,53 @@ window.Eldervale = window.Eldervale || {};
 (function (DH) {
   const SAVE_KEY = 'eldervale_expedition_save_v3';
   const LEGACY_SAVE_KEY = ['daemon', 'heim_delve_save_v2'].join('');
+  const IDB_NAME = 'eldervale_backup_db';
+  const IDB_STORE = 'saves';
+  let needsIdbRecovery = false;
+
+  function openBackupDb() {
+    return new Promise((resolve, reject) => {
+      if (typeof indexedDB === 'undefined') return reject(new Error('No IndexedDB'));
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('IDB open failed'));
+    });
+  }
+
+  function idbMirrorSave(rawJson, savedAt) {
+    openBackupDb().then((db) => {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put({ raw: rawJson, savedAt }, SAVE_KEY);
+      tx.oncomplete = () => db.close();
+      tx.onerror = () => db.close();
+    }).catch(() => {});
+  }
+
+  function idbReadBackup() {
+    return openBackupDb().then((db) => new Promise((resolve) => {
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const req = tx.objectStore(IDB_STORE).get(SAVE_KEY);
+      req.onsuccess = () => { db.close(); resolve(req.result || null); };
+      req.onerror = () => { db.close(); resolve(null); };
+    })).catch(() => null);
+  }
+
+  function idbClearBackup() {
+    openBackupDb().then((db) => {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).delete(SAVE_KEY);
+      tx.oncomplete = () => db.close();
+      tx.onerror = () => db.close();
+    }).catch(() => {});
+  }
   const STAT_POINTS_PER_COMBAT_LEVEL = DH.Balance.economy.statPointsPerCombatLevel;
 
   const GEAR_SLOTS = ['head', 'cape', 'neck', 'ammo', 'weapon', 'body', 'shield', 'legs', 'gloves', 'boots', 'ring'];
-  const STAT_GEAR_SLOTS = ['head', 'cape', 'neck', 'weapon', 'body', 'shield', 'legs', 'gloves', 'boots', 'ring'];
+  const STAT_GEAR_SLOTS = ['head', 'cape', 'neck', 'weapon', 'body', 'shield', 'legs', 'gloves', 'boots', 'ring', 'ammo'];
   const TOOL_SLOT_KEYS = ['pickaxe', 'hatchet', 'rod', 'sickle', 'hammer', 'knife', 'pan'];
 
   function createDefaultToolbelt() {
@@ -197,25 +240,31 @@ window.Eldervale = window.Eldervale || {};
       // Always-Active 7-Slot Toolbelt (4 Gathering + 3 Artisan Tools)
       toolbelt: createDefaultToolbelt(),
 
-      // Camp Farm Plot (Real-time farming: 4 Corner Patches + 1 Central Tree + Well/Compost/Scarecrow)
+      // Camp Farm Plot (Real-time farming: 2 Courtyards × 4 Corner Patches + 2 Central Trees + Well/Compost/Scarecrow)
       garden: {
         unlockedPlots: 1,
         treeUnlocked: false,
+        tree2Unlocked: false,
         wellTier: 0,
         scarecrowTier: 0,
         compost: { compost_1: 2, compost_2: 0, compost_3: 0 },
         selectedCompost: 'none',
-        plots: [null, null, null, null],
+        plots: [null, null, null, null, null, null, null, null],
         treePlot: null,
+        tree2Plot: null,
       },
 
-      // Campfire Contract & Bounty Board (Active contracts + 3–6 Available Orders)
+      // Contracts
       contracts: {
         active: [],
         available: [],
         nextFreeRefreshAt: 0,
         completedCount: 0,
       },
+
+      // Context-Driven Mini-Guides (Floor 1 & Camp)
+      tutorialsDone: { floor1: false, camp: false },
+      tutorialStep: { floor1: 0, camp: 0 },
 
       // Auto-Eat Threshold (fraction of Max HP, e.g. 0.35 = auto-eat below 35% HP; 0 = off)
       autoEatThreshold: 0.35,
@@ -487,9 +536,6 @@ window.Eldervale = window.Eldervale || {};
       }
       if (skillId === 'artisan' && run.buffs.artisanBoostUntil && run.buffs.artisanBoostUntil > now) {
         lvl += run.buffs.artisanBoostAmt || 8;
-      }
-      if (run.partySize >= 5 && (skillId === 'gathering' || skillId === 'artisan')) {
-        lvl += 3;
       }
     }
     if (state.rewards.eldervale_aura && (skillId === 'gathering' || skillId === 'artisan')) {
@@ -777,6 +823,10 @@ window.Eldervale = window.Eldervale || {};
     return DH.Data.getMerchantStock(getMerchantMaxMatTier());
   }
 
+  function getMaxFarmPlots() {
+    return 8;
+  }
+
   function getGardenReadyCount() {
     const g = state.garden;
     if (!g) return 0;
@@ -786,6 +836,7 @@ window.Eldervale = window.Eldervale || {};
       if (g.plots && g.plots[i] && now >= g.plots[i].readyAt) ready += 1;
     }
     if (g.treeUnlocked && g.treePlot && now >= g.treePlot.readyAt) ready += 1;
+    if (g.tree2Unlocked && g.tree2Plot && now >= g.tree2Plot.readyAt) ready += 1;
     return ready;
   }
 
@@ -798,7 +849,7 @@ window.Eldervale = window.Eldervale || {};
     if (!def) return 0;
     const tier = getBlessingTier(id);
     if (tier >= (def.maxTier || 5)) return 0;
-    return Math.round(def.cost * Math.pow(2.4, tier));
+    return Math.round(def.cost * Math.pow(3.0, tier));
   }
 
   function getBlessingBonus(id, ignoreActive = false) {
@@ -866,24 +917,16 @@ window.Eldervale = window.Eldervale || {};
       if (!Number.isFinite(state.gold)) state.gold = 0;
       if (!Number.isFinite(state.tokens)) state.tokens = 0;
       state.lastSavedAt = Date.now();
-      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+      const rawJson = JSON.stringify(state);
+      localStorage.setItem(SAVE_KEY, rawJson);
+      idbMirrorSave(rawJson, state.lastSavedAt);
     } catch (err) {
       console.warn('Save failed:', err);
     }
   }
 
-  function load() {
-    hasLoaded = true;
-    try {
-      let raw = localStorage.getItem(SAVE_KEY);
-      let fromLegacy = false;
-      if (!raw) {
-        raw = localStorage.getItem(LEGACY_SAVE_KEY);
-        if (raw) fromLegacy = true;
-      }
-      if (!raw) return;
-      const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== 'object') return;
+  function applyParsedSave(parsed, fromLegacy = false) {
+    if (!parsed || typeof parsed !== 'object') return false;
       if (parsed.rewards) {
         const legacyAuraKey = ['daemon', 'heim_aura'].join('');
         if (parsed.rewards[legacyAuraKey]) {
@@ -945,6 +988,7 @@ window.Eldervale = window.Eldervale || {};
         garden: {
           unlockedPlots: (parsed.garden && parsed.garden.unlockedPlots) || 1,
           treeUnlocked: !!(parsed.garden && parsed.garden.treeUnlocked),
+          tree2Unlocked: !!(parsed.garden && parsed.garden.tree2Unlocked),
           wellTier: (parsed.garden && parsed.garden.wellTier) || 0,
           scarecrowTier: (parsed.garden && parsed.garden.scarecrowTier) || 0,
           compost: {
@@ -954,9 +998,10 @@ window.Eldervale = window.Eldervale || {};
           },
           selectedCompost: (parsed.garden && parsed.garden.selectedCompost) || 'none',
           plots: Array.isArray(parsed.garden && parsed.garden.plots)
-            ? [0, 1, 2, 3].map((i) => parsed.garden.plots[i] || null)
-            : [null, null, null, null],
+            ? [0, 1, 2, 3, 4, 5, 6, 7].map((i) => parsed.garden.plots[i] || null)
+            : [null, null, null, null, null, null, null, null],
           treePlot: (parsed.garden && parsed.garden.treePlot) || null,
+          tree2Plot: (parsed.garden && parsed.garden.tree2Plot) || null,
         },
         contracts: {
           active: Array.isArray(parsed.contracts && parsed.contracts.active) ? parsed.contracts.active : [],
@@ -967,6 +1012,12 @@ window.Eldervale = window.Eldervale || {};
         },
         autoEatThreshold: typeof parsed.autoEatThreshold === 'number' ? parsed.autoEatThreshold : fresh.autoEatThreshold,
         settings: { ...fresh.settings, ...(parsed.settings || {}) },
+        tutorialsDone: (parsed.tutorialsDone && typeof parsed.tutorialsDone === 'object')
+          ? { floor1: !!parsed.tutorialsDone.floor1, camp: !!parsed.tutorialsDone.camp }
+          : { floor1: true, camp: true },
+        tutorialStep: (parsed.tutorialStep && typeof parsed.tutorialStep === 'object')
+          ? { floor1: Number(parsed.tutorialStep.floor1) || 0, camp: Number(parsed.tutorialStep.camp) || 0 }
+          : { floor1: 0, camp: 0 },
         loadouts: migratedLoadouts,
         activeLoadoutIndex: typeof parsed.activeLoadoutIndex === 'number' ? parsed.activeLoadoutIndex : null,
         setup: { ...fresh.setup, ...(parsed.setup || {}), partySize: 1 },
@@ -1018,9 +1069,49 @@ window.Eldervale = window.Eldervale || {};
         save();
         localStorage.removeItem(LEGACY_SAVE_KEY);
       }
+      return true;
+  }
+
+  function load() {
+    hasLoaded = true;
+    needsIdbRecovery = false;
+    try {
+      let raw = localStorage.getItem(SAVE_KEY);
+      let fromLegacy = false;
+      if (!raw) {
+        raw = localStorage.getItem(LEGACY_SAVE_KEY);
+        if (raw) fromLegacy = true;
+      }
+      if (!raw) {
+        needsIdbRecovery = true;
+        return;
+      }
+      const parsed = JSON.parse(raw);
+      if (!applyParsedSave(parsed, fromLegacy)) {
+        needsIdbRecovery = true;
+      }
     } catch (err) {
-      console.warn('Load failed, starting fresh:', err);
+      console.warn('Load failed, checking backup:', err);
+      needsIdbRecovery = true;
     }
+  }
+
+  function restoreFromIndexedDb() {
+    if (!needsIdbRecovery) return Promise.resolve(false);
+    return idbReadBackup().then((rec) => {
+      if (!rec || !rec.raw) return false;
+      try {
+        const parsed = JSON.parse(rec.raw);
+        if (!parsed || typeof parsed !== 'object' || !parsed.skills) return false;
+        if (!applyParsedSave(parsed, false)) return false;
+        needsIdbRecovery = false;
+        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+        return true;
+      } catch (err) {
+        console.warn('IndexedDB restore failed:', err);
+        return false;
+      }
+    });
   }
 
   function createHero({ name, crest, classId }) {
@@ -1074,8 +1165,10 @@ window.Eldervale = window.Eldervale || {};
 
   function hardReset() {
     localStorage.removeItem(SAVE_KEY);
+    idbClearBackup();
     state = createInitialState();
     hasLoaded = true;
+    needsIdbRecovery = false;
     save();
   }
 
@@ -1083,12 +1176,32 @@ window.Eldervale = window.Eldervale || {};
     return btoa(unescape(encodeURIComponent(JSON.stringify(state))));
   }
 
-  function importSave(code) {
-    const json = decodeURIComponent(escape(atob(code.trim())));
+  function previewImportSave(code) {
+    const clean = String(code || '').trim();
+    if (!clean) throw new Error('Please paste a Base64 save string.');
+    const json = decodeURIComponent(escape(atob(clean)));
     const parsed = JSON.parse(json);
-    if (!parsed || !parsed.skills) throw new Error('Invalid save data');
+    if (!parsed || typeof parsed !== 'object' || !parsed.skills || !parsed.combat) {
+      throw new Error('Invalid save structure or missing character data.');
+    }
+    return {
+      code: clean,
+      heroName: (parsed.hero && parsed.hero.name) || 'Adventurer',
+      combatLvl: DH.Data.combatLevelForXp((parsed.combat && parsed.combat.xp) || 0),
+      highestFloor: parsed.highestFloorUnlocked || 1,
+      prestige: parsed.prestige || 0,
+      lastSavedAt: parsed.lastSavedAt || null,
+    };
+  }
+
+  function importSave(code) {
+    const preview = previewImportSave(code);
+    const json = decodeURIComponent(escape(atob(preview.code)));
+    const parsed = JSON.parse(json);
     localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
+    idbMirrorSave(JSON.stringify(parsed), parsed.lastSavedAt || Date.now());
     load();
+    return preview;
   }
 
   function getReadyContractsCount() {
@@ -1161,6 +1274,7 @@ window.Eldervale = window.Eldervale || {};
     getHighestUnlockedMaterialTier,
     getMerchantMaxMatTier,
     getDynamicMerchantStock,
+    getMaxFarmPlots,
     getGardenReadyCount,
     getReadyContractsCount,
     getBlessingTier,
@@ -1170,10 +1284,12 @@ window.Eldervale = window.Eldervale || {};
     getRingUpgradeCost,
     save,
     load,
+    restoreFromIndexedDb,
     createHero,
     updateHeroProfile,
     hardReset,
     exportSave,
+    previewImportSave,
     importSave,
   };
 })(window.Eldervale);

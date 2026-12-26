@@ -1,6 +1,6 @@
 // ============================================================================
 // Eldervale Expedition — Floor Lifecycle, Doors, Waystones, Peddler,
-// Timed Gathering, Artificer, Apothecary, Camp Kitchen, Stash & Merchant
+// Timed Gathering, Artificer, Apothecary, Camp Kitchen, Strongbox & Merchant
 // ============================================================================
 window.Eldervale = window.Eldervale || {};
 
@@ -39,7 +39,7 @@ window.Eldervale = window.Eldervale || {};
     const map = DH.Generator.generateFloor(setup);
     const theme = DH.Data.getThemeForFloor(setup.floor);
 
-    // Load Active 11-Slot Camp Loadout + pre-packed supplies withdrawn from Stash!
+    // Load Active 11-Slot Camp Loadout + pre-packed supplies withdrawn from Strongbox!
     const eqSrc = state.equipment || DH.State.createEmptyEquipment();
     const equipment = { ...DH.State.createEmptyEquipment(), ...eqSrc };
     const bag = {};
@@ -95,11 +95,9 @@ window.Eldervale = window.Eldervale || {};
       maxHp: baseMaxHp,
       mana: baseMaxMana,
       maxMana: baseMaxMana,
-      activePrayers: [],
       inCombat: false,
       targetUid: null,
       attackTimer: 0.5,
-      partyTimer: 1.8,
       activeGather: null,
 
       equipment,
@@ -823,7 +821,7 @@ window.Eldervale = window.Eldervale || {};
     }
     if (!state.equipment) state.equipment = DH.State.createEmptyEquipment();
 
-    // Ammo stacks stay in Stash/Pack; equipping sets the active ammo slot pointer!
+    // Ammo stacks stay in Strongbox/Pack; equipping sets the active ammo slot pointer!
     if (item.slot === 'ammo') {
       state.equipment.ammo = itemId;
       DH.UI.toast(`➶ Active Ammo set to ${item.name}!`, 'success');
@@ -843,7 +841,7 @@ window.Eldervale = window.Eldervale || {};
     state.equipment[item.slot] = itemId;
     const stowed = DH.State.enforceHandedRules(state.equipment, (id) => DH.State.addBankItem(id, 1));
     syncActiveLoadoutPreset();
-    DH.UI.toast(`🛡️ Equipped ${item.name}!${stowed ? ` (2H — ${DH.Data.ITEMS[stowed].name} stowed in Stash)` : ''}`, 'success');
+    DH.UI.toast(`🛡️ Equipped ${item.name}!${stowed ? ` (2H — ${DH.Data.ITEMS[stowed].name} stowed in Strongbox)` : ''}`, 'success');
     DH.State.save();
     return true;
   }
@@ -907,7 +905,7 @@ window.Eldervale = window.Eldervale || {};
     const preset = state.loadouts[idx];
     if (!state.equipment) state.equipment = DH.State.createEmptyEquipment();
 
-    // Return currently equipped gear cleanly to Stash
+    // Return currently equipped gear cleanly to Strongbox
     for (const sl of DH.State.STAT_GEAR_SLOTS) {
       const cur = state.equipment[sl];
       if (cur) {
@@ -920,7 +918,7 @@ window.Eldervale = window.Eldervale || {};
     if (!preset) {
       // Brand new empty preset ready to build!
       syncActiveLoadoutPreset();
-      DH.UI.toast(`📋 Switched to Loadout #${idx + 1} — equip gear from Stash to build it!`, 'gold');
+      DH.UI.toast(`📋 Switched to Loadout #${idx + 1} — equip gear from Strongbox to build it!`, 'gold');
       DH.State.save();
       return true;
     }
@@ -1008,7 +1006,7 @@ window.Eldervale = window.Eldervale || {};
     }
     state.equipment.ammo = null;
 
-    // 2. Equip every saved item available in Stash (meeting Combat Lv req)
+    // 2. Equip every saved item available in Strongbox (meeting Combat Lv req)
     const combatLvl = DH.State.getCombatLevel();
     let equippedCount = 0;
     const missing = [];
@@ -1086,7 +1084,7 @@ window.Eldervale = window.Eldervale || {};
     state.toolbelt[toolKey] = null;
     DH.State.addBankItem(prev, 1);
     const it = DH.Data.ITEMS[prev];
-    DH.UI.toast(`📦 Stored ${it ? it.name : prev} in Stash`, 'info');
+    DH.UI.toast(`📦 Stored ${it ? it.name : prev} in Strongbox`, 'info');
     DH.State.save();
     return true;
   }
@@ -1176,7 +1174,7 @@ window.Eldervale = window.Eldervale || {};
     }
     state.gold -= cost;
     DH.State.addBankItem(itemId, qty);
-    DH.UI.toast(`⚖️ Bought ${qty}× ${item.name} → sent to Stash!`, 'success');
+    DH.UI.toast(`⚖️ Bought ${qty}× ${item.name} → sent to Strongbox!`, 'success');
     DH.State.save();
   }
 
@@ -1371,6 +1369,17 @@ window.Eldervale = window.Eldervale || {};
           inputs: [{ id: `ore_t${td.tier}`, qty: 1 }],
         });
         recipes.push({
+          id: `smith_melee_cape_${td.tier}`,
+          category: 'melee',
+          speedStat: 'STR',
+          outId: `melee_cape_t${td.tier}`,
+          req: td.req,
+          baseTime: 1.9 + td.tier * 0.23,
+          xp: Math.round(gearXp * 0.82),
+          isGear: true,
+          inputs: [{ id: `ore_t${td.tier}`, qty: 2 }],
+        });
+        recipes.push({
           id: `smith_neck_${td.tier}`,
           category: 'melee',
           speedStat: 'STR',
@@ -1381,7 +1390,49 @@ window.Eldervale = window.Eldervale || {};
           isGear: true,
           inputs: [
             { id: `ore_t${td.tier}`, qty: 2 },
-            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
+            { id: td.rareReq || 'gem_shard', qty: 1 },
+          ],
+        });
+        recipes.push({
+          id: `smith_melee_neck_${td.tier}`,
+          category: 'melee',
+          speedStat: 'STR',
+          outId: `melee_neck_t${td.tier}`,
+          req: td.req,
+          baseTime: 2.0 + td.tier * 0.24,
+          xp: Math.round(gearXp * 0.90),
+          isGear: true,
+          inputs: [
+            { id: `ore_t${td.tier}`, qty: 2 },
+            { id: 'gem_shard', qty: 1 },
+          ],
+        });
+        recipes.push({
+          id: `smith_melee_ring_${td.tier}`,
+          category: 'melee',
+          speedStat: 'STR',
+          outId: `melee_ring_t${td.tier}`,
+          req: td.req,
+          baseTime: 1.9 + td.tier * 0.22,
+          xp: Math.round(gearXp * 0.85),
+          isGear: true,
+          inputs: [
+            { id: `ore_t${td.tier}`, qty: 1 },
+            { id: 'gem_shard', qty: 1 },
+          ],
+        });
+        recipes.push({
+          id: `smith_special_ring_${td.tier}`,
+          category: 'melee',
+          speedStat: 'STR',
+          outId: `special_ring_t${td.tier}`,
+          req: td.req,
+          baseTime: 2.1 + td.tier * 0.24,
+          xp: Math.round(gearXp * 0.92),
+          isGear: true,
+          inputs: [
+            { id: `ore_t${td.tier}`, qty: 2 },
+            { id: td.rareReq || 'gem_shard', qty: 1 },
           ],
         });
       } else if (cat === 'ranged') {
@@ -1459,6 +1510,67 @@ window.Eldervale = window.Eldervale || {};
           xp: Math.round(gearXp * 0.90),
           isGear: true,
           inputs: [{ id: `log_t${td.tier}`, qty: 2 }],
+        });
+        recipes.push({
+          id: `wood_ranged_neck_${td.tier}`,
+          category: 'ranged',
+          speedStat: 'STR',
+          outId: `ranged_neck_t${td.tier}`,
+          req: td.req,
+          baseTime: 2.0 + td.tier * 0.24,
+          xp: Math.round(gearXp * 0.90),
+          isGear: true,
+          inputs: [
+            { id: `log_t${td.tier}`, qty: 2 },
+            { id: 'gem_shard', qty: 1 },
+          ],
+        });
+        recipes.push({
+          id: `wood_ranged_gloves_${td.tier}`,
+          category: 'ranged',
+          speedStat: 'STR',
+          outId: `ranged_gloves_t${td.tier}`,
+          req: td.req,
+          baseTime: 1.8 + td.tier * 0.22,
+          xp: Math.round(gearXp * 0.78),
+          isGear: true,
+          inputs: [{ id: `log_t${td.tier}`, qty: 1 }],
+        });
+        recipes.push({
+          id: `wood_ranged_boots_${td.tier}`,
+          category: 'ranged',
+          speedStat: 'STR',
+          outId: `ranged_boots_t${td.tier}`,
+          req: td.req,
+          baseTime: 1.8 + td.tier * 0.22,
+          xp: Math.round(gearXp * 0.78),
+          isGear: true,
+          inputs: [{ id: `log_t${td.tier}`, qty: 1 }],
+        });
+        recipes.push({
+          id: `wood_ranged_cape_${td.tier}`,
+          category: 'ranged',
+          speedStat: 'STR',
+          outId: `ranged_cape_t${td.tier}`,
+          req: td.req,
+          baseTime: 1.9 + td.tier * 0.23,
+          xp: Math.round(gearXp * 0.82),
+          isGear: true,
+          inputs: [{ id: `log_t${td.tier}`, qty: 2 }],
+        });
+        recipes.push({
+          id: `wood_ranged_ring_${td.tier}`,
+          category: 'ranged',
+          speedStat: 'STR',
+          outId: `ranged_ring_t${td.tier}`,
+          req: td.req,
+          baseTime: 1.9 + td.tier * 0.22,
+          xp: Math.round(gearXp * 0.85),
+          isGear: true,
+          inputs: [
+            { id: `log_t${td.tier}`, qty: 1 },
+            { id: 'gem_shard', qty: 1 },
+          ],
         });
       } else if (cat === 'arrows') {
         recipes.push({
@@ -1562,6 +1674,57 @@ window.Eldervale = window.Eldervale || {};
           xp: Math.round(gearXp * 0.85),
           isGear: true,
           inputs: [{ id: `log_t${td.tier}`, qty: 2 }],
+        });
+        recipes.push({
+          id: `weave_magic_gloves_${td.tier}`,
+          category: 'magic',
+          speedStat: 'INT',
+          outId: `magic_gloves_t${td.tier}`,
+          req: td.req,
+          baseTime: 1.8 + td.tier * 0.22,
+          xp: Math.round(gearXp * 0.78),
+          isGear: true,
+          inputs: [{ id: `log_t${td.tier}`, qty: 1 }],
+        });
+        recipes.push({
+          id: `weave_magic_boots_${td.tier}`,
+          category: 'magic',
+          speedStat: 'INT',
+          outId: `magic_boots_t${td.tier}`,
+          req: td.req,
+          baseTime: 1.8 + td.tier * 0.22,
+          xp: Math.round(gearXp * 0.78),
+          isGear: true,
+          inputs: [{ id: `log_t${td.tier}`, qty: 1 }],
+        });
+        recipes.push({
+          id: `weave_magic_neck_${td.tier}`,
+          category: 'magic',
+          speedStat: 'INT',
+          outId: `magic_neck_t${td.tier}`,
+          req: td.req,
+          baseTime: 2.0 + td.tier * 0.24,
+          xp: Math.round(gearXp * 0.90),
+          isGear: true,
+          inputs: [
+            { id: `log_t${td.tier}`, qty: 1 },
+            { id: 'rune_essence', qty: 2 },
+            { id: 'gem_shard', qty: 1 },
+          ],
+        });
+        recipes.push({
+          id: `weave_magic_ring_${td.tier}`,
+          category: 'magic',
+          speedStat: 'INT',
+          outId: `magic_ring_t${td.tier}`,
+          req: td.req,
+          baseTime: 1.9 + td.tier * 0.22,
+          xp: Math.round(gearXp * 0.85),
+          isGear: true,
+          inputs: [
+            { id: `log_t${td.tier}`, qty: 1 },
+            { id: 'gem_shard', qty: 1 },
+          ],
         });
       } else if (cat === 'runes') {
         recipes.push({
@@ -1875,7 +2038,7 @@ window.Eldervale = window.Eldervale || {};
     return recipe.inputs.every((inp) => (bank[inp.id] || 0) >= inp.qty);
   }
 
-  function startTownCraft(recipeId) {
+  function startTownCraft(recipeId, repeat = false) {
     const state = DH.State.get();
     const recipe = findTownRecipe(recipeId);
     if (!recipe) return;
@@ -1886,7 +2049,7 @@ window.Eldervale = window.Eldervale || {};
       return;
     }
     if (!hasRecipeInputs(recipe)) {
-      DH.UI.toast('Missing materials in Stash! Buy base mats from the Merchant or gather in Dungeon.', 'danger');
+      DH.UI.toast('Missing materials in Strongbox! Buy base mats from the Merchant or gather in Dungeon.', 'danger');
       return;
     }
 
@@ -1901,6 +2064,7 @@ window.Eldervale = window.Eldervale || {};
       icon: outItem ? outItem.icon : '🔨',
       progress: 0,
       duration: finalTime,
+      repeat: !!repeat,
     };
   }
 
@@ -1969,9 +2133,9 @@ window.Eldervale = window.Eldervale || {};
         (mwMsg || qualMsg) ? 'gold' : 'success'
       );
 
-      // Keep crafting next item if materials remain, else finish cleanly
-      if (hasRecipeInputs(recipe)) {
-        startTownCraft(recipe.id);
+      // Default: craft 1 item and stop. Only auto-repeat when player chose "All" for training!
+      if (state.townAction && state.townAction.repeat && hasRecipeInputs(recipe)) {
+        startTownCraft(recipe.id, true);
       } else {
         state.townAction = null;
       }
@@ -1990,14 +2154,21 @@ window.Eldervale = window.Eldervale || {};
       state.garden = {
         unlockedPlots: 1,
         treeUnlocked: false,
+        tree2Unlocked: false,
         wellTier: 0,
         scarecrowTier: 0,
         compost: { compost_1: 2, compost_2: 0, compost_3: 0 },
         selectedCompost: 'none',
-        plots: [null, null, null, null],
+        plots: [null, null, null, null, null, null, null, null],
         treePlot: null,
+        tree2Plot: null,
       };
     }
+    const maxPlots = DH.State.getMaxFarmPlots ? DH.State.getMaxFarmPlots() : 8;
+    if (!Array.isArray(state.garden.plots)) state.garden.plots = [];
+    while (state.garden.plots.length < maxPlots) state.garden.plots.push(null);
+    state.garden.tree2Unlocked = !!state.garden.tree2Unlocked;
+    if (state.garden.tree2Plot === undefined) state.garden.tree2Plot = null;
     if (!state.garden.compost) state.garden.compost = { compost_1: 0, compost_2: 0, compost_3: 0 };
     return state.garden;
   }
@@ -2046,7 +2217,7 @@ window.Eldervale = window.Eldervale || {};
       return false;
     }
     if (!hasGardenMats(def.mats)) {
-      DH.UI.toast(`Need ${formatGardenMatsText(def.mats)} in Stash for ${def.name}!`, 'danger');
+      DH.UI.toast(`Need ${formatGardenMatsText(def.mats)} in Strongbox for ${def.name}!`, 'danger');
       return false;
     }
     state.gold -= def.cost;
@@ -2073,7 +2244,7 @@ window.Eldervale = window.Eldervale || {};
       return false;
     }
     if (!hasGardenMats(def.mats)) {
-      DH.UI.toast(`Need ${formatGardenMatsText(def.mats)} in Stash for ${def.name}!`, 'danger');
+      DH.UI.toast(`Need ${formatGardenMatsText(def.mats)} in Strongbox for ${def.name}!`, 'danger');
       return false;
     }
     state.gold -= def.cost;
@@ -2102,7 +2273,7 @@ window.Eldervale = window.Eldervale || {};
     if (!def) return false;
     let need = def.matQty;
     if (getOrganicCountInStash() < need) {
-      DH.UI.toast(`Need ${need} Herbs or Crops in Stash to make ${def.name}!`, 'danger');
+      DH.UI.toast(`Need ${need} Herbs or Crops in Strongbox to make ${def.name}!`, 'danger');
       return false;
     }
     // Consume lowest-tier herbs/crops first
@@ -2124,7 +2295,8 @@ window.Eldervale = window.Eldervale || {};
   function unlockGardenPlot() {
     const state = DH.State.get();
     const g = ensureGardenState();
-    if (g.unlockedPlots >= 4) return false;
+    const maxPlots = DH.State.getMaxFarmPlots ? DH.State.getMaxFarmPlots() : 6;
+    if (g.unlockedPlots >= maxPlots) return false;
     const req = (DH.Data.GARDEN_PLOT_REQS && DH.Data.GARDEN_PLOT_REQS[g.unlockedPlots]) || 1;
     const gathLvl = DH.State.getSkillLevel('gathering');
     if (gathLvl < req) {
@@ -2138,41 +2310,44 @@ window.Eldervale = window.Eldervale || {};
     }
     const mats = (DH.Data.GARDEN_PLOT_MATS && DH.Data.GARDEN_PLOT_MATS[g.unlockedPlots]) || [];
     if (!hasGardenMats(mats)) {
-      DH.UI.toast(`Need ${formatGardenMatsText(mats)} in Stash to unlock Plot ${g.unlockedPlots + 1}!`, 'danger');
+      DH.UI.toast(`Need ${formatGardenMatsText(mats)} in Strongbox to unlock Plot ${g.unlockedPlots + 1}!`, 'danger');
       return false;
     }
     state.gold -= cost;
     consumeGardenMats(mats);
     g.unlockedPlots += 1;
-    DH.UI.toast(`🌱 Unlocked Garden Plot ${g.unlockedPlots}/4!`, 'gold');
+    DH.UI.toast(`🌱 Unlocked Garden Plot ${g.unlockedPlots}/${maxPlots}!`, 'gold');
     DH.State.save();
     return true;
   }
 
-  function unlockTreePatch() {
+  function unlockTreePatch(treeKey = 'tree') {
     const state = DH.State.get();
     const g = ensureGardenState();
-    if (g.treeUnlocked) return false;
-    const req = DH.Data.GARDEN_TREE_REQ || 15;
+    const isTree2 = treeKey === 'tree2';
+    const unlockedKey = isTree2 ? 'tree2Unlocked' : 'treeUnlocked';
+    const label = isTree2 ? 'Courtyard II Elder Tree Patch' : 'Camp Tree Patch';
+    if (g[unlockedKey]) return false;
+    const req = isTree2 ? (DH.Data.GARDEN_TREE2_REQ || 70) : (DH.Data.GARDEN_TREE_REQ || 15);
     const gathLvl = DH.State.getSkillLevel('gathering');
     if (gathLvl < req) {
-      DH.UI.toast(`Requires Gathering Lv.${req} to unlock the Tree Patch!`, 'danger');
+      DH.UI.toast(`Requires Gathering Lv.${req} to unlock the ${label}!`, 'danger');
       return false;
     }
-    const cost = DH.Data.GARDEN_TREE_COST || 20000;
+    const cost = isTree2 ? (DH.Data.GARDEN_TREE2_COST || 350000) : (DH.Data.GARDEN_TREE_COST || 20000);
     if (state.gold < cost) {
-      DH.UI.toast(`Need ${DH.UI.formatMoneyText(cost)} to unlock the Tree Patch!`, 'danger');
+      DH.UI.toast(`Need ${DH.UI.formatMoneyText(cost)} to unlock the ${label}!`, 'danger');
       return false;
     }
-    const mats = DH.Data.GARDEN_TREE_MATS || [];
+    const mats = isTree2 ? (DH.Data.GARDEN_TREE2_MATS || []) : (DH.Data.GARDEN_TREE_MATS || []);
     if (!hasGardenMats(mats)) {
-      DH.UI.toast(`Need ${formatGardenMatsText(mats)} in Stash to unlock the Tree Patch!`, 'danger');
+      DH.UI.toast(`Need ${formatGardenMatsText(mats)} in Strongbox to unlock the ${label}!`, 'danger');
       return false;
     }
     state.gold -= cost;
     consumeGardenMats(mats);
-    g.treeUnlocked = true;
-    DH.UI.toast(`🌳 Unlocked the Camp Tree Patch!`, 'gold');
+    g[unlockedKey] = true;
+    DH.UI.toast(`🌳 Unlocked the ${label}!`, 'gold');
     DH.State.save();
     return true;
   }
@@ -2183,7 +2358,7 @@ window.Eldervale = window.Eldervale || {};
     const seed = DH.Data.ITEMS[seedId];
     if (!seed || seed.category !== 'seed') return false;
     if ((state.bank[seedId] || 0) < 1) {
-      DH.UI.toast('No seeds left in Stash! Forage or fight in Dungeons for seeds.', 'danger');
+      DH.UI.toast('No seeds left in Strongbox! Forage or fight in Dungeons for seeds.', 'danger');
       return false;
     }
 
@@ -2203,20 +2378,24 @@ window.Eldervale = window.Eldervale || {};
     const growSec = getGardenGrowSec(seed);
     const readyAt = now + growSec * 1000;
 
-    if (plotKey === 'tree') {
-      if (!g.treeUnlocked || seed.seedType !== 'tree') return false;
-      if (g.treePlot) {
-        DH.UI.toast('Tree Patch already has a growing tree!', 'info');
+    if (plotKey === 'tree' || plotKey === 'tree2') {
+      const isTree2 = plotKey === 'tree2';
+      const treeUnlocked = isTree2 ? g.tree2Unlocked : g.treeUnlocked;
+      const treeField = isTree2 ? 'tree2Plot' : 'treePlot';
+      const label = isTree2 ? 'Elder Tree Patch' : 'Tree Patch';
+      if (!treeUnlocked || seed.seedType !== 'tree') return false;
+      if (g[treeField]) {
+        DH.UI.toast(`${label} already has a growing tree!`, 'info');
         return false;
       }
       DH.State.removeBankItem(seedId, 1);
       if (appliedCompost) g.compost[appliedCompost] -= 1;
-      g.treePlot = { seedId, plantedAt: now, readyAt, compostId: appliedCompost };
+      g[treeField] = { seedId, plantedAt: now, readyAt, compostId: appliedCompost };
     } else {
       const idx = Number(plotKey);
       if (Number.isNaN(idx) || idx < 0 || idx >= g.unlockedPlots) return false;
       if (seed.seedType === 'tree') {
-        DH.UI.toast('Plant Tree Acorns in the Central Tree Patch!', 'danger');
+        DH.UI.toast('Plant Tree Acorns in a Central Tree Patch!', 'danger');
         return false;
       }
       if (g.plots[idx]) {
@@ -2236,8 +2415,9 @@ window.Eldervale = window.Eldervale || {};
 
   function applyCompostToPlot(plotKey, compostId) {
     const g = ensureGardenState();
-    const isTree = plotKey === 'tree';
-    const plot = isTree ? g.treePlot : g.plots[Number(plotKey)];
+    const isTree = plotKey === 'tree' || plotKey === 'tree2';
+    const treeField = plotKey === 'tree2' ? 'tree2Plot' : 'treePlot';
+    const plot = isTree ? g[treeField] : g.plots[Number(plotKey)];
     if (!plot) {
       DH.UI.toast('Plant a seed in this patch first!', 'danger');
       return false;
@@ -2255,7 +2435,7 @@ window.Eldervale = window.Eldervale || {};
     }
     g.compost[compostId] -= 1;
     plot.compostId = compostId;
-    const label = isTree ? 'Tree Patch' : `Patch ${Number(plotKey) + 1}`;
+    const label = plotKey === 'tree2' ? 'Elder Tree' : (isTree ? 'Tree Patch' : `Patch ${Number(plotKey) + 1}`);
     DH.UI.toast(`${cDef.icon} Applied ${cDef.name} (+${Math.round(cDef.yieldBonus * 100)}% yield) to ${label}!`, 'success');
     DH.State.save();
     return true;
@@ -2263,8 +2443,9 @@ window.Eldervale = window.Eldervale || {};
 
   function harvestGardenPlot(plotKey) {
     const g = ensureGardenState();
-    const isTree = plotKey === 'tree';
-    const plot = isTree ? g.treePlot : g.plots[Number(plotKey)];
+    const isTree = plotKey === 'tree' || plotKey === 'tree2';
+    const treeField = plotKey === 'tree2' ? 'tree2Plot' : 'treePlot';
+    const plot = isTree ? g[treeField] : g.plots[Number(plotKey)];
     if (!plot) return false;
     if (Date.now() < plot.readyAt) {
       DH.UI.toast('Still growing! Check back soon or delve a floor.', 'info');
@@ -2272,7 +2453,7 @@ window.Eldervale = window.Eldervale || {};
     }
     const seed = DH.Data.ITEMS[plot.seedId];
     if (!seed) {
-      if (isTree) g.treePlot = null;
+      if (isTree) g[treeField] = null;
       else g.plots[Number(plotKey)] = null;
       DH.State.save();
       return true;
@@ -2294,7 +2475,7 @@ window.Eldervale = window.Eldervale || {};
       DH.State.addBankItem(plot.seedId, 1);
     }
 
-    if (isTree) g.treePlot = null;
+    if (isTree) g[treeField] = null;
     else g.plots[Number(plotKey)] = null;
 
     const out = DH.Data.ITEMS[seed.yieldId];
@@ -2316,6 +2497,9 @@ window.Eldervale = window.Eldervale || {};
     }
     if (g.treeUnlocked && g.treePlot && now >= g.treePlot.readyAt) {
       if (harvestGardenPlot('tree')) count += 1;
+    }
+    if (g.tree2Unlocked && g.tree2Plot && now >= g.tree2Plot.readyAt) {
+      if (harvestGardenPlot('tree2')) count += 1;
     }
     return count > 0;
   }
@@ -2621,7 +2805,7 @@ window.Eldervale = window.Eldervale || {};
       const have = (state.bank && state.bank[c.reqItemId]) || 0;
       if (have < c.reqQty) {
         const it = DH.Data.ITEMS[c.reqItemId];
-        DH.UI.toast(`Need ${c.reqQty}× ${it ? it.name : c.reqItemId} in Stash (have ${have})!`, 'danger');
+        DH.UI.toast(`Need ${c.reqQty}× ${it ? it.name : c.reqItemId} in Strongbox (have ${have})!`, 'danger');
         return false;
       }
       DH.State.removeBankItem(c.reqItemId, c.reqQty);
@@ -2882,14 +3066,13 @@ window.Eldervale = window.Eldervale || {};
     const clearRatio = run.map.totalMonsters > 0 ? Math.min(1, run.kills / run.map.totalMonsters) : 1;
     const levelModPct = Math.round(clearRatio * bx.maxMonstersClearedPct);
 
-    const partyBonusPct = (run.partySize - 1) * 5;
     const deathPenaltyPct = -Math.min(bx.deathPenaltyMaxPct, run.deaths * bx.deathPenaltyPerDeathPct);
     const auraPct = state.rewards.eldervale_aura ? 10 : 0;
     const capePct = state.rewards.dg_cape ? 15 : 0;
 
     const afterSize = baseXp * (1 + sizeMultPct / 100);
     const afterComp = afterSize * (1 + compModPct / 100);
-    const modSum = 1 + (bonusRoomsPct + levelModPct + partyBonusPct + deathPenaltyPct + auraPct + capePct) / 100;
+    const modSum = 1 + (bonusRoomsPct + levelModPct + deathPenaltyPct + auraPct + capePct) / 100;
     const finalXp = Math.max(50, Math.round(afterComp * Math.max(0.25, modSum)));
     const tokens = Math.max(10, Math.round(finalXp * bx.tokenRatioOfXp));
 
@@ -2908,7 +3091,6 @@ window.Eldervale = window.Eldervale || {};
       kills: run.kills,
       totalMonsters: run.map.totalMonsters,
       levelModPct,
-      partyBonusPct,
       deaths: run.deaths,
       deathPenaltyPct,
       auraPct,
@@ -2963,7 +3145,7 @@ window.Eldervale = window.Eldervale || {};
     const state = DH.State.get();
     if (state.run && abandon && !state.run.summary) {
       const ex = extractRunToBank(state.run, false);
-      DH.UI.toast(`📦 Extracted ${ex.bankedCount} items & ${DH.UI.formatMoneyText(ex.goldGained)} to Stash!`, 'gold');
+      DH.UI.toast(`📦 Extracted ${ex.bankedCount} items & ${DH.UI.formatMoneyText(ex.goldGained)} to Strongbox!`, 'gold');
     }
     state.run = null;
     const theme = DH.Data.getThemeForFloor(state.setup.floor);
@@ -2991,63 +3173,81 @@ window.Eldervale = window.Eldervale || {};
 
   function grantTestStash() {
     const state = DH.State.get();
-    const kit = [
-      ['melee_wep_t1', 1],
-      ['ranged_wep_t1', 1],
-      ['magic_wep_t1', 1],
-      ['melee_arm_t1', 1],
-      ['ranged_arm_t1', 1],
-      ['magic_arm_t1', 1],
-      ['head_t1', 2],
-      ['legs_t1', 2],
-      ['shield_t1', 2],
-      ['gloves_t1', 2],
-      ['boots_t1', 2],
-      ['cape_t1', 2],
-      ['neck_t1', 2],
-      ['pickaxe_t1', 1],
-      ['hatchet_t1', 1],
-      ['rod_t1', 1],
-      ['sickle_t1', 1],
-      ['hammer_t1', 1],
-      ['knife_t1', 1],
-      ['pan_t1', 1],
-      ['ring_crit_t1', 1],
-      ['ring_wealth_t1', 1],
-      ['ring_gather_t1', 1],
-      ['ring_artisan_t1', 1],
-      ['ring_ward_t1', 1],
-      ['melee_1h_t1', 1],
-      ['ranged_1h_t1', 1],
-      ['ranged_head_t1', 1],
-      ['ranged_legs_t1', 1],
-      ['ranged_off_t1', 1],
-      ['magic_1h_t1', 1],
-      ['magic_head_t1', 1],
-      ['magic_legs_t1', 1],
-      ['magic_off_t1', 1],
-      ['ore_t1', 8],
-      ['log_t1', 8],
-      ['arrows_t1', 60],
-      ['runes_t1', 60],
-      ['law_rune', 25],
-      ['heal_pot_1', 10],
-      ['pot_mana', 5],
-      ['food_t1', 10],
-    ];
-    for (const [id, qty] of kit) {
-      DH.State.addBankItem(id, qty);
+
+    // 1. Currencies & Maxed Progression (unlocks all 8 tiers, 60 floors, C1-C6, Large 8x8)
+    state.gold += 500000;
+    state.tokens += 50000;
+    state.combat.xp = Math.max(state.combat.xp || 0, DH.Data.combatXpForLevel(80));
+    state.combat.statPoints = (state.combat.statPoints || 0) + 120;
+    state.skills.gathering.xp = Math.max(state.skills.gathering.xp || 0, DH.Data.xpForLevel(95));
+    state.skills.artisan.xp = Math.max(state.skills.artisan.xp || 0, DH.Data.xpForLevel(95));
+    state.skills.dungeoneering.xp = Math.max(state.skills.dungeoneering.xp || 0, DH.Data.xpForLevel(120));
+    state.highestFloorUnlocked = 60;
+    state.maxComplexityUnlocked = 6;
+    for (let f = 1; f <= 60; f++) state.completedFloors[f] = true;
+    state.teleportCharges = DH.State.getMaxTeleportCharges();
+
+    // 2. Unlock ALL Quartermaster Rewards, Pack Slots, Loadouts, Blessings & Relic Classes
+    if (Array.isArray(DH.Data.MARMAROS_REWARDS)) {
+      for (const r of DH.Data.MARMAROS_REWARDS) state.rewards[r.id] = true;
     }
-    // Also grant enough Expedition Tokens & Exp Lv.20? Let's unlock all 3 Loadout Presets or give tokens so they can buy/test all 3!
-    state.tokens += 5000;
-    state.rewards.loadout_slot_1 = true;
-    state.rewards.loadout_slot_2 = true;
-    state.rewards.loadout_slot_3 = true;
+    if (state.blessingTiers) {
+      for (const k of Object.keys(state.blessingTiers)) state.blessingTiers[k] = 5;
+    }
+    if (state.ringTiers) {
+      for (const k of Object.keys(state.ringTiers)) state.ringTiers[k] = 3;
+    }
+
+    // 3. Unlock Full Basecamp Garden + Max Stations + Compost
+    const g = ensureGardenState();
+    g.unlockedPlots = DH.State.getMaxFarmPlots ? DH.State.getMaxFarmPlots() : 8;
+    g.treeUnlocked = true;
+    g.tree2Unlocked = true;
+    g.wellTier = 3;
+    g.scarecrowTier = 3;
+    g.compost = { compost_1: 20, compost_2: 20, compost_3: 20 };
+
+    // 4. Guild Rank 6 (3 Active Contract Slots + 30% Elite 2x)
+    const board = ensureContractsState();
+    board.completedCount = Math.max(board.completedCount || 0, 75);
+    board.available = [];
+    fillAvailableOrders(board, 6);
+
+    // 5. Grant T1, T4, T8 Gear, Tools, Rings, Seeds, Mats, Potions, Meals & Ammo
+    const kit = [
+      ['law_rune', 50], ['soul_heart', 10], ['empty_vial', 50], ['gem_shard', 40], ['rune_essence', 60],
+      ['frost_shard', 15], ['dungeon_core', 15], ['occult_essence', 15], ['warped_crystal', 15],
+      ['heal_pot_1', 15], ['heal_pot_2', 15], ['heal_pot_t3', 15], ['heal_pot_3', 15], ['heal_pot_t5', 15], ['heal_pot_4', 15], ['heal_pot_t7', 15], ['heal_pot_t8', 15],
+      ['pot_mana', 15], ['pot_mana_2', 15], ['pot_mana_3', 15], ['pot_mana_4', 15], ['pot_combat', 10], ['pot_gatherer', 10], ['pot_artisan', 10], ['pot_rejuv', 10],
+      ['ring_crit_t3', 1], ['ring_wealth_t3', 1], ['ring_gather_t3', 1], ['ring_artisan_t3', 1], ['ring_ward_t3', 1],
+    ];
+    for (const t of [1, 4, 8]) {
+      kit.push(
+        [`melee_wep_t${t}`, 1], [`ranged_wep_t${t}`, 1], [`magic_wep_t${t}`, 1],
+        [`melee_1h_t${t}`, 1], [`ranged_1h_t${t}`, 1], [`magic_1h_t${t}`, 1],
+        [`melee_arm_t${t}`, 1], [`ranged_arm_t${t}`, 1], [`magic_arm_t${t}`, 1],
+        [`head_t${t}`, 1], [`legs_t${t}`, 1], [`shield_t${t}`, 1],
+        [`gloves_t${t}`, 1], [`ranged_gloves_t${t}`, 1], [`magic_gloves_t${t}`, 1],
+        [`boots_t${t}`, 1], [`ranged_boots_t${t}`, 1], [`magic_boots_t${t}`, 1],
+        [`melee_cape_t${t}`, 1], [`ranged_cape_t${t}`, 1], [`cape_t${t}`, 1], [`neck_t${t}`, 1],
+        [`melee_neck_t${t}`, 1], [`ranged_neck_t${t}`, 1], [`magic_neck_t${t}`, 1],
+        [`melee_ring_t${t}`, 1], [`ranged_ring_t${t}`, 1], [`magic_ring_t${t}`, 1], [`special_ring_t${t}`, 1],
+        [`pickaxe_t${t}`, 1], [`hatchet_t${t}`, 1], [`rod_t${t}`, 1], [`sickle_t${t}`, 1],
+        [`hammer_t${t}`, 1], [`knife_t${t}`, 1], [`pan_t${t}`, 1],
+        [`ore_t${t}`, 25], [`log_t${t}`, 25], [`herb_t${t}`, 20], [`crop_t${t}`, 20],
+        [`raw_fish_t${t}`, 15], [`food_t${t}`, 15], [`meal_t${t}`, 15],
+        [`seed_crop_t${t}`, 10], [`seed_herb_t${t}`, 10], [`seed_tree_t${t}`, 10],
+        [`arrows_t${t}`, 150], [`runes_t${t}`, 150]
+      );
+    }
+    for (const [id, qty] of kit) {
+      if (DH.Data.ITEMS[id]) DH.State.addBankItem(id, qty);
+    }
     if (state.activeLoadoutIndex === null) {
       state.activeLoadoutIndex = 0;
       syncActiveLoadoutPreset();
     }
-    DH.UI.toast('🧪 Test Kit added to Stash (Melee/Ranged/Magic full 11-slot gear + all 3 Loadouts unlocked + 5,000 Tokens)!', 'gold');
+    DH.UI.toast('🧪 Full Test Kit unlocked! All 60 floors, C1-C6, Lv.95 skills, Garden, Guild Rank 6 & T1/T4/T8 gear!', 'gold');
     DH.State.save();
   }
 
@@ -3072,6 +3272,22 @@ window.Eldervale = window.Eldervale || {};
     }
     DH.UI.toast(`🏆 Unlocked ${def.name} from Quartermaster Orin!`, 'gold');
     DH.State.save();
+  }
+
+  function buyQuartermasterSupply(itemId, qty = 1) {
+    const state = DH.State.get();
+    if (itemId !== 'soul_heart') return false;
+    const count = Math.max(1, Number(qty) || 1);
+    const tokenCost = count === 3 ? 6800 : 2500 * count;
+    if (state.tokens < tokenCost) {
+      DH.UI.toast(`Need ${tokenCost.toLocaleString()} Tokens!`, 'danger');
+      return false;
+    }
+    state.tokens -= tokenCost;
+    DH.State.addBankItem('soul_heart', count);
+    DH.UI.toast(`💜 Bought ${count}× Soul Heart for ${tokenCost.toLocaleString()} Tokens!`, 'gold');
+    DH.State.save();
+    return true;
   }
 
   DH.Dungeon = {
@@ -3154,6 +3370,7 @@ window.Eldervale = window.Eldervale || {};
     exitToTown,
     upgradeRingClass,
     buyMarmarosReward,
+    buyQuartermasterSupply,
     grantTestStash,
   };
 })(window.Eldervale);
