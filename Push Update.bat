@@ -1,6 +1,5 @@
 @echo off
-for /f "tokens=2 delims==" %%I in ('wmic os get localdatetime /value') do set datetime=%%I
-set timestamp=%datetime:~0,4%-%datetime:~4,2%-%datetime:~6,2% %datetime:~8,2%:%datetime:~10,2%
+for /f "delims=" %%I in ('powershell -command "Get-Date -Format 'yyyy-MM-dd HH:mm'"') do set timestamp=%%I
 
 git add .
 git commit -m "Update %timestamp%"
