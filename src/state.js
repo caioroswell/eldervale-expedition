@@ -7,9 +7,16 @@ window.Eldervale = window.Eldervale || {};
 (function (DH) {
   const SAVE_KEY = 'eldervale_expedition_save_v3';
   const LEGACY_SAVE_KEY = ['daemon', 'heim_delve_save_v2'].join('');
+  const HISTORY_KEY = 'eldervale_save_history_v1';
+  const IDB_HISTORY_KEY = 'eldervale_save_history_v1';
+  const MAX_HISTORY_SLOTS = 12;
   const IDB_NAME = 'eldervale_backup_db';
   const IDB_STORE = 'saves';
   let needsIdbRecovery = false;
+  let idbRecoveryPending = false;
+  let lastSavedTs = 0;
+  let lastAutoSnapshotAt = 0;
+  let lastSnapshotSig = '';
 
   function openBackupDb() {
     return new Promise((resolve, reject) => {
@@ -42,6 +49,24 @@ window.Eldervale = window.Eldervale || {};
     })).catch(() => null);
   }
 
+  function idbMirrorHistory(list) {
+    openBackupDb().then((db) => {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(list, IDB_HISTORY_KEY);
+      tx.oncomplete = () => db.close();
+      tx.onerror = () => db.close();
+    }).catch(() => {});
+  }
+
+  function idbReadHistory() {
+    return openBackupDb().then((db) => new Promise((resolve) => {
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const req = tx.objectStore(IDB_STORE).get(IDB_HISTORY_KEY);
+      req.onsuccess = () => { db.close(); resolve(Array.isArray(req.result) ? req.result : []); };
+      req.onerror = () => { db.close(); resolve([]); };
+    })).catch(() => []);
+  }
+
   function idbClearBackup() {
     openBackupDb().then((db) => {
       const tx = db.transaction(IDB_STORE, 'readwrite');
@@ -49,6 +74,143 @@ window.Eldervale = window.Eldervale || {};
       tx.oncomplete = () => db.close();
       tx.onerror = () => db.close();
     }).catch(() => {});
+  }
+
+  function isFreshUntouched(obj) {
+    if (!obj || typeof obj !== 'object') return true;
+    const hasHero = !!(obj.hero && obj.hero.created);
+    const xp = (obj.combat && obj.combat.xp) || 0;
+    const cleared = (obj.records && obj.records.floorsCleared) || 0;
+    return !hasHero && xp === 0 && cleared === 0;
+  }
+
+  function getProgressScore(obj) {
+    if (!obj || typeof obj !== 'object') return 0;
+    const xp = (obj.combat && obj.combat.xp) || 0;
+    const cleared = (obj.records && obj.records.floorsCleared) || 0;
+    const highest = obj.highestFloorUnlocked || 1;
+    const heroFlag = (obj.hero && obj.hero.created) ? 10 : 0;
+    return xp + cleared * 100000 + highest * 50000 + heroFlag;
+  }
+
+  function readLocalHistory() {
+    try {
+      const raw = localStorage.getItem(HISTORY_KEY);
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr.filter((e) => e && e.id && e.raw) : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  let cachedHistory = [];
+
+  function writeHistory(list) {
+    const clean = (Array.isArray(list) ? list : [])
+      .filter((e) => e && e.id && e.raw)
+      .sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0))
+      .slice(0, MAX_HISTORY_SLOTS);
+    cachedHistory = clean;
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(clean));
+    } catch (err) {
+      // Keep IndexedDB history intact even if localStorage hits mobile quota
+      try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(clean.slice(0, 4)));
+      } catch (_) {}
+      console.warn('History localStorage trimmed:', err);
+    }
+    idbMirrorHistory(clean);
+    return clean;
+  }
+
+  function getSnapshotSig(obj) {
+    if (!obj || typeof obj !== 'object') return '';
+    const xp = (obj.combat && obj.combat.xp) || 0;
+    const cleared = (obj.records && obj.records.floorsCleared) || 0;
+    const highest = obj.highestFloorUnlocked || 1;
+    const gold = obj.gold || 0;
+    const tokens = obj.tokens || 0;
+    const name = (obj.hero && obj.hero.name) || '';
+    const bankCount = obj.bank ? Object.keys(obj.bank).length : 0;
+    return `${xp}|${cleared}|${highest}|${gold}|${tokens}|${name}|${bankCount}`;
+  }
+
+  function recordSaveSnapshot(reason = 'Auto Checkpoint', force = false) {
+    if (!hasLoaded || !state) return null;
+    if (!force && isFreshUntouched(state)) return null;
+    const sig = getSnapshotSig(state);
+    if (!force && sig === lastSnapshotSig) return null;
+    const now = Date.now();
+    const entry = {
+      id: `${now}_${Math.random().toString(36).slice(2, 7)}`,
+      savedAt: now,
+      reason: String(reason || 'Auto Checkpoint'),
+      heroName: (state.hero && state.hero.name) || 'Adventurer',
+      combatLvl: DH.Data.combatLevelForXp((state.combat && state.combat.xp) || 0),
+      highestFloor: state.highestFloorUnlocked || 1,
+      floorsCleared: (state.records && state.records.floorsCleared) || 0,
+      gold: Number.isFinite(state.gold) ? state.gold : 0,
+      raw: JSON.stringify(state),
+    };
+    const localList = readLocalHistory();
+    const base = localList.length >= cachedHistory.length ? localList : cachedHistory;
+    writeHistory([entry, ...base.filter((e) => e.id !== entry.id)]);
+    lastAutoSnapshotAt = now;
+    lastSnapshotSig = sig;
+    return entry;
+  }
+
+  function getSaveHistory() {
+    const localList = readLocalHistory();
+    if (localList.length === 0 && cachedHistory.length > 0) return cachedHistory.slice();
+    const map = new Map();
+    for (const e of [...localList, ...cachedHistory]) {
+      if (e && e.id && e.raw && !map.has(e.id)) map.set(e.id, e);
+    }
+    return Array.from(map.values())
+      .sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0))
+      .slice(0, MAX_HISTORY_SLOTS);
+  }
+
+  function exportSnapshotBase64(snapshotId) {
+    const entry = getSaveHistory().find((e) => e.id === snapshotId);
+    if (!entry || !entry.raw) throw new Error('Snapshot not found.');
+    return btoa(unescape(encodeURIComponent(entry.raw)));
+  }
+
+  function restoreSnapshot(snapshotId) {
+    const entry = getSaveHistory().find((e) => e.id === snapshotId);
+    if (!entry || !entry.raw) throw new Error('Snapshot not found.');
+    const parsed = JSON.parse(entry.raw);
+    if (!parsed || typeof parsed !== 'object' || !parsed.skills || !parsed.combat) {
+      throw new Error('Snapshot data is invalid or corrupted.');
+    }
+    if (!isFreshUntouched(state)) {
+      recordSaveSnapshot('Pre-Restore Backup', true);
+    }
+    if (!applyParsedSave(parsed, false)) {
+      throw new Error('Failed to load snapshot.');
+    }
+    save({ force: true });
+    return entry;
+  }
+
+  function syncFromStorageEvent(newRaw) {
+    if (!newRaw || typeof newRaw !== 'string') return false;
+    try {
+      const parsed = JSON.parse(newRaw);
+      if (!parsed || typeof parsed !== 'object' || !parsed.skills || !parsed.combat) return false;
+      const incomingTs = Number(parsed.lastSavedAt) || 0;
+      if (incomingTs <= lastSavedTs + 500) return false;
+      if (isFreshUntouched(parsed) && !isFreshUntouched(state)) return false;
+      if (!applyParsedSave(parsed, false)) return false;
+      lastSavedTs = incomingTs;
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
   const STAT_POINTS_PER_COMBAT_LEVEL = DH.Balance.economy.statPointsPerCombatLevel;
 
@@ -954,15 +1116,44 @@ window.Eldervale = window.Eldervale || {};
 
   let hasLoaded = false;
 
-  function save() {
+  function save(opts = {}) {
     if (!hasLoaded || !state) return;
+    if (idbRecoveryPending && !opts.force) return;
     try {
+      if (!opts.force) {
+        try {
+          const existingRaw = localStorage.getItem(SAVE_KEY);
+          if (existingRaw) {
+            const existing = JSON.parse(existingRaw);
+            if (existing && typeof existing === 'object' && existing.skills && !isFreshUntouched(existing)) {
+              if (isFreshUntouched(state)) {
+                console.warn('Blocked overwrite of existing save by fresh empty state.');
+                return;
+              }
+              const existingTs = Number(existing.lastSavedAt) || 0;
+              if (existingTs > lastSavedTs + 1500) {
+                if (applyParsedSave(existing, false)) {
+                  lastSavedTs = existingTs;
+                  if (DH.UI && DH.UI.toast) DH.UI.toast('🔄 Synced newer save from another tab', 'info');
+                  if (DH.UI && DH.UI.render) DH.UI.render();
+                }
+                return;
+              }
+            }
+          }
+        } catch (_) {}
+      }
       if (!Number.isFinite(state.gold)) state.gold = 0;
       if (!Number.isFinite(state.tokens)) state.tokens = 0;
-      state.lastSavedAt = Date.now();
+      const now = Date.now();
+      state.lastSavedAt = now;
+      lastSavedTs = now;
       const rawJson = JSON.stringify(state);
       localStorage.setItem(SAVE_KEY, rawJson);
-      idbMirrorSave(rawJson, state.lastSavedAt);
+      idbMirrorSave(rawJson, now);
+      if (!isFreshUntouched(state) && now - lastAutoSnapshotAt >= 300000) {
+        recordSaveSnapshot('Auto Checkpoint', false);
+      }
     } catch (err) {
       console.warn('Save failed:', err);
     }
@@ -1120,6 +1311,7 @@ window.Eldervale = window.Eldervale || {};
   function load() {
     hasLoaded = true;
     needsIdbRecovery = false;
+    idbRecoveryPending = false;
     try {
       let raw = localStorage.getItem(SAVE_KEY);
       let fromLegacy = false;
@@ -1129,33 +1321,86 @@ window.Eldervale = window.Eldervale || {};
       }
       if (!raw) {
         needsIdbRecovery = true;
+        idbRecoveryPending = true;
         return;
       }
       const parsed = JSON.parse(raw);
       if (!applyParsedSave(parsed, fromLegacy)) {
         needsIdbRecovery = true;
+        idbRecoveryPending = true;
+        return;
       }
+      lastSavedTs = Number(state.lastSavedAt) || Date.now();
+      lastSnapshotSig = getSnapshotSig(state);
     } catch (err) {
       console.warn('Load failed, checking backup:', err);
       needsIdbRecovery = true;
+      idbRecoveryPending = true;
     }
   }
 
   function restoreFromIndexedDb() {
-    if (!needsIdbRecovery) return Promise.resolve(false);
-    return idbReadBackup().then((rec) => {
-      if (!rec || !rec.raw) return false;
-      try {
-        const parsed = JSON.parse(rec.raw);
-        if (!parsed || typeof parsed !== 'object' || !parsed.skills) return false;
-        if (!applyParsedSave(parsed, false)) return false;
-        needsIdbRecovery = false;
-        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
-        return true;
-      } catch (err) {
-        console.warn('IndexedDB restore failed:', err);
+    return Promise.all([idbReadBackup(), idbReadHistory()]).then(([rec, idbHist]) => {
+      // Merge IndexedDB & localStorage histories safely so neither side loses snapshots
+      const localHist = readLocalHistory();
+      const map = new Map();
+      for (const e of [...(Array.isArray(idbHist) ? idbHist : []), ...localHist]) {
+        if (e && e.id && e.raw && !map.has(e.id)) map.set(e.id, e);
+      }
+      const merged = Array.from(map.values())
+        .sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0))
+        .slice(0, MAX_HISTORY_SLOTS);
+      if (merged.length > 0) writeHistory(merged);
+
+      if (!needsIdbRecovery) {
+        idbRecoveryPending = false;
         return false;
       }
+
+      const candidates = [];
+      if (rec && rec.raw) {
+        try {
+          const p = JSON.parse(rec.raw);
+          if (p && typeof p === 'object' && p.skills) {
+            candidates.push({ parsed: p, savedAt: Number(rec.savedAt) || Number(p.lastSavedAt) || 0 });
+          }
+        } catch (_) {}
+      }
+      for (const h of merged) {
+        try {
+          const p = JSON.parse(h.raw);
+          if (p && typeof p === 'object' && p.skills) {
+            candidates.push({ parsed: p, savedAt: Number(h.savedAt) || Number(p.lastSavedAt) || 0 });
+          }
+        } catch (_) {}
+      }
+
+      if (candidates.length === 0) {
+        idbRecoveryPending = false;
+        return false;
+      }
+
+      candidates.sort((a, b) => {
+        const diff = getProgressScore(b.parsed) - getProgressScore(a.parsed);
+        return diff !== 0 ? diff : b.savedAt - a.savedAt;
+      });
+      const best = candidates[0];
+      const ok = applyParsedSave(best.parsed, false);
+      if (ok) {
+        needsIdbRecovery = false;
+        idbRecoveryPending = false;
+        const now = Number(best.parsed.lastSavedAt) || best.savedAt || Date.now();
+        state.lastSavedAt = now;
+        lastSavedTs = now;
+        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+        return true;
+      }
+      idbRecoveryPending = false;
+      return false;
+    }).catch((err) => {
+      console.warn('IndexedDB restore failed:', err);
+      idbRecoveryPending = false;
+      return false;
     });
   }
 
@@ -1209,12 +1454,18 @@ window.Eldervale = window.Eldervale || {};
   }
 
   function hardReset() {
+    if (hasLoaded && state && !isFreshUntouched(state)) {
+      recordSaveSnapshot('Pre-Reset Backup', true);
+    }
     localStorage.removeItem(SAVE_KEY);
     idbClearBackup();
     state = createInitialState();
     hasLoaded = true;
     needsIdbRecovery = false;
-    save();
+    idbRecoveryPending = false;
+    lastSavedTs = 0;
+    lastSnapshotSig = '';
+    save({ force: true });
   }
 
   function exportSave() {
@@ -1243,9 +1494,14 @@ window.Eldervale = window.Eldervale || {};
     const preview = previewImportSave(code);
     const json = decodeURIComponent(escape(atob(preview.code)));
     const parsed = JSON.parse(json);
+    if (hasLoaded && state && !isFreshUntouched(state)) {
+      recordSaveSnapshot('Pre-Import Backup', true);
+    }
     localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
     idbMirrorSave(JSON.stringify(parsed), parsed.lastSavedAt || Date.now());
     load();
+    save({ force: true });
+    recordSaveSnapshot('Imported Save', true);
     return preview;
   }
 
@@ -1335,6 +1591,11 @@ window.Eldervale = window.Eldervale || {};
     save,
     load,
     restoreFromIndexedDb,
+    recordSaveSnapshot,
+    getSaveHistory,
+    restoreSnapshot,
+    exportSnapshotBase64,
+    syncFromStorageEvent,
     createHero,
     updateHeroProfile,
     hardReset,

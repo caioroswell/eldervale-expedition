@@ -63,6 +63,20 @@
         DH.UI.toast('💾 Save restored from local backup', 'gold');
       }
     });
+    window.addEventListener('storage', (e) => {
+      if (e.key === 'eldervale_expedition_save_v3' && e.newValue && DH.State.syncFromStorageEvent) {
+        if (DH.State.syncFromStorageEvent(e.newValue)) {
+          DH.UI.render();
+          DH.UI.toast('🔄 Synced save from another tab', 'info');
+        }
+      }
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') DH.State.save();
+    });
+    window.addEventListener('pagehide', () => {
+      DH.State.save();
+    });
     lastFrame = performance.now();
     requestAnimationFrame(loop);
   });

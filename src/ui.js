@@ -69,15 +69,23 @@ window.Eldervale = window.Eldervale || {};
       render();
       return;
     }
+    const bagSortSel = e.target.closest('select[data-action="set-bag-sort"]');
+    if (bagSortSel) {
+      state.ui.bagSort = bagSortSel.value || 'upgrades';
+      render();
+      return;
+    }
   }
 
   function handleRangeInput(e) {
-    if (e.target && e.target.id === 'stash-search-input') {
+    if (e.target && (e.target.id === 'stash-search-input' || e.target.id === 'bag-search-input')) {
       const state = DH.State.get();
+      const inputId = e.target.id;
       const pos = e.target.selectionStart || e.target.value.length;
-      state.ui.stashSearch = e.target.value;
+      if (inputId === 'stash-search-input') state.ui.stashSearch = e.target.value;
+      else state.ui.bagSearch = e.target.value;
       render();
-      const next = document.getElementById('stash-search-input');
+      const next = document.getElementById(inputId);
       if (next) {
         next.focus();
         try { next.setSelectionRange(pos, pos); } catch (_) {}
@@ -1804,6 +1812,28 @@ window.Eldervale = window.Eldervale || {};
     `;
   }
 
+  function isGearUpgrade(itemId, eq, toolbelt) {
+    const it = DH.Data.ITEMS[itemId];
+    if (!it) return false;
+    if (it.toolType) {
+      const curId = toolbelt && toolbelt[it.toolType];
+      const curTier = (curId && DH.Data.ITEMS[curId] && DH.Data.ITEMS[curId].tier) || 0;
+      return (it.tier || 0) > curTier;
+    }
+    if (it.slot && it.slot !== 'ammo') {
+      const score = (id) => {
+        if (!id || !DH.Data.ITEMS[id]) return 0;
+        const es = DH.Combat.getItemEffectiveStats(id);
+        const sb = DH.Data.ITEMS[id].statBonus || {};
+        const sbSum = Object.values(sb).reduce((acc, v) => acc + (Number(v) || 0), 0);
+        return (es.power || 0) + (es.armour || 0) + (es.hpBonus || 0) * 0.25 + sbSum * 2;
+      };
+      const curId = eq && eq[it.slot];
+      return score(itemId) > score(curId);
+    }
+    return false;
+  }
+
   function renderTagFilterStrip(itemIds, activeFilter, actionName, customGroups) {
     const groups = customGroups || DH.Data.ITEM_FILTER_GROUPS;
     const pills = groups.map((g) => {
@@ -2431,28 +2461,6 @@ window.Eldervale = window.Eldervale || {};
       }
     }
     const packHtml = packSlotRows.join('');
-
-    const isGearUpgrade = (itemId, eq, toolbelt) => {
-      const it = DH.Data.ITEMS[itemId];
-      if (!it) return false;
-      if (it.toolType) {
-        const curId = toolbelt && toolbelt[it.toolType];
-        const curTier = (curId && DH.Data.ITEMS[curId] && DH.Data.ITEMS[curId].tier) || 0;
-        return (it.tier || 0) > curTier;
-      }
-      if (it.slot && it.slot !== 'ammo') {
-        const score = (id) => {
-          if (!id || !DH.Data.ITEMS[id]) return 0;
-          const es = DH.Combat.getItemEffectiveStats(id);
-          const sb = DH.Data.ITEMS[id].statBonus || {};
-          const sbSum = Object.values(sb).reduce((acc, v) => acc + (Number(v) || 0), 0);
-          return (es.power || 0) + (es.armour || 0) + (es.hpBonus || 0) * 0.25 + sbSum * 2;
-        };
-        const curId = eq && eq[it.slot];
-        return score(itemId) > score(curId);
-      }
-      return false;
-    };
 
     const getVisibleBankIds = () => {
       const allIds = Object.keys(state.bank).filter((id) => state.bank[id] > 0 && DH.Data.ITEMS[id]);
@@ -4605,11 +4613,83 @@ window.Eldervale = window.Eldervale || {};
   function renderRunBagTab(run) {
     const state = DH.State.get();
     const pStats = DH.Combat.getPlayerStats(run);
+    const combatLvl = DH.State.getCombatLevel();
+    const gatherLvl = DH.State.getSkillLevel('gathering');
+    const artLvl = DH.State.getSkillLevel('artisan');
+    const wepNow = run.equipment && run.equipment.weapon ? DH.Data.ITEMS[run.equipment.weapon] : null;
+    const activeStyle = wepNow ? wepNow.style : 'melee';
+    const SLOT_ORDER = { weapon: 1, shield: 2, head: 3, body: 4, legs: 5, gloves: 6, boots: 7, cape: 8, neck: 9, ring: 10, ammo: 11 };
 
     const allBagIds = Object.keys(run.bag).filter((id) => run.bag[id] > 0 && DH.Data.ITEMS[id]);
     const bagFilter = state.ui.bagFilter || 'all';
-    const bagIds = bagFilter === 'all' ? allBagIds : allBagIds.filter((id) => DH.Data.hasTag(id, bagFilter));
+    const bagGearStyle = state.ui.bagGearStyle || 'all';
+    const bagSort = state.ui.bagSort || 'upgrades';
+    const bagSearch = state.ui.bagSearch || '';
+    const q = bagSearch.trim().toLowerCase();
+
+    let bagIds = bagFilter === 'all' ? allBagIds : allBagIds.filter((id) => DH.Data.hasTag(id, bagFilter));
+    if (bagFilter === 'equipment' && bagGearStyle !== 'all') {
+      bagIds = bagIds.filter((id) => DH.Data.hasTag(id, bagGearStyle));
+    }
+    if (q) {
+      bagIds = bagIds.filter((id) => (DH.Data.ITEMS[id].name || '').toLowerCase().includes(q));
+    }
+    bagIds = bagIds.slice().sort((a, b) => {
+      const ia = DH.Data.ITEMS[a];
+      const ib = DH.Data.ITEMS[b];
+      if (bagSort === 'upgrades') {
+        const ua = isGearUpgrade(a, run.equipment, state.toolbelt) ? 1 : 0;
+        const ub = isGearUpgrade(b, run.equipment, state.toolbelt) ? 1 : 0;
+        if (ub !== ua) return ub - ua;
+        return (ib.tier || 0) - (ia.tier || 0) || (ia.name || '').localeCompare(ib.name || '');
+      }
+      if (bagSort === 'name') return (ia.name || '').localeCompare(ib.name || '');
+      if (bagSort === 'qty') return (run.bag[b] || 0) - (run.bag[a] || 0) || (ia.name || '').localeCompare(ib.name || '');
+      if (bagSort === 'slot') {
+        const sa = ia.slot ? (SLOT_ORDER[ia.slot] || 20) : (ia.toolType ? 25 : 40);
+        const sb = ib.slot ? (SLOT_ORDER[ib.slot] || 20) : (ib.toolType ? 25 : 40);
+        return sa - sb || (ib.tier || 0) - (ia.tier || 0) || (ia.name || '').localeCompare(ib.name || '');
+      }
+      return (ib.tier || 0) - (ia.tier || 0) || (ia.name || '').localeCompare(ib.name || '');
+    });
+
+    const isEligibleRunUpgrade = (id) => {
+      const it = DH.Data.ITEMS[id];
+      if (!it || !isGearUpgrade(id, run.equipment, state.toolbelt)) return false;
+      if (it.toolType) {
+        const ts = DH.State.getToolEffectiveStats(id);
+        return (ts.kind === 'artisan' ? artLvl : gatherLvl) >= (it.req || 1);
+      }
+      if (it.slot && it.slot !== 'ammo') {
+        if (combatLvl < (it.req || 1)) return false;
+        const isNeutral = !it.style || it.style === 'neutral' || it.style === 'all';
+        return isNeutral || it.style === activeStyle || DH.Data.hasTag(id, activeStyle);
+      }
+      return false;
+    };
+    const runUpgradeIds = allBagIds.filter(isEligibleRunUpgrade);
+
     const bagFilterBar = allBagIds.length > 0 ? renderTagFilterStrip(allBagIds, bagFilter, 'set-bag-filter') : '';
+    const bagGearSubBar = bagFilter === 'equipment'
+      ? `<div class="stash-subfilter-strip">${[
+          { id: 'all', label: 'All Gear', icon: '📦' },
+          { id: 'melee', label: 'Melee', icon: '⚔️' },
+          { id: 'ranged', label: 'Ranged', icon: '🏹' },
+          { id: 'magic', label: 'Magic', icon: '🪄' },
+        ].map((s) => `<button class="filter-pill ${bagGearStyle === s.id ? 'active' : ''}" data-action="set-bag-gear-style" data-style="${s.id}">${s.icon} ${s.label}</button>`).join('')}</div>`
+      : '';
+    const bagToolbarHtml = allBagIds.length > 0
+      ? `<div class="stash-toolbar">
+          <input id="bag-search-input" class="stash-search-input" type="search" value="${esc(bagSearch)}" placeholder="Search pack…" aria-label="Search Dungeon Pack" autocomplete="off" />
+          <select class="stash-sort-select" data-action="set-bag-sort" aria-label="Sort Dungeon Pack">
+            <option value="upgrades" ${bagSort === 'upgrades' ? 'selected' : ''}>Upgrades ↑</option>
+            <option value="tier" ${bagSort === 'tier' ? 'selected' : ''}>Tier ↓</option>
+            <option value="slot" ${bagSort === 'slot' ? 'selected' : ''}>Slot</option>
+            <option value="name" ${bagSort === 'name' ? 'selected' : ''}>Name A–Z</option>
+            <option value="qty" ${bagSort === 'qty' ? 'selected' : ''}>Qty ↓</option>
+          </select>
+        </div>`
+      : '';
 
     const selBagId = (state.ui.selectedBagId && bagIds.includes(state.ui.selectedBagId))
       ? state.ui.selectedBagId
@@ -4621,20 +4701,22 @@ window.Eldervale = window.Eldervale || {};
       const it = DH.Data.ITEMS[selBagId];
       const qty = run.bag[selBagId] || 0;
       const mw = !!state.masterwork[selBagId];
+      const locked = DH.State.isItemLocked(selBagId);
       const actions = [];
       if (it.toolType) actions.push(`<button class="btn btn-xs btn-success" data-action="run-equip-tool" data-id="${selBagId}">🧰 Toolbelt</button>`);
       if (it.slot) actions.push(`<button class="btn btn-xs btn-primary" data-action="equip-item" data-id="${selBagId}">${it.slot === 'ammo' ? '➶ Set Ammo' : '🛡️ Equip'}</button>`);
       if (it.category === 'food') actions.push(`<button class="btn btn-xs btn-success" data-action="eat-item" data-id="${selBagId}">🍖 Eat</button>`);
       if (it.category === 'potion') actions.push(`<button class="btn btn-xs btn-success" data-action="drink-item" data-id="${selBagId}">🧪 Drink</button>`);
-      if (canPeddlerSell) actions.push(`<button class="btn btn-xs btn-gold" data-action="smuggler-sell" data-id="${selBagId}">💰 Sell</button>`);
+      actions.push(`<button class="btn btn-xs ${locked ? 'btn-gold' : ''}" data-action="stash-toggle-lock" data-id="${selBagId}">${locked ? '🔓 Unlock' : '🔒 Lock'}</button>`);
+      if (canPeddlerSell) actions.push(`<button class="btn btn-xs btn-gold" data-action="smuggler-sell" data-id="${selBagId}" ${locked ? 'disabled' : ''}>💰 Sell</button>`);
 
       const bagCompareHtml = renderItemCompareGrid(selBagId, run.equipment, state.toolbelt);
       bagInspectHtml = `
-        <div class="inline-inspect-bar">
+        <div class="inline-inspect-bar" style="margin-bottom:10px">
           <div class="stash-info-top" style="margin-bottom:${(actions.length > 0 || bagCompareHtml) ? '6px' : '0'}">
             <div class="stash-info-ic">${itemIcon(selBagId)}</div>
             <div style="min-width:0;flex:1">
-              <div class="item-title">${mw ? '★ ' : ''}${it.name}${qty > 1 ? ` <span class="badge">×${qty}</span>` : ''}</div>
+              <div class="item-title">${mw ? '★ ' : ''}${it.name}${qty > 1 ? ` <span class="badge">×${qty}</span>` : ''}${locked ? ' <span class="badge">🔒 Locked</span>' : ''}</div>
               <div class="item-meta">${it.guide || ''}</div>
             </div>
           </div>
@@ -4650,10 +4732,14 @@ window.Eldervale = window.Eldervale || {};
           const qty = run.bag[id];
           const mw = !!state.masterwork[id];
           const isSel = id === selBagId;
+          const isLocked = DH.State.isItemLocked(id);
+          const isUpg = isGearUpgrade(id, run.equipment, state.toolbelt);
           const topBadge = mw ? '★' : (it.tier ? `T${it.tier}` : '');
           return `
             <button class="stash-tile ${isSel ? 'selected' : ''} ${mw ? 'is-mw' : ''}" data-action="select-bag-item" data-id="${id}" title="${esc(it.name)} (×${qty})">
+              ${isLocked ? `<span class="stash-tile-lock" title="Locked">🔒</span>` : ''}
               ${topBadge ? `<span class="stash-tile-tier ${mw ? 'mw' : ''}">${topBadge}</span>` : ''}
+              ${isUpg ? `<span class="stash-tile-upg" title="Upgrade over equipped">↑</span>` : ''}
               <span class="stash-tile-ic">${itemIcon(id)}</span>
               <span class="stash-tile-qty">${qty > 999 ? Math.floor(qty / 1000) + 'k' : qty}</span>
             </button>
@@ -4704,9 +4790,16 @@ window.Eldervale = window.Eldervale || {};
         </div>
         <div class="split-right">
           <div class="card">
-            <div class="card-header"><div class="card-title">🎒 Dungeon Pack (${bagIds.length}/${allBagIds.length})</div><span class="card-sub">Tap tile to use</span></div>
-            ${bagInspectHtml}
+            <div class="card-header">
+              <div class="card-title">🎒 Dungeon Pack (${bagIds.length}/${allBagIds.length})</div>
+              ${runUpgradeIds.length > 0
+                ? `<button type="button" class="btn btn-xs btn-success" data-action="run-equip-upgrades">⚡ Equip Upgrades (${runUpgradeIds.length})</button>`
+                : `<span class="card-sub">Tap tile to use</span>`}
+            </div>
             ${bagFilterBar}
+            ${bagGearSubBar}
+            ${bagToolbarHtml}
+            ${bagInspectHtml}
             ${bagGridHtml}
           </div>
         </div>
@@ -4979,16 +5072,51 @@ window.Eldervale = window.Eldervale || {};
             <div class="card-title">💾 Save & Data</div>
             <span class="card-sub">${state.lastSavedAt ? `Last saved: ${new Date(state.lastSavedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : 'Not saved yet'}</span>
           </div>
-          <div class="seg-row">
+          <div class="seg-row" style="margin-bottom:6px">
             <button class="btn btn-xs" data-action="export-save">📋 Copy Save</button>
             <button class="btn btn-xs" data-action="import-save">📥 Import Save</button>
+            <button class="btn btn-xs btn-gold" data-action="save-checkpoint">💾 Checkpoint</button>
+            <button class="btn btn-xs btn-primary" data-action="open-save-history">📜 History (${DH.State.getSaveHistory ? DH.State.getSaveHistory().length : 0})</button>
+          </div>
+          <div class="seg-row" style="margin-bottom:6px">
             <button class="btn btn-xs" data-action="reset-guides">❓ Guides</button>
             <button class="btn btn-xs btn-gold" data-action="grant-test-kit">🧪 Test Kit</button>
             <button class="btn btn-xs btn-danger" data-action="hard-reset">🗑️ Reset</button>
           </div>
+          <div class="card-sub" style="font-size:10.5px;line-height:1.35">Switching between Safari/Web and a Home Screen App? Copy your Save String first — mobile browsers can separate Web vs. App storage.</div>
         </div>
       ` : ''}
     `;
+  }
+
+  function openSaveHistorySheet() {
+    const history = DH.State.getSaveHistory ? DH.State.getSaveHistory() : [];
+    const rows = history.length > 0
+      ? history.map((h) => {
+          const dt = new Date(h.savedAt || Date.now());
+          const stamp = `${dt.toLocaleDateString([], { month: 'short', day: 'numeric' })} • ${dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+          return `
+            <div class="item-row" style="flex-direction:column;align-items:stretch;gap:6px">
+              <div class="item-left" style="justify-content:space-between;width:100%">
+                <div style="min-width:0">
+                  <div class="item-title">${esc(h.heroName || 'Adventurer')} <span class="badge">Cbt Lv.${h.combatLvl || 1} • F${h.highestFloor || 1}</span></div>
+                  <div class="item-meta">${esc(h.reason || 'Checkpoint')} • ${stamp}</div>
+                </div>
+                <span class="chip chip-gold">🪙 ${formatMoneyText(h.gold || 0)}</span>
+              </div>
+              <div style="display:flex;gap:6px">
+                <button class="btn btn-xs btn-primary" style="flex:1" data-action="restore-snapshot-prompt" data-id="${h.id}">⏪ Restore</button>
+                <button class="btn btn-xs" style="flex:1" data-action="copy-snapshot" data-id="${h.id}">📋 Copy</button>
+              </div>
+            </div>
+          `;
+        }).join('')
+      : `<div class="empty-state">No save checkpoints yet. Tap <strong>💾 Checkpoint</strong> in Settings or clear a Dungeon floor to create automatic snapshots.</div>`;
+
+    openSheet(`📜 Save History (${history.length}/12)`, `
+      <div class="card-sub" style="margin-bottom:8px">Up to 12 rolling local snapshots (kept in both browser storage &amp; IndexedDB backup, even across resets).</div>
+      <div class="list-stack">${rows}</div>
+    `);
   }
 
   function openSettingsSheet() {
@@ -5723,8 +5851,58 @@ window.Eldervale = window.Eldervale || {};
         break;
       case 'set-bag-filter':
         state.ui.bagFilter = target.dataset.filter || 'all';
+        if (state.ui.bagFilter !== 'equipment') state.ui.bagGearStyle = 'all';
         render();
         break;
+      case 'set-bag-gear-style':
+        state.ui.bagGearStyle = target.dataset.style || 'all';
+        render();
+        break;
+      case 'run-equip-upgrades': {
+        if (!state.run || !state.run.bag) break;
+        const cLvl = DH.State.getCombatLevel();
+        const gLvl = DH.State.getSkillLevel('gathering');
+        const aLvl = DH.State.getSkillLevel('artisan');
+        let equippedCount = 0;
+        const ids = Object.keys(state.run.bag).filter((id) => state.run.bag[id] > 0 && DH.Data.ITEMS[id]);
+        // Pick highest-scoring wearable upgrade per slot (and highest-tier wearable tool per type)
+        const bestByKey = new Map();
+        const curWep = state.run.equipment && state.run.equipment.weapon ? DH.Data.ITEMS[state.run.equipment.weapon] : null;
+        const styleNow = curWep ? curWep.style : 'melee';
+        for (const id of ids) {
+          const it = DH.Data.ITEMS[id];
+          if (!isGearUpgrade(id, state.run.equipment, state.toolbelt)) continue;
+          if (it.toolType) {
+            const ts = DH.State.getToolEffectiveStats(id);
+            if ((ts.kind === 'artisan' ? aLvl : gLvl) < (it.req || 1)) continue;
+            const key = `tool:${it.toolType}`;
+            const prev = bestByKey.get(key);
+            if (!prev || (it.tier || 0) > prev.score) bestByKey.set(key, { id, kind: 'tool', score: it.tier || 0 });
+          } else if (it.slot && it.slot !== 'ammo') {
+            if (cLvl < (it.req || 1)) continue;
+            const isNeutral = !it.style || it.style === 'neutral' || it.style === 'all';
+            if (!isNeutral && it.style !== styleNow && !DH.Data.hasTag(id, styleNow)) continue;
+            const es = DH.Combat.getItemEffectiveStats(id);
+            const sb = it.statBonus || {};
+            const sbSum = Object.values(sb).reduce((acc, v) => acc + (Number(v) || 0), 0);
+            const score = (es.power || 0) + (es.armour || 0) + (es.hpBonus || 0) * 0.25 + sbSum * 2;
+            const key = `slot:${it.slot}`;
+            const prev = bestByKey.get(key);
+            if (!prev || score > prev.score) bestByKey.set(key, { id, kind: 'gear', score });
+          }
+        }
+        for (const entry of bestByKey.values()) {
+          if (entry.kind === 'tool') {
+            if (DH.Dungeon.equipToolFromRun(entry.id)) equippedCount += 1;
+          } else {
+            DH.Dungeon.equipItem(entry.id);
+            equippedCount += 1;
+          }
+        }
+        toast(equippedCount > 0 ? `⚡ Equipped ${equippedCount} upgrade${equippedCount === 1 ? '' : 's'}!` : 'No wearable upgrades in pack.', equippedCount > 0 ? 'success' : 'info');
+        render();
+        break;
+      }
       case 'select-bag-item':
         state.ui.selectedBagId = target.dataset.id;
         render();
@@ -6121,6 +6299,63 @@ window.Eldervale = window.Eldervale || {};
         state.ui.townTab = 'loadout';
         render();
         break;
+      case 'save-checkpoint': {
+        const snap = DH.State.recordSaveSnapshot ? DH.State.recordSaveSnapshot('Manual Checkpoint', true) : null;
+        if (snap) toast('💾 Checkpoint saved to History!', 'gold');
+        openSettingsSheet();
+        break;
+      }
+      case 'open-save-history':
+        openSaveHistorySheet();
+        break;
+      case 'copy-snapshot': {
+        try {
+          const code = DH.State.exportSnapshotBase64(target.dataset.id);
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(code).then(() => {
+              toast('📋 Snapshot save copied to clipboard!', 'success');
+            }).catch(() => {
+              openSheet('📋 Copy Snapshot Save', `<textarea style="width:100%;height:140px;background:#090d16;color:#fff;border:1px solid var(--border);border-radius:8px;padding:8px;font-size:11px">${code}</textarea>`);
+            });
+          } else {
+            openSheet('📋 Copy Snapshot Save', `<textarea style="width:100%;height:140px;background:#090d16;color:#fff;border:1px solid var(--border);border-radius:8px;padding:8px;font-size:11px">${code}</textarea>`);
+          }
+        } catch (err) {
+          toast(`Copy failed: ${err.message}`, 'danger');
+        }
+        break;
+      }
+      case 'restore-snapshot-prompt': {
+        const id = target.dataset.id;
+        const entry = (DH.State.getSaveHistory ? DH.State.getSaveHistory() : []).find((h) => h.id === id);
+        if (!entry) {
+          toast('Snapshot not found.', 'danger');
+          break;
+        }
+        const dt = new Date(entry.savedAt || Date.now());
+        openSheet('⏪ Restore Snapshot?', `
+          <div class="card-sub" style="margin-bottom:8px">
+            Restore <strong>${esc(entry.heroName)}</strong> (Cbt Lv.${entry.combatLvl} • Floor ${entry.highestFloor}) from <strong>${dt.toLocaleString()}</strong> (<em>${esc(entry.reason)}</em>)?
+          </div>
+          <div class="card-sub" style="margin-bottom:12px">Your current progress will be saved automatically as a <strong>Pre-Restore Backup</strong> first.</div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-primary" style="flex:1" data-action="restore-snapshot-confirm" data-id="${entry.id}">✅ Confirm Restore</button>
+            <button class="btn" style="flex:1" data-action="open-save-history">Cancel</button>
+          </div>
+        `);
+        break;
+      }
+      case 'restore-snapshot-confirm': {
+        try {
+          const entry = DH.State.restoreSnapshot(target.dataset.id);
+          closeSheet();
+          render();
+          toast(`💾 Restored "${entry.heroName}" (Lv.${entry.combatLvl} • F${entry.highestFloor})!`, 'gold');
+        } catch (err) {
+          toast(`Restore failed: ${err.message}`, 'danger');
+        }
+        break;
+      }
       case 'export-save': {
         const code = DH.State.exportSave();
         if (navigator.clipboard && navigator.clipboard.writeText) {

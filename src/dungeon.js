@@ -61,6 +61,9 @@ window.Eldervale = window.Eldervale || {};
     if (Object.keys(state.dungeonPack || {}).some((id) => (state.dungeonPack[id] || 0) > 0 && DH.Data.ITEMS[id])) {
       DH.State.savePackTemplate();
     }
+    if (DH.State.recordSaveSnapshot) {
+      DH.State.recordSaveSnapshot(`Floor ${setup.floor} Start`, false);
+    }
     state.dungeonPack = {};
 
     // Equipped Ammo/Runes auto-carry: the whole equipped stack travels with you (unused ammo banks back on return)
@@ -3218,6 +3221,9 @@ window.Eldervale = window.Eldervale || {};
     }
 
     DH.State.save();
+    if (DH.State.recordSaveSnapshot) {
+      DH.State.recordSaveSnapshot(`Floor ${run.floor} Clear`, true);
+    }
     return summary;
   }
 
