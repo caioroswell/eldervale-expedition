@@ -4581,7 +4581,7 @@ window.Eldervale = window.Eldervale || {};
       }).join('')}</div>`;
     } else if (p.type === 'seeker_sentinel') {
       const steps = Array.from({ length: p.goal }, (_, i) => (i < p.progress ? '🟢' : '⚪')).join(' ');
-      boardHtml = `<div style="text-align:center;margin:10px 0"><div style="font-size:26px;margin-bottom:4px">${p.eyeWatching ? '👁️🔴 WATCHING!' : '😌🟢 SAFE'}</div><div style="font-size:15px;margin-bottom:10px">${steps} (${p.progress}/${p.goal})</div><button class="btn ${p.eyeWatching ? 'btn-danger' : 'btn-success'} btn-block" data-action="puzzle-act" data-pact="sneak" data-payload="1">${p.eyeWatching ? '⚠️ Wait for Green...' : '💨 Sneak Step!'}</button></div>`;
+      boardHtml = `<div style="text-align:center;margin:10px 0"><div id="live-sentinel-eye" style="font-size:26px;margin-bottom:4px">${p.eyeWatching ? '👁️🔴 WATCHING!' : '😌🟢 SAFE'}</div><div id="live-sentinel-steps" style="font-size:15px;margin-bottom:10px">${steps} (${p.progress}/${p.goal})</div><button id="live-sentinel-btn" class="btn ${p.eyeWatching ? 'btn-danger' : 'btn-success'} btn-block" data-action="puzzle-act" data-pact="sneak" data-payload="1">${p.eyeWatching ? '⚠️ Wait for Green...' : '💨 Sneak Step!'}</button></div>`;
     } else if (p.type === 'unhappy_ghost') {
       boardHtml = `<div class="list-stack" style="margin-top:8px">${p.steps.map((st, idx) => `<button class="btn btn-sm ${idx < p.step ? 'btn-success' : (idx === p.step ? 'btn-primary' : '')}" data-action="puzzle-act" data-pact="rite" data-payload="${idx}" ${idx < p.step ? 'disabled' : ''}>${idx < p.step ? '✓ ' : `${idx + 1}. `}${st.label}</button>`).join('')}</div>`;
     } else {
@@ -5363,6 +5363,21 @@ window.Eldervale = window.Eldervale || {};
       const room = run.map.rooms[run.currentKey];
       const enemiesEl = document.getElementById('live-enemies');
       if (room && room.kind === 'puzzle' && room.puzzle && room.puzzle.type === 'seeker_sentinel' && !room.puzzle.solved) {
+        const p = room.puzzle;
+        const eyeEl = document.getElementById('live-sentinel-eye');
+        const stepsEl = document.getElementById('live-sentinel-steps');
+        const btnEl = document.getElementById('live-sentinel-btn');
+        if (eyeEl && stepsEl && btnEl) {
+          const eyeText = p.eyeWatching ? '👁️🔴 WATCHING!' : '😌🟢 SAFE';
+          if (eyeEl.textContent !== eyeText) eyeEl.textContent = eyeText;
+          const stepsText = `${Array.from({ length: p.goal }, (_, i) => (i < p.progress ? '🟢' : '⚪')).join(' ')} (${p.progress}/${p.goal})`;
+          if (stepsEl.textContent !== stepsText) stepsEl.textContent = stepsText;
+          const btnCls = `btn ${p.eyeWatching ? 'btn-danger' : 'btn-success'} btn-block`;
+          if (btnEl.className !== btnCls) btnEl.className = btnCls;
+          const btnText = p.eyeWatching ? '⚠️ Wait for Green...' : '💨 Sneak Step!';
+          if (btnEl.textContent !== btnText) btnEl.textContent = btnText;
+          return;
+        }
         render();
         return;
       }
