@@ -15,10 +15,12 @@ window.Eldervale = window.Eldervale || {};
       startingStatPoints: 3,
       startingStatValue: 5,
       statPointsPerCombatLevel: 3,
-      merchantSellRatio: 0.42,
-      masterworkSellMult: 1.35,
+      merchantSellRatio: 0.32,
+      merchantSellMaxRatio: 0.42, // Hard cap after Masterwork + Coin Sprite + Wealth Ring (prevents buy-craft-sell arbitrage)
+      masterworkSellMult: 1.25,
       quickBuyMarkup: 1.20, // +20% convenience fee for Quick-Buy / Buy & Craft at crafting stations
-      smugglerSellRatio: 0.45,
+      smugglerSellRatio: 0.35,
+      smugglerSellMaxRatio: 0.45,
       abandonGoldRetention: 0.60,
       ringUpgradeBaseCost: 400,
       ringUpgradeGrowth: 1.95,
@@ -144,9 +146,9 @@ window.Eldervale = window.Eldervale || {};
       autoEatCooldownSec: 3.0,    // Shared cooldown (seconds) for Healing Potions & Auto-Heal triggers
 
       // Monster scaling (Regular: DLv - 2 .. DLv + 1 | Boss: DLv + 2 .. DLv + 4)
-      mobHpBase: 160,
-      mobHpLinear: 30,
-      mobHpQuad: 0.24,
+      mobHpBase: 840,
+      mobHpLinear: 86,
+      mobHpQuad: 0.05,
       mobDefBase: 7,
       mobDefLinear: 1.45,
       mobMaxHitBase: 20,
@@ -159,7 +161,7 @@ window.Eldervale = window.Eldervale || {};
       mobCoinsMaxBase: 40,
       mobCoinsMaxLinear: 13,
 
-      bossHpMult: 2.9,
+      bossHpMult: 8.2,
       bossDefMult: 1.2,
       bossDmgMult: 2.05,
       bossXpMult: 3.4,

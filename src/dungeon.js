@@ -1234,7 +1234,9 @@ window.Eldervale = window.Eldervale || {};
     const ec = DH.Balance.economy;
     const mwMult = state.masterwork && state.masterwork[itemId] ? ec.masterworkSellMult : 1.0;
     const sellBonus = (state.rewards && state.rewards.charming_imp ? 0.15 : 0) + (DH.State.getEquippedRingEffects().goldFindBonus || 0);
-    return Math.max(1, Math.round((item.price || 20) * ec.merchantSellRatio * mwMult * (1 + sellBonus)));
+    const maxRatio = ec.merchantSellMaxRatio || 0.42;
+    const effectiveRatio = Math.min(maxRatio, ec.merchantSellRatio * mwMult * (1 + sellBonus));
+    return Math.max(1, Math.round((item.price || 20) * effectiveRatio));
   }
 
   function sellFromBank(itemId, qty = 1) {
@@ -2999,8 +3001,11 @@ window.Eldervale = window.Eldervale || {};
     const item = DH.Data.ITEMS[itemId];
     if (!item || !removeBagItem(run, itemId, 1)) return;
     const state = DH.State.get();
+    const ec = DH.Balance.economy;
     const sellBonus = (state.rewards.charming_imp ? 0.15 : 0) + (DH.State.getEquippedRingEffects().goldFindBonus || 0);
-    const refund = Math.max(1, Math.round((item.price || 20) * DH.Balance.economy.smugglerSellRatio * (1 + sellBonus)));
+    const maxRatio = ec.smugglerSellMaxRatio || 0.45;
+    const effectiveRatio = Math.min(maxRatio, ec.smugglerSellRatio * (1 + sellBonus));
+    const refund = Math.max(1, Math.round((item.price || 20) * effectiveRatio));
     run.coins += refund;
     DH.UI.toast(`🪙 Sold ${item.name} for ${DH.UI.formatMoneyText(refund)}`, 'gold');
     DH.State.save();

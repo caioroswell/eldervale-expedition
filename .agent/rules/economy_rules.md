@@ -9,11 +9,12 @@
   - Always stocks: `heal_pot_1` (×1/×5), `heal_pot_2`, `pot_mana` (×2), `empty_vial` (×5), `food_t1` (×5), `rune_essence` (×10), `law_rune` (×10), `runes_t1` (×30), `arrows_t1` (×30), and all 5 T1 Utility Rings.
   - Dynamic materials (`ore, log, herb, raw_fish`): tiers `1..max(1, min(6, highestUnlockedMatTier - 2))` (`bundle: T1=5, T2–3=3, T4–6=2`). Never sells `gem_shard`, zone rare mats, or Seeds.
 - **Quick-Buy / Buy & Craft (`dungeon.js:2012-2034`):** `Math.ceil(item.price * qty * 1.20)` (`+20%` convenience markup; Merchant-stocked items only).
-- **Merchant Sell (`dungeon.js:1228-1236`):**
-  - `Math.max(1, Math.round(item.price * 0.42 * (isMasterwork ? 1.35 : 1.0) * (1 + (charming_imp ? 0.15 : 0) + ring.goldFindBonus)))`
-  - `sellAllUnlockedInFilter()` skips `soul_heart` and locked items (`dungeon.js:1261-1262`).
-  - T1 pricing guard: `arrows_t1` / `runes_t1` = `3c` (sell `1c`), `law_rune` = `16c` (sell `7c`), T1 2H weapons = `62c` (`1.55×`, sell `26c`), T1 1H weapons = `56c` (`1.40×`, sell `24c`), `ring_wealth_t1` = `125c` (sell `53c`) so no T1 recipe or Merchant buy-back profits before procs.
-- **Dungeon Peddler (`dungeon.js:2959-3005`):** Trades using `run.coins`; buys at `Math.max(1, Math.round(item.price * 0.45 * (1 + sellBonus)))` (no Masterwork multiplier). Floor clear extracts `100%` of `run.coins`; abandon/death retains `60%` (`abandonGoldRetention`).
+- **Merchant Sell (`dungeon.js:1230-1239`, `balance.js:18-20`):**
+  - `effectiveRatio = Math.min(0.42, 0.32 * (isMasterwork ? 1.25 : 1.0) * (1 + (charming_imp ? 0.15 : 0) + ring.goldFindBonus))`
+  - `Math.max(1, Math.round(item.price * effectiveRatio))` (hard-capped at `merchantSellMaxRatio = 0.42` so no Merchant-input recipe can exceed `1.00×` sell-to-input-buy even with stacked bonuses).
+  - `sellAllUnlockedInFilter()` skips `soul_heart` and locked items (`dungeon.js:1263-1264`).
+  - T1 pricing guard: `arrows_t1` / `runes_t1` = `3c`, `law_rune` = `16c`, T1 2H weapons = `62c` (`1.55×`), T1 1H weapons = `56c` (`1.40×`), `ring_wealth_t1` = `125c` so no T1 recipe or Merchant buy-back profits.
+- **Dungeon Peddler (`dungeon.js:2996-3009`, `balance.js:22-23`):** Trades using `run.coins`; buys at `Math.max(1, Math.round(item.price * Math.min(0.45, 0.35 * (1 + sellBonus))))` (no Masterwork multiplier). Floor clear extracts `100%` of `run.coins`; abandon/death retains `60%` (`abandonGoldRetention`).
 
 ## 2. Camp Crafting & Home Room Crafting
 | Station | Categories | Speed Stat | Toolbelt Slot | Special Notes (`dungeon.js:1328-1998`) |
