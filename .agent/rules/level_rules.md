@@ -69,19 +69,19 @@
 - `DLv = safeFarmLevel !== null && safeFarmLevel >= 1 ? Math.min(CombatLv, safeFarmLevel) : CombatLv`
 - **Spawn Level:** Regular `randInt(max(1, DLv - 2), DLv + 1)` | Boss `randInt(DLv + 2, DLv + 4)`
 - **Formulas (`partyHpMult = 1 + (partySize - 1) * 0.36`, solo `1.0`):**
-  - `maxHp = round((160 + 30*lv + 0.24*lv^2) * partyHpMult * (isBoss ? 2.9 : 1.0))`
+  - `maxHp = round((840 + 86*lv + 0.05*lv^2) * partyHpMult * (isBoss ? 8.2 : 1.0))`
   - `maxHit = round((20 + 3.45*lv) * (isBoss ? 2.05 : 1.0))`
   - `defence = round((7 + 1.45*lv) * (isBoss ? 1.2 : 1.0))`
   - `combatXp = round((24 + 16*lv + 0.08*lv^2) * (isBoss ? 3.4 : 1.0))`
 
 | `lv` | Mob HP | Mob Max Hit | Mob Def | Mob XP | Boss HP | Boss Max Hit | Boss Def | Boss XP |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `1` | `190` | `23` | `8` | `40` | `551` | `47` | `10` | `136` |
-| `10` | `484` | `55` | `22` | `192` | `1,404` | `113` | `26` | `653` |
-| `36` | `1,551` | `144` | `59` | `704` | `4,498` | `295` | `71` | `2,394` |
-| `65` | `3,124` | `244` | `101` | `1,402` | `9,060` | `500` | `121` | `4,767` |
-| `95` | `5,176` | `348` | `145` | `2,266` | `15,010` | `713` | `174` | `7,704` |
-| `99` | `5,482` | `362` | `151` | `2,392` | `15,898` | `742` | `181` | `8,133` |
+| `1` | `926` | `23` | `8` | `40` | `7,594` | `47` | `10` | `136` |
+| `10` | `1,705` | `55` | `22` | `192` | `13,981` | `113` | `26` | `653` |
+| `36` | `4,001` | `144` | `59` | `704` | `32,807` | `295` | `71` | `2,394` |
+| `65` | `6,641` | `244` | `101` | `1,402` | `54,458` | `500` | `121` | `4,767` |
+| `95` | `9,461` | `348` | `145` | `2,266` | `77,582` | `713` | `174` | `7,704` |
+| `99` | `9,844` | `362` | `151` | `2,392` | `80,721` | `742` | `181` | `8,133` |
 
 ## 6. Risks & TODOs
 - `RISK:` **Floor Number Does Not Scale Combat or Room Loot Tier (Auto Mode):** Under Auto scaling (`safeFarmLevel === null`), enemies & room loot still scale solely from `DLv` (Combat Lv), and nodes from Gathering Lv.
