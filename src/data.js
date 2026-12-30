@@ -670,7 +670,7 @@ window.Eldervale = window.Eldervale || {};
       slot: 'weapon',
       style: 'magic',
       handed: '1h',
-      speedMult: 0.90,
+      speedMult: 0.93,
       runeSaveBonus: Number(((runeSavePct * 0.6) / 100).toFixed(2)),
       tier: t.tier,
       req: t.req,
@@ -1118,7 +1118,7 @@ window.Eldervale = window.Eldervale || {};
       bindType: 'gear',
       tags: ['metal', 'melee'],
       price: Math.round(t.value * 0.65),
-      guide: `T${t.tier} Melee Plate Gauntlets (+${subStat} ATK/STR • +4% Melee Synergy).`,
+      guide: `T${t.tier} Melee Plate Gauntlets (+${subStat} ATK/STR).`,
     });
     regItem({
       id: `ranged_gloves_t${t.tier}`,
@@ -1138,7 +1138,7 @@ window.Eldervale = window.Eldervale || {};
       bindType: 'gear',
       tags: ['wood', 'ranged'],
       price: Math.round(t.value * 0.65),
-      guide: `T${t.tier} Ranged Leather Bracers (+${subStat} PER/ATK • +4% Ranged Synergy).`,
+      guide: `T${t.tier} Ranged Leather Bracers (+${subStat} PER/ATK).`,
     });
     regItem({
       id: `magic_gloves_t${t.tier}`,
@@ -1158,7 +1158,7 @@ window.Eldervale = window.Eldervale || {};
       bindType: 'gear',
       tags: ['cloth', 'magic'],
       price: Math.round(t.value * 0.65),
-      guide: `T${t.tier} Magic Cloth Wraps (+${subStat} INT/ATK • +4% Magic Synergy).`,
+      guide: `T${t.tier} Magic Cloth Wraps (+${subStat} INT/ATK).`,
     });
     regItem({
       id: `boots_t${t.tier}`,
@@ -1178,7 +1178,7 @@ window.Eldervale = window.Eldervale || {};
       bindType: 'gear',
       tags: ['metal', 'melee'],
       price: Math.round(t.value * 0.65),
-      guide: `T${t.tier} Melee Plate Sabatons (+${subStat} STR/CON • +4% Melee Synergy).`,
+      guide: `T${t.tier} Melee Plate Sabatons (+${subStat} STR/CON).`,
     });
     regItem({
       id: `ranged_boots_t${t.tier}`,
@@ -1198,7 +1198,7 @@ window.Eldervale = window.Eldervale || {};
       bindType: 'gear',
       tags: ['wood', 'ranged'],
       price: Math.round(t.value * 0.65),
-      guide: `T${t.tier} Ranged Leather Boots (+${subStat} PER/CON • +4% Ranged Synergy).`,
+      guide: `T${t.tier} Ranged Leather Boots (+${subStat} PER/CON).`,
     });
     regItem({
       id: `magic_boots_t${t.tier}`,
@@ -1218,7 +1218,7 @@ window.Eldervale = window.Eldervale || {};
       bindType: 'gear',
       tags: ['cloth', 'magic'],
       price: Math.round(t.value * 0.65),
-      guide: `T${t.tier} Magic Cloth Boots (+${subStat} INT/PER • +4% Magic Synergy).`,
+      guide: `T${t.tier} Magic Cloth Boots (+${subStat} INT/PER).`,
     });
     const meleeCapeNames = ['Ashwood Fur Mantle', 'Rimeiron War Mantle', 'Emberplate Greatcloak', 'Mire-Iron Warcloak', 'Dusksteel War Mantle', 'Blightforged Greatcloak', 'Wardensteel Vanguard Cloak', 'Grimsteel Vanguard Greatcloak'];
     const rangedCapeNames = ['Ashleaf Scout Cloak', 'Rimepelt Hunter Cape', 'Emberwind Scout Shroud', 'Mire-Stalker Shroud', 'Duskfeather Tracker Cape', 'Blightwood Ranger Shroud', 'Wardenplum Scout Cape', 'Hollowwood Pathfinder Cape'];
@@ -1241,7 +1241,7 @@ window.Eldervale = window.Eldervale || {};
       bindType: 'gear',
       tags: ['metal', 'melee'],
       price: Math.round(t.value * 1.25),
-      guide: `T${t.tier} Melee Heavy Cloak (+${subStat} STR/CON • +4% Melee Synergy).`,
+      guide: `T${t.tier} Melee Heavy Cloak (+${subStat} STR/CON).`,
     });
     regItem({
       id: `ranged_cape_t${t.tier}`,
@@ -1261,7 +1261,7 @@ window.Eldervale = window.Eldervale || {};
       bindType: 'gear',
       tags: ['wood', 'ranged'],
       price: Math.round(t.value * 1.25),
-      guide: `T${t.tier} Ranged Scout Shroud (+${subStat} PER/STR • +4% Ranged Synergy).`,
+      guide: `T${t.tier} Ranged Scout Shroud (+${subStat} PER/STR).`,
     });
     regItem({
       id: `cape_t${t.tier}`,
@@ -1281,7 +1281,7 @@ window.Eldervale = window.Eldervale || {};
       bindType: 'gear',
       tags: ['cloth', 'magic'],
       price: Math.round(t.value * 1.25),
-      guide: `T${t.tier} Magic Runic Mantle (+${subStat} INT/PER • +4% Magic Synergy).`,
+      guide: `T${t.tier} Magic Runic Mantle (+${subStat} INT/PER).`,
     });
 
     // 4. TIERED AMMO & COMBAT RUNES (~85% salvage rate; weak fallback at 0 ammo!)
@@ -1677,10 +1677,10 @@ window.Eldervale = window.Eldervale || {};
 
   // --- Ring of Kinship Passive Classes ---
   const RING_CLASSES = [
-    { id: 'berserker', name: 'Berserker', icon: '⚔️', desc: '+4% Melee damage & accuracy per tier.', bonusPerTier: 4, maxTier: 10 },
-    { id: 'sniper', name: 'Sniper', icon: '🏹', desc: '+4% Ranged damage & crit per tier.', bonusPerTier: 4, maxTier: 10 },
-    { id: 'blazer', name: 'Blazer', icon: '🔥', desc: '+4% Magic damage & burn per tier.', bonusPerTier: 4, maxTier: 10 },
-    { id: 'tank', name: 'Tank', icon: '🛡️', desc: '-3% incoming damage & +20 HP per tier.', bonusPerTier: 3, maxTier: 10 },
+    { id: 'berserker', name: 'Berserker', icon: '⚔️', desc: '+4% Melee damage per tier.', bonusPerTier: 4, maxTier: 10 },
+    { id: 'sniper', name: 'Sniper', icon: '🏹', desc: '+4% Ranged damage & +1.6% Ranged crit per tier.', bonusPerTier: 4, maxTier: 10 },
+    { id: 'blazer', name: 'Blazer', icon: '🔥', desc: '+4% Magic damage per tier.', bonusPerTier: 4, maxTier: 10 },
+    { id: 'tank', name: 'Tank', icon: '🛡️', desc: '-3% incoming damage per tier (+20 HP/tier while active).', bonusPerTier: 3, maxTier: 10 },
     { id: 'gatherer', name: 'Gatherer', icon: '⛏️', desc: '+6% extra resource yield & Gathering XP per tier.', bonusPerTier: 6, maxTier: 10 },
     { id: 'artisan', name: 'Artisan', icon: '🔨', desc: '+5% chance to save materials & roll Masterwork.', bonusPerTier: 5, maxTier: 10 },
     { id: 'medic', name: 'Medic', icon: '❤️', desc: '+5% extra healing from all food & healing pots.', bonusPerTier: 5, maxTier: 10 },

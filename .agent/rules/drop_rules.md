@@ -29,7 +29,7 @@
 - **Roll 2 — Weighted Table (weights sum to `100`):**
   - Regular Mob trigger: `Math.min(0.95, 0.48 + rareDropBonus * 0.20)`.
   - Boss trigger: **Guaranteed `100%`**.
-- **Bracket Helpers:** `ringTier = T >= 6 ? 3 : (T >= 3 ? 2 : 1)`; Melee `potId`: `T1 heal_pot_1 | T2 heal_pot_2 | T3 heal_pot_t3 | T4 heal_pot_3 | T5–6 heal_pot_t5 | T7–8 heal_pot_t7`.
+- **Bracket Helpers:** `ringTier = T >= 7 ? 3 : (T >= 4 ? 2 : 1)` (matches Utility Ring reqs Lv.1/35/75); Melee `potId`: `T1 heal_pot_1 | T2 heal_pot_2 | T3 heal_pot_t3 | T4 heal_pot_3 | T5 heal_pot_t5 | T6 heal_pot_4 | T7 heal_pot_t7 | T8 heal_pot_t8`.
 
 | Source | Rarity | Weight | Qty | Item Pool |
 | :--- | :--- | :---: | :---: | :--- |
@@ -48,26 +48,26 @@
 | **Ranged Mob** | Common | `24` | `2–3` | `log_tT` |
 | **Ranged Mob** | Uncommon | `18` | `1` | `seed_herb_tT`, `seed_crop_tT` |
 | **Ranged Mob** | Uncommon | `10` | `1` | `raw_fish_tT` |
-| **Ranged Mob** | Rare | `11` | `1` | `ranged_wep/arm/gloves/boots/cape/neck/ring` (`tT`) |
+| **Ranged Mob** | Rare | `11` | `1` | `ranged_wep/arm/head/legs/off/gloves/boots/cape/neck/ring` (`tT`) |
 | **Ranged Mob** | Very Rare | `3` | `1` | `ring_crit_tR`, `ring_gather_tR`, `ranged_wep_t(T+1)` |
 | **Magic Mob** | Common | `34` | `12–20` | `runes_tT` |
 | **Magic Mob** | Common | `22` | `2–3` | `gem_shard` |
 | **Magic Mob** | Uncommon | `18` | `3` | `law_rune` |
 | **Magic Mob** | Uncommon | `12` | `1` | `seed_herb_tT` |
-| **Magic Mob** | Rare | `11` | `1` | `magic_wep/arm/gloves/boots/neck/ring`, `cape`, `neck` (`tT`) |
+| **Magic Mob** | Rare | `11` | `1` | `magic_wep/arm/head/legs/off/gloves/boots/neck/ring`, `cape`, `neck` (`tT`) |
 | **Magic Mob** | Very Rare | `3` | `1` | `ring_artisan_tR`, `ring_ward_tR`, `magic_wep_t(T+1)` |
 
 *(Note: `T+1` is clamped to `8`; `ringPool` = `ring_crit, ring_wealth, ring_gather, ring_artisan, ring_ward` at `ringTier`.)*
 
-## 4. Room Floor Loot, Puzzle Rooms & Keys (`generator.js:99-166, 360-426, 491-530`)
+## 4. Room Floor Loot, Puzzle Rooms & Keys (`generator.js:99-172, 360-426, 491-530`)
 - **Room Spawn Chance:** `100%` bonus rooms & puzzle rooms, `58%` crit-path normal rooms, `0%` home/boss rooms.
-- **Rare Mat Bonus Roll:** `(isBonus ? 0.55 : 0.28) + rareDropBonus * 0.35` → `1–2×` (bonus) or `1×` (crit).
-- **Main Loot Roll:** `42%` `1–2× raw_fish_tT` | `30%` `{melee|ranged|magic}_{wep|arm}_tT` | `18%` `{head|legs|shield|gloves|boots|cape|neck}_tT` | `10%` potion (`herbTier <= T`; heals/mana require `herbTier >= max(1, T-2)`).
+- **Rare Mat Bonus Roll:** `(isBonus ? 0.55 : 0.28) + rareDropBonus * 0.35` → `1–2×` (bonus) or `1×` (crit). Under Safe Farm, capped to `dropTheme.rareMat`.
+- **Main Loot Roll:** `42%` `1–2× raw_fish_tT` | `30%` `{melee|ranged|magic}_{wep|arm}_tT` | `18%` style-balanced armour/off-hand/accessory pool (`melee`/`ranged`/`magic` equal chance, including `head`, `legs`, off-hand, `gloves`, `boots`, `cape`, `neck`, `ring`, plus `10%` neutral `neck_tT`) | `10%` potion (`herbTier <= T`; heals/mana require `herbTier >= max(1, T-2)`).
 - **C3+ (`hasSkilling`) Extra Roll (`35%`):** `3–6× law_rune`, `15–30× runes_tT`, or `15–30× arrows_tT`.
 - **Keys (`C2+`):** Reusable Color Keys (`1` key opens all doors of that color on the floor): Small `2–3` doors (`max 2` colors), Medium `4–6` (`max 4`), Large `7–10` (`max 6`). Placed via BFS reachability (`getReachable`), preferring non-crit rooms.
 
 ## 5. Gathering Node Bonus Drops (`dungeon.js:572-605`)
-- **Zone Rare Mat (every swing):** `0.18 + rareDropBonus * 0.35` → `1×` zone `rareMat`.
+- **Zone Rare Mat (every swing):** `0.18 + rareDropBonus * 0.35` → `1×` zone `rareMat` (capped to `dropTheme.rareMat` under Safe Farm).
 - **Discipline Bonus (rolled per swing, guaranteed `100%` on final charge):**
   - **Mining:** `65%`/swing → `1 + Math.floor(nodeTier / 2)` `gem_shard` (`1` at T1 → `5` at T8).
   - **Foraging:** `55%`/swing → `1×` seed (`55%` `seed_herb_tT`, `45%` `seed_crop_tT`).
@@ -80,13 +80,10 @@
   - **Artisan:** `[4–6× ore_tT or log_tT]` + `[45% rareMat (caps at occult_essence) or 3× gem_shard]`.
   - **Bounty:** `[1 or 2× random T seed (2 at T4+)]` + `[3 + min(5, T)× ore_tT or log_tT]`.
   - **Guild Scaling:** `extraCache` (`+1` at R4–5, `+2` at R6) added to `cache[0].qty`; Elite (`15%` R5, `30%` R6) doubles all rewards/cache.
-- **Craft-Only (Zero-Drop) Items:** All `1h` weapons (`melee_1h`, `ranged_1h`, `magic_1h`), all 7 Toolbelt tools, and Ranged/Magic `head`, `legs`, and off-hand (`ranged_off`, `magic_off`).
+- **Craft-Only (Zero-Drop) Items:** All `1h` weapons (`melee_1h`, `ranged_1h`, `magic_1h`) and all 7 Toolbelt tools.
 
 ## 7. Risks & TODOs
-- `RISK:` **Heavy Melee Loot Bias:** Room loot (`generator.js:132`) drops 5 Melee slots (`head/legs/shield/gloves/boots`), 1 Magic (`cape`), 1 Neutral (`neck`), and **0 Ranged** armor slots. Ranged and Magic mobs omit `head`, `legs`, and off-hand from their rare pools while Melee mobs drop their full set.
-- `RISK:` **Missing High-Tier Healing Potions in Drops:** Melee mob table (`combat.js:265`) never drops `heal_pot_4` (T6) or `heal_pot_t8` (T8).
-- `RISK:` **Utility Ring Drop/Equip Level Mismatch:** `ringTier` flips to T2 (`req: 35`) at `tier >= 3` (`Lv.22`) and T3 (`req: 75`) at `tier >= 6` (`Lv.65`), dropping unusable rings 10–13 levels early.
 - `RISK:` **Rare Material Skew (Rooms/Nodes >> Mobs):** Bonus rooms (`55%` for `1–2×`) and nodes (`18%`/swing × `2–3` swings) vastly out-drop regular mobs (`4%` base).
 - `RISK:` **Artisan Caches Cap at `occult_essence` (`dungeon.js:2758`):** `warped_crystal` is excluded from Artisan Contract rewards.
 - `RISK:` **Dead Coin Drop Config:** `mobCoins*` / `bossCoinsMult` (`balance.js:156-165`) and `enemy.coins` (`generator.js:66`) are computed but never added to loot.
-- `TODO:` Confirm whether `1h` weapons and Ranged/Magic `head`/`legs`/off-hand slots are intentionally craft-only.
+- `TODO:` Confirm whether `1h` weapons are intentionally craft-only.

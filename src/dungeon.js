@@ -80,7 +80,7 @@ window.Eldervale = window.Eldervale || {};
     const startTpCharges = Math.max(0, Math.min(DH.State.getMaxTeleportCharges(), Number(state.teleportCharges) || 0));
 
     const bonuses = DH.State.getStatBonuses();
-    const baseMaxHp = bonuses.baseMaxHp + (state.ringTiers.tank || 0) * 20;
+    const baseMaxHp = bonuses.baseMaxHp + (state.ringActiveClass === 'tank' ? (state.ringTiers.tank || 0) * 20 : 0);
     const baseMaxMana = bonuses.maxMana;
 
     state.run = {
@@ -723,7 +723,7 @@ window.Eldervale = window.Eldervale || {};
     }
     if (!removeBagItem(run, itemId, 1)) return false;
     if (isHealPot) {
-      run.healCdTotal = 3000;
+      run.healCdTotal = Math.round(((DH.Balance.combat && DH.Balance.combat.autoEatCooldownSec) || 3.0) * 1000);
       run.healCdUntil = now + run.healCdTotal;
     }
     if (isManaPot) {

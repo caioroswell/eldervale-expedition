@@ -72,7 +72,7 @@ window.Eldervale = window.Eldervale || {};
     const bc = DH.Balance.combat;
     let power = bc.basePlayerPower + combatLvl * bc.playerPowerPerCombatLv + styleLinearDmg;
     let armour = bc.basePlayerArmour + b.defenceBonus + combatLvl * bc.playerArmourPerCombatLv;
-    let maxHp = b.baseMaxHp + (state.ringTiers.tank || 0) * 20;
+    let maxHp = b.baseMaxHp + (state.ringActiveClass === 'tank' ? (state.ringTiers.tank || 0) * 20 : 0);
     let maxMana = b.maxMana;
 
     const twoH = !!(wep && wep.handed === '2h');
@@ -85,6 +85,7 @@ window.Eldervale = window.Eldervale || {};
       armour += es.armour;
       maxHp += es.hpBonus;
     }
+    if (twoH) power *= bc.twoHandedDmgMult || 1.14;
 
     // Ammo & Runes: tiered damage bonus, or a weak fallback shot/cantrip at 0 ammo (never hard-locked!)
     const usesAmmo = style === 'ranged' || style === 'magic';
@@ -174,7 +175,9 @@ window.Eldervale = window.Eldervale || {};
       }
     }
 
-    const dmgReduction = Math.min(bc.maxDmgReduction, (armour / (armour + bc.armourSoftCapDivisor)) * bc.armourDrFactor + tankRingPct / 100 + stanceDrBonus);
+    const ringDrBonus = (b.ringEffects && b.ringEffects.drBonus) || 0;
+    const sniperCritBonus = style === 'ranged' ? DH.State.getRingBonus('sniper') * 0.004 : 0;
+    const dmgReduction = Math.min(bc.maxDmgReduction, (armour / (armour + bc.armourSoftCapDivisor)) * bc.armourDrFactor + tankRingPct / 100 + stanceDrBonus + ringDrBonus);
     const baseInterval = state.rewards.chaotic_relic ? bc.chaoticAttackIntervalSec : bc.attackIntervalSec;
     const attackInterval = Math.max(0.9, baseInterval * ((wep && wep.speedMult) || 1) * stanceSpeedMult);
 
@@ -190,7 +193,7 @@ window.Eldervale = window.Eldervale || {};
       maxHp: run.maxHp,
       maxMana: run.maxMana,
       hitChance,
-      critChance: Math.min(0.85, b.critChance + stanceCritBonus),
+      critChance: Math.min(0.85, b.critChance + stanceCritBonus + sniperCritBonus),
       dodgeChance: Math.min(0.65, b.dodgeChance + stanceDodgeBonus),
       combatStance: stance,
       overchargeActive,
@@ -262,8 +265,8 @@ window.Eldervale = window.Eldervale || {};
       ? 1.0
       : Math.min(0.95, bd.mobLootBaseChance + b.rareDropBonus * 0.2);
 
-    const potId = t >= 7 ? 'heal_pot_t7' : t >= 5 ? 'heal_pot_t5' : t >= 4 ? 'heal_pot_3' : t >= 3 ? 'heal_pot_t3' : t >= 2 ? 'heal_pot_2' : 'heal_pot_1';
-    const ringTier = t >= 6 ? 3 : t >= 3 ? 2 : 1;
+    const potId = t >= 8 ? 'heal_pot_t8' : t >= 7 ? 'heal_pot_t7' : t >= 6 ? 'heal_pot_4' : t >= 5 ? 'heal_pot_t5' : t >= 4 ? 'heal_pot_3' : t >= 3 ? 'heal_pot_t3' : t >= 2 ? 'heal_pot_2' : 'heal_pot_1';
+    const ringTier = t >= 7 ? 3 : t >= 4 ? 2 : 1;
     const ringPool = ['ring_crit', 'ring_wealth', 'ring_gather', 'ring_artisan', 'ring_ward'].map((r) => `${r}_t${ringTier}`);
     const styleGearName = style === 'ranged' ? nextTd.wood : style === 'magic' ? nextTd.cloth : nextTd.metal;
 
@@ -350,7 +353,7 @@ window.Eldervale = window.Eldervale || {};
           weight: 11,
           icon: '🏹',
           label: `T${t} ${td.wood} Ranged Gear`,
-          pool: [`ranged_wep_t${t}`, `ranged_arm_t${t}`, `ranged_gloves_t${t}`, `ranged_boots_t${t}`, `ranged_cape_t${t}`, `ranged_neck_t${t}`, `ranged_ring_t${t}`],
+          pool: [`ranged_wep_t${t}`, `ranged_arm_t${t}`, `ranged_head_t${t}`, `ranged_legs_t${t}`, `ranged_off_t${t}`, `ranged_gloves_t${t}`, `ranged_boots_t${t}`, `ranged_cape_t${t}`, `ranged_neck_t${t}`, `ranged_ring_t${t}`],
           qtyMin: 1, qtyMax: 1,
         },
         {
@@ -401,7 +404,7 @@ window.Eldervale = window.Eldervale || {};
           weight: 11,
           icon: '🪄',
           label: `T${t} ${td.cloth} Magic Gear`,
-          pool: [`magic_wep_t${t}`, `magic_arm_t${t}`, `magic_gloves_t${t}`, `magic_boots_t${t}`, `cape_t${t}`, `neck_t${t}`, `magic_neck_t${t}`, `magic_ring_t${t}`],
+          pool: [`magic_wep_t${t}`, `magic_arm_t${t}`, `magic_head_t${t}`, `magic_legs_t${t}`, `magic_off_t${t}`, `magic_gloves_t${t}`, `magic_boots_t${t}`, `cape_t${t}`, `neck_t${t}`, `magic_neck_t${t}`, `magic_ring_t${t}`],
           qtyMin: 1, qtyMax: 1,
         },
         {
@@ -685,7 +688,7 @@ window.Eldervale = window.Eldervale || {};
     const tri = styleMultiplier(pStats.style, target.style);
     const vulnMult = target.vulnerableTimer > 0 ? bc.bossCounterVulnMult : 1.0;
     const variance = 0.85 + Math.random() * 0.32;
-    const isCrit = Math.random() < (pStats.critChance + DH.State.getRingBonus('sniper') * 0.004);
+    const isCrit = Math.random() < pStats.critChance;
     const rawDmg = pStats.power * bc.autoAttackMult * tri * vulnMult * variance * (isCrit ? DH.Balance.stats.atk.critDmgMult : 1.0);
     const mitigated = Math.max(4, Math.round(rawDmg * (100 / (100 + target.defence * 0.7))));
 
@@ -706,7 +709,8 @@ window.Eldervale = window.Eldervale || {};
     if (thr <= 0 || !run.maxHp || run.hp <= 0) return false;
     if (run.hp / run.maxHp >= thr) return false;
     const now = Date.now();
-    const cd = (DH.Balance.combat.autoEatCooldownSec || 1.5) * 1000;
+    if (run.healCdUntil && now < run.healCdUntil) return false;
+    const cd = (DH.Balance.combat.autoEatCooldownSec || 3.0) * 1000;
     if (run.autoEatAt && now - run.autoEatAt < cd) return false;
     run.autoEatAt = now;
     const hasHeal = Object.keys(run.bag).some((id) => {

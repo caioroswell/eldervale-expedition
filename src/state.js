@@ -215,7 +215,7 @@ window.Eldervale = window.Eldervale || {};
   const STAT_POINTS_PER_COMBAT_LEVEL = DH.Balance.economy.statPointsPerCombatLevel;
 
   const GEAR_SLOTS = ['head', 'cape', 'neck', 'ammo', 'weapon', 'body', 'shield', 'legs', 'gloves', 'boots', 'ring'];
-  const STAT_GEAR_SLOTS = ['head', 'cape', 'neck', 'weapon', 'body', 'shield', 'legs', 'gloves', 'boots', 'ring', 'ammo'];
+  const STAT_GEAR_SLOTS = ['head', 'cape', 'neck', 'weapon', 'body', 'shield', 'legs', 'gloves', 'boots', 'ring'];
   const TOOL_SLOT_KEYS = ['pickaxe', 'hatchet', 'rod', 'sickle', 'hammer', 'knife', 'pan'];
 
   function createDefaultToolbelt() {
@@ -540,7 +540,8 @@ window.Eldervale = window.Eldervale || {};
   function getGearStatsSummary() {
     const eq = getEquippedGearIds();
     const total = { atk: 0, str: 0, con: 0, int: 0, per: 0, gatherMultBonus: 0 };
-    for (const slot of STAT_GEAR_SLOTS) {
+    const slots = [...STAT_GEAR_SLOTS, 'ammo'];
+    for (const slot of slots) {
       const id = eq[slot];
       if (!id) continue;
       const g = getItemGearBonus(id);
@@ -1417,7 +1418,7 @@ window.Eldervale = window.Eldervale || {};
       if (cid === 'vanguard') {
         state.equipment.weapon = 'melee_wep_t1';
         state.equipment.body = 'melee_arm_t1';
-        state.equipment.ammo = 'law_rune';
+        state.equipment.ammo = null;
         state.stats.str += 2;
         state.stats.con += 1;
         state.ringActiveClass = 'berserker';

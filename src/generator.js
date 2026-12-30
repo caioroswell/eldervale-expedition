@@ -131,7 +131,13 @@ window.Eldervale = window.Eldervale || {};
         qty: 1,
       });
     } else if (roll < 0.90) {
-      const slotPrefix = pick(['head', 'legs', 'shield', 'gloves', 'boots', 'cape', 'neck']);
+      const stylePools = {
+        melee:  ['head', 'legs', 'shield', 'gloves', 'boots', 'melee_cape', 'melee_neck', 'melee_ring'],
+        ranged: ['ranged_head', 'ranged_legs', 'ranged_off', 'ranged_gloves', 'ranged_boots', 'ranged_cape', 'ranged_neck', 'ranged_ring'],
+        magic:  ['magic_head', 'magic_legs', 'magic_off', 'magic_gloves', 'magic_boots', 'cape', 'magic_neck', 'magic_ring'],
+      };
+      const style = pick(['melee', 'ranged', 'magic']);
+      const slotPrefix = Math.random() < 0.10 ? 'neck' : pick(stylePools[style]);
       loot.push({
         uid: `loot_${Math.random().toString(36).slice(2, 9)}`,
         type: 'item',

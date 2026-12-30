@@ -2947,7 +2947,7 @@ window.Eldervale = window.Eldervale || {};
     let totalPwr = DH.Balance.combat.basePlayerPower + combatLvl * DH.Balance.combat.playerPowerPerCombatLv
       + (style === 'melee' ? b.meleeMaxHitBonus : style === 'magic' ? b.magicDmgBonus : b.rangedDmgBonus);
     let totalArm = DH.Balance.combat.basePlayerArmour + b.defenceBonus + combatLvl * DH.Balance.combat.playerArmourPerCombatLv;
-    let totalHp = b.baseMaxHp + (state.ringTiers.tank || 0) * 20;
+    let totalHp = b.baseMaxHp + (state.ringActiveClass === 'tank' ? (state.ringTiers.tank || 0) * 20 : 0);
     for (const sl of DH.State.STAT_GEAR_SLOTS) {
       if (!eq[sl]) continue;
       if (sl === 'shield' && twoH) continue;
@@ -4244,7 +4244,7 @@ window.Eldervale = window.Eldervale || {};
     if (m.vulnerableTimer > 0) statusTags.push(`🎯 +40% Vuln`);
     if (m.weakenTimer > 0) statusTags.push(`🛡️ Weakened`);
 
-    const enemyRawMaxHit = Math.max(1, Math.round((m.maxHit || 12) * (m.weakenTimer > 0 ? 0.75 : 1)));
+    const enemyRawMaxHit = Math.max(1, Math.round((m.maxHit || 12) * (m.weakenTimer > 0 ? 0.85 : 1)));
     const enemyMitMaxHit = Math.max(1, Math.round(enemyRawMaxHit * (1 - (pStats.dmgReduction || 0))));
     const enemyHitPct = Math.round((1 - (pStats.dodgeChance || 0)) * 100);
     const yourHitPct = Math.round((pStats.hitChance || 0.75) * 100);

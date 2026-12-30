@@ -139,8 +139,9 @@ window.Eldervale = window.Eldervale || {};
 
       // Gear Overhaul Step 3
       setSynergyPerPiece: 0.04,   // +4% accuracy & damage per matching-style armour piece (Head/Body/Legs/Off-hand)
+      twoHandedDmgMult: 1.14,     // +14% power multiplier for 2H weapons so 2H holds ~10–15% sustained DPS lead over 1H + Off-hand
       noAmmoFallbackMult: 0.55,   // Weak basic shot / cantrip when out of Arrows or Runes
-      autoEatCooldownSec: 1.5,    // Min seconds between Auto-Eat triggers
+      autoEatCooldownSec: 3.0,    // Shared cooldown (seconds) for Healing Potions & Auto-Heal triggers
 
       // Monster scaling (Regular: DLv - 2 .. DLv + 1 | Boss: DLv + 2 .. DLv + 4)
       mobHpBase: 160,

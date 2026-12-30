@@ -28,7 +28,7 @@
   - **Expedition** (`dungeoneering`, `1–120`): RS3 XP table; unlocks Floors `1–60` & Orin rewards.
   - **`Player Level`** = `Gathering Level + Artisan Level` (`state.js:681-684`).
 - **Hero Creation (`state.js:1408-1445`):** Fresh heroes start with `5` in all 5 stats (`startingStatValue = 5`) plus class bonuses:
-  - **Vanguard:** `+2 STR, +1 CON`, `melee_wep_t1`, `melee_arm_t1`, `berserker` relic (also sets `equipment.ammo = 'law_rune'` — see `RISK:` below).
+  - **Vanguard:** `+2 STR, +1 CON`, `melee_wep_t1`, `melee_arm_t1`, `berserker` relic (`equipment.ammo = null`).
   - **Pathfinder:** `+2 PER, +1 ATK`, `ranged_wep_t1`, `ranged_arm_t1`, `60× arrows_t1`, `sniper` relic.
   - **Arcanist:** `+2 INT, +1 ATK`, `magic_wep_t1`, `magic_arm_t1`, `60× runes_t1`, `blazer` relic.
 - **Universal Formulas (`state.js:504-512, 557-573`):**
@@ -78,7 +78,5 @@
 - **Simulation Workflows:** Read-only `"test combat"` (`.agent/workflows/test-combat.md`) and `"test economy"` (`.agent/workflows/test-economy.md`). Keep balance numbers in `src/balance.js` and static definitions in `src/data.js`.
 
 ## 6. Risks & TODOs
-- `RISK:` **`STAT_GEAR_SLOTS` Includes `'ammo'` (`state.js:218`):** `switchLoadoutPreset()` (`dungeon.js:915, 944`), `applyLoadoutPreset()` (`dungeon.js:1006, 1029`), and `extractRunToBank()` (`dungeon.js:190-196`) add/remove `1` unit of ammo even though `equipment.ammo` is intended as a pointer to Stash/Bag stacks (potential duping/loss edge cases).
-- `RISK:` **Vanguard Starter Ammo Conflict (`state.js:1420`):** `createHero()` sets `equipment.ammo = 'law_rune'`, which conflicts with the dedicated Teleporter slot and is stripped on load (`state.js:1275-1280`).
 - `RISK:` **Stale `SPEC.md` Drift:** `SPEC.md` still describes Safe Death without Soul Heart, `55%` Merchant sell ratio, `60c/80c` blessings (`2.4^tier`), `+2.5%/max +30%` Artisan quality, 5 Guild Ranks, `PRAYERS`/`PARTY_ROSTER` (absent from `src/`), and `eldervale-cache-v5` (actually `v18`). Always trust `src/*.js` over `SPEC.md`.
 - `TODO:` `partySize` is forced to `1` in `startFloor()` (`dungeon.js:34`) and `applyParsedSave()` (`state.js:1260`), leaving `partyHpMult` (`generator.js:58`) and `useGroupGatestone()` (`dungeon.js:441`) unused.
