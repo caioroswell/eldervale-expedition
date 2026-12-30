@@ -41,8 +41,10 @@ window.Eldervale = window.Eldervale || {};
   }
 
   function getTierForFloor(floor, isCritPath) {
+    const state = DH.State.get();
     const combatLvl = DH.State.getDungeonLevel();
-    const effective = Math.max(combatLvl, Math.round(floor * 1.4));
+    const isSafeFarm = !!(state.setup && state.setup.safeFarmLevel !== null && state.setup.safeFarmLevel >= 1);
+    const effective = isSafeFarm ? combatLvl : Math.max(combatLvl, Math.round(floor * 1.4));
     return getTierForLevel(effective, isCritPath);
   }
 
@@ -240,11 +242,22 @@ window.Eldervale = window.Eldervale || {};
   }
 
   function generateFloor(config) {
+    const state = DH.State.get();
     const floor = config.floor || 1;
     const dungeonLevel = DH.State.getDungeonLevel();
+    const isSafeFarm = !!(state.setup && state.setup.safeFarmLevel !== null && state.setup.safeFarmLevel >= 1);
+    const effectiveFloor = isSafeFarm ? Math.min(floor, Math.max(1, Math.ceil(dungeonLevel / 2))) : floor;
     const sizeDef = DH.Data.SIZES[config.size] || DH.Data.SIZES.small;
     const compDef = DH.Data.COMPLEXITIES.find((c) => c.level === config.complexity) || DH.Data.COMPLEXITIES[5];
     const theme = DH.Data.getThemeForFloor(floor);
+    const safeTier = isSafeFarm ? getTierForFloor(effectiveFloor, false) : null;
+    const safeTierDef = safeTier ? DH.Data.TIERS[safeTier - 1] : null;
+    const dropTheme = isSafeFarm
+      ? {
+          ...DH.Data.getThemeForFloor(effectiveFloor),
+          rareMat: (safeTierDef && safeTierDef.rareReq) || DH.Data.getThemeForFloor(effectiveFloor).rareMat,
+        }
+      : theme;
     const partySize = config.partySize || 1;
 
     const { cols, rows } = sizeDef;
@@ -483,16 +496,16 @@ window.Eldervale = window.Eldervale || {};
 
       if (room.kind === 'boss') {
         const bossTemplate = pick(theme.bosses);
-        room.monsters = [buildMonster(bossTemplate, dungeonLevel, partySize, true, theme)];
+        room.monsters = [buildMonster(bossTemplate, dungeonLevel, partySize, true, dropTheme)];
         totalMonsters += 1;
         continue;
       }
 
       if (room.kind === 'puzzle') {
         if (compDef.hasSkilling && Math.random() < 0.65) {
-          room.nodes = generateSkillingNodes(room.isCritPath, theme);
+          room.nodes = generateSkillingNodes(room.isCritPath, dropTheme);
         }
-        room.loot.push(...generateRoomLoot(lootTier, dungeonLevel, !room.isCritPath, compDef.hasSkilling, theme));
+        room.loot.push(...generateRoomLoot(lootTier, dungeonLevel, !room.isCritPath, compDef.hasSkilling, dropTheme));
         continue;
       }
 
@@ -502,7 +515,7 @@ window.Eldervale = window.Eldervale || {};
           ? randInt(1, 2)
           : randInt(1, Math.min(3, 1 + Math.ceil(partySize / 2)));
         for (let m = 0; m < mobCount; m++) {
-          room.monsters.push(buildMonster(pick(theme.monsters), dungeonLevel, partySize, false, theme));
+          room.monsters.push(buildMonster(pick(theme.monsters), dungeonLevel, partySize, false, dropTheme));
         }
         totalMonsters += mobCount;
 
@@ -521,11 +534,11 @@ window.Eldervale = window.Eldervale || {};
       }
 
       if (compDef.hasSkilling && Math.random() < 0.68) {
-        room.nodes = generateSkillingNodes(room.isCritPath, theme);
+        room.nodes = generateSkillingNodes(room.isCritPath, dropTheme);
       }
 
       if (!room.isCritPath || Math.random() < 0.58) {
-        room.loot.push(...generateRoomLoot(lootTier, dungeonLevel, !room.isCritPath, compDef.hasSkilling, theme));
+        room.loot.push(...generateRoomLoot(lootTier, dungeonLevel, !room.isCritPath, compDef.hasSkilling, dropTheme));
       }
     }
 
@@ -533,6 +546,8 @@ window.Eldervale = window.Eldervale || {};
       cols,
       rows,
       dungeonLevel,
+      effectiveFloor,
+      safeFarmActive: isSafeFarm,
       homeKey,
       bossKey,
       rooms,

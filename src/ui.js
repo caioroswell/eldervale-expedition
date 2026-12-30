@@ -4615,25 +4615,38 @@ window.Eldervale = window.Eldervale || {};
 
   function renderHomeCraftingInner(run, compDef) {
     const rows = [];
+    const artLvl = DH.State.getEffectiveSkillLevel('artisan');
     for (let t = 1; t <= DH.Data.TIERS.length; t++) {
+      const td = DH.Data.TIERS[t - 1];
       const raw = run.bag[`raw_fish_t${t}`] || 0;
       if (raw > 0) {
-        const td = DH.Data.TIERS[t - 1];
-        rows.push(`<div class="item-row"><div class="item-left"><div class="item-ic">🔥</div><div><div class="item-title">Cook ${td.fish} (${raw})</div><div class="item-meta">Artisan XP</div></div></div><button class="btn btn-xs btn-success" data-action="craft" data-recipe="cook" data-arg="${t}">Cook</button></div>`);
+        const canCook = artLvl >= td.req;
+        rows.push(`<div class="item-row"><div class="item-left"><div class="item-ic">🔥</div><div><div class="item-title">Cook ${td.fish} (${raw})</div><div class="item-meta">Artisan Lv.${td.req}</div></div></div><button class="btn btn-xs btn-success" data-action="craft" data-recipe="cook" data-arg="${t}" ${!canCook ? 'disabled' : ''}>Cook</button></div>`);
       }
       const ore = run.bag[`ore_t${t}`] || 0;
       if (ore > 0) {
-        const td = DH.Data.TIERS[t - 1];
-        rows.push(`<div class="item-row"><div class="item-left"><div class="item-ic">🔨</div><div><div class="item-title">${td.metal} Furnace (${ore} ore)</div><div class="item-meta">2 Ore → T${t} Sword/Plate</div></div></div><div class="item-actions"><button class="btn btn-xs btn-primary" data-action="craft" data-recipe="smith_wep" data-arg="${t}" ${ore < 2 ? 'disabled' : ''}>Sword</button><button class="btn btn-xs" data-action="craft" data-recipe="smith_arm" data-arg="${t}" ${ore < 2 ? 'disabled' : ''}>Plate</button></div></div>`);
+        const rareHave = td.rareReq ? (run.bag[td.rareReq] || 0) : 1;
+        const rareName = td.rareReq && DH.Data.ITEMS[td.rareReq] ? DH.Data.ITEMS[td.rareReq].name : '';
+        const rareTxt = td.rareReq ? ` + 1 ${rareName}` : '';
+        const canWep = artLvl >= td.req && ore >= 2 && rareHave >= 1;
+        const canArm = artLvl >= td.req && ore >= 3 && rareHave >= 1;
+        rows.push(`<div class="item-row"><div class="item-left"><div class="item-ic">🔨</div><div><div class="item-title">${td.metal} Furnace (${ore} ore)</div><div class="item-meta">Lv.${td.req} • 2/3 Ore${rareTxt} → T${t} Sword/Plate</div></div></div><div class="item-actions"><button class="btn btn-xs btn-primary" data-action="craft" data-recipe="smith_wep" data-arg="${t}" ${!canWep ? 'disabled' : ''}>Sword</button><button class="btn btn-xs" data-action="craft" data-recipe="smith_arm" data-arg="${t}" ${!canArm ? 'disabled' : ''}>Plate</button></div></div>`);
       }
       const log = run.bag[`log_t${t}`] || 0;
       if (log > 0) {
-        const td = DH.Data.TIERS[t - 1];
-        rows.push(`<div class="item-row"><div class="item-left"><div class="item-ic">🧵</div><div><div class="item-title">${td.wood} Bench (${log} logs)</div><div class="item-meta">2 Logs → T${t} Bow/Staff</div></div></div><div class="item-actions"><button class="btn btn-xs btn-primary" data-action="craft" data-recipe="fletch_bow" data-arg="${t}" ${log < 2 ? 'disabled' : ''}>Bow</button><button class="btn btn-xs" data-action="craft" data-recipe="craft_staff" data-arg="${t}" ${log < 2 ? 'disabled' : ''}>Staff</button></div></div>`);
+        const rareHave = td.rareReq ? (run.bag[td.rareReq] || 0) : 1;
+        const rareName = td.rareReq && DH.Data.ITEMS[td.rareReq] ? DH.Data.ITEMS[td.rareReq].name : '';
+        const rareTxt = td.rareReq ? ` + 1 ${rareName}` : '';
+        const canWood = artLvl >= td.req && log >= 2 && rareHave >= 1;
+        rows.push(`<div class="item-row"><div class="item-left"><div class="item-ic">🧵</div><div><div class="item-title">${td.wood} Bench (${log} logs)</div><div class="item-meta">Lv.${td.req} • 2 Logs${rareTxt} → T${t} Bow/Staff</div></div></div><div class="item-actions"><button class="btn btn-xs btn-primary" data-action="craft" data-recipe="fletch_bow" data-arg="${t}" ${!canWood ? 'disabled' : ''}>Bow</button><button class="btn btn-xs" data-action="craft" data-recipe="craft_staff" data-arg="${t}" ${!canWood ? 'disabled' : ''}>Staff</button></div></div>`);
       }
     }
-    const herbs = Object.keys(run.bag).filter((id) => id.startsWith('herb_t')).reduce((a, k) => a + run.bag[k], 0);
-    rows.push(`<div class="item-row"><div class="item-left"><div class="item-ic">🧪</div><div><div class="item-title">Field Alchemy (${herbs} herbs)</div><div class="item-meta">1 Herb → Healing or Buff Pot</div></div></div><div class="item-actions"><button class="btn btn-xs btn-success" data-action="craft" data-recipe="brew_pot" data-arg="heal_pot_1" ${herbs < 1 ? 'disabled' : ''}>Heal</button><button class="btn btn-xs btn-primary" data-action="craft" data-recipe="brew_pot" data-arg="pot_combat" ${herbs < 1 ? 'disabled' : ''}>Combat</button></div></div>`);
+    const vials = run.bag.empty_vial || 0;
+    const h1 = run.bag.herb_t1 || 0;
+    const h2 = run.bag.herb_t2 || 0;
+    const canHealPot = vials >= 1 && h1 >= 1 && artLvl >= 1;
+    const canCbtPot = vials >= 1 && h2 >= 1 && artLvl >= 12;
+    rows.push(`<div class="item-row"><div class="item-left"><div class="item-ic">🧪</div><div><div class="item-title">Field Alchemy (${vials} vials)</div><div class="item-meta">1 Vial + 1 Silverleaf (Lv.1) / Frostmint (Lv.12)</div></div></div><div class="item-actions"><button class="btn btn-xs btn-success" data-action="craft" data-recipe="brew_pot" data-arg="heal_pot_1" ${!canHealPot ? 'disabled' : ''}>Heal</button><button class="btn btn-xs btn-primary" data-action="craft" data-recipe="brew_pot" data-arg="pot_combat" ${!canCbtPot ? 'disabled' : ''}>Combat</button></div></div>`);
 
     if (compDef.hasSummoning) {
       rows.push(`<div class="item-row" style="border-color:rgba(192,132,252,0.45)"><div class="item-left"><div class="item-ic">🐺</div><div><div class="item-title">Summoning Obelisk ${run.familiar ? '(' + (run.familiar === 'bloodrager' ? 'Ember Wolf' : 'Stone Golem') + ')' : ''}</div><div class="item-meta">${formatMoneyText(150)} → Ember Wolf / Stone Golem</div></div></div><div class="item-actions"><button class="btn btn-xs btn-gold" data-action="craft" data-recipe="summon" data-arg="bloodrager" ${run.coins < 150 ? 'disabled' : ''}>Dmg</button><button class="btn btn-xs" data-action="craft" data-recipe="summon" data-arg="titan" ${run.coins < 150 ? 'disabled' : ''}>Tank</button></div></div>`);
@@ -5232,7 +5245,7 @@ window.Eldervale = window.Eldervale || {};
           </div>
           <div class="seg-row" style="margin-bottom:6px">
             <button class="btn btn-xs" data-action="reset-guides">❓ Guides</button>
-            <button class="btn btn-xs btn-gold" data-action="grant-test-kit">🧪 Test Kit</button>
+            ${(DH.DEBUG === true || (typeof location !== 'undefined' && new URLSearchParams(location.search || '').get('debug') === '1')) ? `<button class="btn btn-xs btn-gold" data-action="grant-test-kit">🧪 Test Kit</button>` : ''}
             <button class="btn btn-xs btn-danger" data-action="hard-reset">🗑️ Reset</button>
           </div>
           <div class="card-sub" style="font-size:10.5px;line-height:1.35">Switching between Safari/Web and a Home Screen App? Copy your Save String first — mobile browsers can separate Web vs. App storage.</div>
@@ -6502,6 +6515,7 @@ window.Eldervale = window.Eldervale || {};
         render();
         break;
       case 'grant-test-kit':
+        if (DH.DEBUG !== true && !(typeof location !== 'undefined' && new URLSearchParams(location.search || '').get('debug') === '1')) break;
         closeSheet();
         DH.Dungeon.grantTestStash();
         state.ui.townTab = 'loadout';

@@ -85,6 +85,8 @@ window.Eldervale = window.Eldervale || {};
 
     state.run = {
       floor: setup.floor,
+      effectiveFloor: map.effectiveFloor || setup.floor,
+      safeFarmActive: !!map.safeFarmActive,
       dungeonLevel: map.dungeonLevel,
       themeId: theme.id,
       size: setup.size,
@@ -1232,7 +1234,7 @@ window.Eldervale = window.Eldervale || {};
     const ec = DH.Balance.economy;
     const mwMult = state.masterwork && state.masterwork[itemId] ? ec.masterworkSellMult : 1.0;
     const sellBonus = (state.rewards && state.rewards.charming_imp ? 0.15 : 0) + (DH.State.getEquippedRingEffects().goldFindBonus || 0);
-    return Math.max(5, Math.round((item.price || 20) * ec.merchantSellRatio * mwMult * (1 + sellBonus)));
+    return Math.max(1, Math.round((item.price || 20) * ec.merchantSellRatio * mwMult * (1 + sellBonus)));
   }
 
   function sellFromBank(itemId, qty = 1) {
@@ -2998,7 +3000,7 @@ window.Eldervale = window.Eldervale || {};
     if (!item || !removeBagItem(run, itemId, 1)) return;
     const state = DH.State.get();
     const sellBonus = (state.rewards.charming_imp ? 0.15 : 0) + (DH.State.getEquippedRingEffects().goldFindBonus || 0);
-    const refund = Math.max(8, Math.round((item.price || 20) * DH.Balance.economy.smugglerSellRatio * (1 + sellBonus)));
+    const refund = Math.max(1, Math.round((item.price || 20) * DH.Balance.economy.smugglerSellRatio * (1 + sellBonus)));
     run.coins += refund;
     DH.UI.toast(`🪙 Sold ${item.name} for ${DH.UI.formatMoneyText(refund)}`, 'gold');
     DH.State.save();
@@ -3007,7 +3009,13 @@ window.Eldervale = window.Eldervale || {};
   function craftAtHome(recipeType, tierOrId) {
     const state = DH.State.get();
     const run = state.run;
-    if (!run) return;
+    if (!run) return false;
+    const now = Date.now();
+    if (recipeType !== 'summon' && run.homeCraftCdUntil && now < run.homeCraftCdUntil) {
+      const rem = ((run.homeCraftCdUntil - now) / 1000).toFixed(1);
+      DH.UI.toast(`⏳ Crafting in progress (${rem}s)…`, 'info');
+      return false;
+    }
     const b = DH.State.getStatBonuses();
     const saveMat = Math.random() < b.saveMatChance;
     const extraOut = Math.random() < b.extraOutputChance ? 2 : 1;
@@ -3017,11 +3025,14 @@ window.Eldervale = window.Eldervale || {};
       const t = tierOrId;
       const rawId = `raw_fish_t${t}`;
       const tierDef = DH.Data.TIERS[t - 1];
-      if (artLvl < Math.max(1, tierDef.req - 5)) {
-        DH.UI.toast(`Requires Artisan Lv.${Math.max(1, tierDef.req - 5)}`, 'danger');
-        return;
+      if (!tierDef) return false;
+      if (artLvl < tierDef.req) {
+        DH.UI.toast(`Requires Artisan Lv.${tierDef.req}`, 'danger');
+        return false;
       }
-      if (!(run.bag[rawId] > 0)) return;
+      if (!(run.bag[rawId] > 0)) return false;
+      const cookTime = DH.State.getActionTime(1.8 + t * 0.18, b.cookAlchSpeed);
+      run.homeCraftCdUntil = now + Math.round(cookTime * 1000);
       if (!saveMat) removeBagItem(run, rawId, 1);
       addBagItem(run, `food_t${t}`, extraOut);
       const xp = DH.Balance.getTierArtisanXp(t, DH.Balance.xp.cookXpMult);
@@ -3031,12 +3042,27 @@ window.Eldervale = window.Eldervale || {};
       const t = tierOrId;
       const oreId = `ore_t${t}`;
       const tierDef = DH.Data.TIERS[t - 1];
-      if (artLvl < Math.max(1, tierDef.req - 5)) {
-        DH.UI.toast(`Requires Artisan Lv.${Math.max(1, tierDef.req - 5)}`, 'danger');
-        return;
+      if (!tierDef) return false;
+      if (artLvl < tierDef.req) {
+        DH.UI.toast(`Requires Artisan Lv.${tierDef.req}`, 'danger');
+        return false;
       }
-      if ((run.bag[oreId] || 0) < 2) return;
-      removeBagItem(run, oreId, saveMat ? 1 : 2);
+      const oreNeed = recipeType === 'smith_arm' ? 3 : 2;
+      if ((run.bag[oreId] || 0) < oreNeed) {
+        DH.UI.toast(`Need ${oreNeed}× ${tierDef.metal} Ore in bag!`, 'danger');
+        return false;
+      }
+      if (tierDef.rareReq && (run.bag[tierDef.rareReq] || 0) < 1) {
+        const rm = DH.Data.ITEMS[tierDef.rareReq];
+        DH.UI.toast(`Need 1× ${rm ? rm.name : tierDef.rareReq} in bag!`, 'danger');
+        return false;
+      }
+      const smithTime = DH.State.getActionTime(recipeType === 'smith_arm' ? (2.5 + t * 0.32) : (2.2 + t * 0.3), b.smithWoodSpeed);
+      run.homeCraftCdUntil = now + Math.round(smithTime * 1000);
+      if (!saveMat) {
+        removeBagItem(run, oreId, oreNeed);
+        if (tierDef.rareReq) removeBagItem(run, tierDef.rareReq, 1);
+      }
       const outId = recipeType === 'smith_wep' ? `melee_wep_t${t}` : `melee_arm_t${t}`;
       addBagItem(run, outId, 1);
       if (b.craftGearPowerBonus > 0) {
@@ -3054,19 +3080,34 @@ window.Eldervale = window.Eldervale || {};
         state.masterwork[outId] = true;
         mw = ' ★MASTERWORK!';
       }
-      const xp = DH.Balance.getTierArtisanXp(t, 1.0);
+      const xp = DH.Balance.getTierArtisanXp(t, recipeType === 'smith_arm' ? 1.12 : 1.0);
       DH.State.addSkillXp('artisan', xp);
       DH.UI.toast(`🔨 Forged ${DH.Data.ITEMS[outId].name}${mw}${qualMsg} (+${xp} Artisan XP)!`, (mw || qualMsg) ? 'gold' : 'success');
     } else if (recipeType === 'fletch_bow' || recipeType === 'craft_staff') {
       const t = tierOrId;
       const logId = `log_t${t}`;
       const tierDef = DH.Data.TIERS[t - 1];
-      if (artLvl < Math.max(1, tierDef.req - 5)) {
-        DH.UI.toast(`Requires Artisan Lv.${Math.max(1, tierDef.req - 5)}`, 'danger');
-        return;
+      if (!tierDef) return false;
+      if (artLvl < tierDef.req) {
+        DH.UI.toast(`Requires Artisan Lv.${tierDef.req}`, 'danger');
+        return false;
       }
-      if ((run.bag[logId] || 0) < 2) return;
-      removeBagItem(run, logId, saveMat ? 1 : 2);
+      if ((run.bag[logId] || 0) < 2) {
+        DH.UI.toast(`Need 2× ${tierDef.wood} Logs in bag!`, 'danger');
+        return false;
+      }
+      if (tierDef.rareReq && (run.bag[tierDef.rareReq] || 0) < 1) {
+        const rm = DH.Data.ITEMS[tierDef.rareReq];
+        DH.UI.toast(`Need 1× ${rm ? rm.name : tierDef.rareReq} in bag!`, 'danger');
+        return false;
+      }
+      const spd = recipeType === 'craft_staff' ? b.cookAlchSpeed : b.smithWoodSpeed;
+      const woodTime = DH.State.getActionTime(2.2 + t * 0.3, spd);
+      run.homeCraftCdUntil = now + Math.round(woodTime * 1000);
+      if (!saveMat) {
+        removeBagItem(run, logId, 2);
+        if (tierDef.rareReq) removeBagItem(run, tierDef.rareReq, 1);
+      }
       const outId = recipeType === 'fletch_bow' ? `ranged_wep_t${t}` : `magic_wep_t${t}`;
       addBagItem(run, outId, 1);
       if (b.craftGearPowerBonus > 0) {
@@ -3089,26 +3130,49 @@ window.Eldervale = window.Eldervale || {};
       DH.UI.toast(`🏹 Crafted ${DH.Data.ITEMS[outId].name}${mw}${qualMsg} (+${xp} Artisan XP)!`, (mw || qualMsg) ? 'gold' : 'success');
     } else if (recipeType === 'brew_pot') {
       const potId = tierOrId;
-      const herbKey = Object.keys(run.bag).find((id) => id.startsWith('herb_t') && run.bag[id] > 0);
-      if (!herbKey) {
-        DH.UI.toast('Need any Herb in bag to brew!', 'danger');
-        return;
+      const potDef = DH.Data.POTIONS.find((p) => p.id === potId);
+      if (!potDef) return false;
+      const reqLvl = potDef.artisanReq || 1;
+      if (artLvl < reqLvl) {
+        DH.UI.toast(`Requires Artisan Lv.${reqLvl} to brew ${potDef.name}!`, 'danger');
+        return false;
       }
-      if (!saveMat) removeBagItem(run, herbKey, 1);
+      const herbTier = potDef.herbTier || 1;
+      const herbKey = `herb_t${herbTier}`;
+      if ((run.bag.empty_vial || 0) < 1) {
+        DH.UI.toast('Need 1× Crystal Vial in bag to brew!', 'danger');
+        return false;
+      }
+      if ((run.bag[herbKey] || 0) < 1) {
+        const hIt = DH.Data.ITEMS[herbKey];
+        DH.UI.toast(`Need 1× ${hIt ? hIt.name : herbKey} in bag to brew ${potDef.name}!`, 'danger');
+        return false;
+      }
+      if (potDef.rareMat && (run.bag[potDef.rareMat] || 0) < 1) {
+        const rm = DH.Data.ITEMS[potDef.rareMat];
+        DH.UI.toast(`Need 1× ${rm ? rm.name : potDef.rareMat} in bag to brew ${potDef.name}!`, 'danger');
+        return false;
+      }
+      const brewTime = DH.State.getActionTime(potDef.baseTime || 2.4, b.cookAlchSpeed);
+      run.homeCraftCdUntil = now + Math.round(brewTime * 1000);
+      if (!saveMat) {
+        removeBagItem(run, 'empty_vial', 1);
+        removeBagItem(run, herbKey, 1);
+        if (potDef.rareMat) removeBagItem(run, potDef.rareMat, 1);
+      }
       addBagItem(run, potId, extraOut);
-      const herbTier = Number(herbKey.replace('herb_t', '')) || 1;
       const xp = DH.Balance.getTierArtisanXp(herbTier, 0.85);
       DH.State.addSkillXp('artisan', xp);
-      DH.UI.toast(`🧪 Brewed ${extraOut}× ${DH.Data.ITEMS[potId].name} (+${xp} Artisan XP)!`, 'success');
+      DH.UI.toast(`🧪 Brewed ${extraOut}× ${potDef.name} (+${xp} Artisan XP)!`, 'success');
     } else if (recipeType === 'summon') {
       const compDef = DH.Data.COMPLEXITIES.find((c) => c.level === run.complexity);
       if (!compDef || !compDef.hasSummoning) {
         DH.UI.toast('Summoning Obelisk is active on High Complexity (C6)!', 'danger');
-        return;
+        return false;
       }
       if (run.coins < 150) {
         DH.UI.toast(`Requires ${DH.UI.formatMoneyText(150)}.`, 'danger');
-        return;
+        return false;
       }
       run.coins -= 150;
       run.familiar = tierOrId;
@@ -3116,6 +3180,7 @@ window.Eldervale = window.Eldervale || {};
       DH.UI.toast(`✨ Summoned ${tierOrId.toUpperCase()} familiar for this floor!`, 'gold');
     }
     DH.State.save();
+    return true;
   }
 
   // ==========================================================================
@@ -3128,13 +3193,17 @@ window.Eldervale = window.Eldervale || {};
 
     const bx = DH.Balance.xp;
     const floorNum = run.floor;
+    const rewardFloor = run.safeFarmActive
+      ? Math.min(floorNum, run.effectiveFloor || Math.max(1, Math.ceil((run.dungeonLevel || 1) / 2)))
+      : floorNum;
     const prestigeBase = Math.max(1, state.prestige || DH.State.getCompletedFloorCount() + 1);
-    const targetLv = Math.min(119, Math.max(2, floorNum * 2));
+    const effectivePrestige = run.safeFarmActive ? Math.min(prestigeBase, rewardFloor) : prestigeBase;
+    const targetLv = Math.min(119, Math.max(2, rewardFloor * 2));
     const stepXp = DH.Data.xpForLevel(targetLv) - DH.Data.xpForLevel(targetLv - 1);
-    const minFloorXp = bx.floorBaseMinXp + (run.floor - 1) * (bx.floorBasePerFloor || 0);
+    const minFloorXp = bx.floorBaseMinXp + (rewardFloor - 1) * (bx.floorBasePerFloor || 0);
     const baseXp = Math.round(
       Math.max(minFloorXp, stepXp * bx.floorStepFactor) *
-      (bx.prestigeBaseFactor + Math.min(prestigeBase, 60) * bx.prestigePerFloor)
+      (bx.prestigeBaseFactor + Math.min(effectivePrestige, 60) * bx.prestigePerFloor)
     );
 
     const sizeMultPct = sizeDef.xpBonusPct;
@@ -3161,6 +3230,8 @@ window.Eldervale = window.Eldervale || {};
 
     return {
       floor: floorNum,
+      rewardFloor,
+      safeFarmActive: !!run.safeFarmActive,
       dungeonLevel: run.dungeonLevel,
       themeName: DH.Data.getThemeForFloor(floorNum).name,
       sizeName: sizeDef.name,
@@ -3258,6 +3329,8 @@ window.Eldervale = window.Eldervale || {};
   }
 
   function grantTestStash() {
+    const debugOn = DH.DEBUG === true || (typeof location !== 'undefined' && new URLSearchParams(location.search || '').get('debug') === '1');
+    if (!debugOn) return false;
     const state = DH.State.get();
 
     // 1. Currencies & Maxed Progression (unlocks all 8 tiers, 60 floors, C1-C6, Large 8x8)

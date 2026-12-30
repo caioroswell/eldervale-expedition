@@ -574,7 +574,7 @@ window.Eldervale = window.Eldervale || {};
       bindable: true,
       bindType: 'gear',
       tags: ['metal'],
-      price: t.value * 2,
+      price: t.tier === 1 ? Math.round(t.value * 1.55) : t.value * 2,
       guide: `T${t.tier} 2H Melee (+${mainStat + meleeLateStr} STR, +${secStat + meleeLateAtk} ATK, high burst power).`,
     });
     regItem({
@@ -595,7 +595,7 @@ window.Eldervale = window.Eldervale || {};
       bindable: true,
       bindType: 'gear',
       tags: ['metal'],
-      price: Math.round(t.value * 1.75),
+      price: Math.round(t.value * (t.tier === 1 ? 1.40 : 1.75)),
       guide: `T${t.tier} 1H Melee (fast swing, pairs with Off-hand Shield).`,
     });
     regItem({
@@ -616,7 +616,7 @@ window.Eldervale = window.Eldervale || {};
       bindable: true,
       bindType: 'gear',
       tags: ['wood'],
-      price: t.value * 2,
+      price: t.tier === 1 ? Math.round(t.value * 1.55) : t.value * 2,
       guide: `T${t.tier} 2H Ranged (fires Arrows; weak basic shot at 0 ammo).`,
     });
     regItem({
@@ -637,7 +637,7 @@ window.Eldervale = window.Eldervale || {};
       bindable: true,
       bindType: 'gear',
       tags: ['wood'],
-      price: Math.round(t.value * 1.75),
+      price: Math.round(t.value * (t.tier === 1 ? 1.40 : 1.75)),
       guide: `T${t.tier} 1H Ranged (fast bolts, pairs with Off-hand Buckler/Shield).`,
     });
     regItem({
@@ -659,7 +659,7 @@ window.Eldervale = window.Eldervale || {};
       bindable: true,
       bindType: 'gear',
       tags: ['wood', 'cloth'],
-      price: t.value * 2,
+      price: t.tier === 1 ? Math.round(t.value * 1.55) : t.value * 2,
       guide: `T${t.tier} 2H Magic (+${runeSavePct}% extra Rune conservation; weak cantrip at 0 runes).`,
     });
     regItem({
@@ -681,7 +681,7 @@ window.Eldervale = window.Eldervale || {};
       bindable: true,
       bindType: 'gear',
       tags: ['wood', 'cloth'],
-      price: Math.round(t.value * 1.75),
+      price: Math.round(t.value * (t.tier === 1 ? 1.40 : 1.75)),
       guide: `T${t.tier} 1H Magic (fast cast, pairs with Off-hand Spellbook).`,
     });
 
@@ -1304,7 +1304,7 @@ window.Eldervale = window.Eldervale || {};
       bindable: true,
       bindType: 'ammo',
       tags: ['metal'],
-      price: Math.max(4, Math.round(t.value * 0.06)),
+      price: Math.max(3, Math.round(t.value * 0.06)),
       guide: `T${t.tier} Ranged Ammo (+${ammoBonusPct}% Ranged dmg${lateStatBonus > 0 ? `, +${lateStatBonus} PER` : ''} • ${Math.round(salvageRate * 100)}% salvage rate).`,
     });
     regItem({
@@ -1323,7 +1323,7 @@ window.Eldervale = window.Eldervale || {};
       bindable: true,
       bindType: 'ammo',
       tags: ['cloth'],
-      price: Math.max(4, Math.round(t.value * 0.06)),
+      price: Math.max(3, Math.round(t.value * 0.06)),
       guide: `T${t.tier} Combat Runes (+${ammoBonusPct}% Magic dmg${lateStatBonus > 0 ? `, +${lateStatBonus} INT` : ''} • ${Math.round(salvageRate * 100)}% salvage rate).`,
     });
 
@@ -1494,7 +1494,7 @@ window.Eldervale = window.Eldervale || {};
     { id: 'ring_crit_t1',    name: "Berserker's Signet",  icon: '💍', tier: 1, req: 1,  power: 4,  armour: 2,  hpBonus: 10, statBonus: { atk: 2, str: 2 }, ringEffect: { critBonus: 0.04 },                         price: 120,  guide: 'Utility Ring: +4% Crit Chance & +2 ATK/STR.' },
     { id: 'ring_crit_t2',    name: "Ravager's Signet",    icon: '💍', tier: 4, req: 35, power: 14, armour: 6,  hpBonus: 35, statBonus: { atk: 6, str: 6 }, ringEffect: { critBonus: 0.08 },                         price: 680,  guide: 'Utility Ring: +8% Crit Chance & +6 ATK/STR.' },
     { id: 'ring_crit_t3',    name: 'Apex Signet',         icon: '💍', tier: 7, req: 75, power: 28, armour: 12, hpBonus: 70, statBonus: { atk: 12, str: 12 }, ringEffect: { critBonus: 0.12 },                       price: 2600, guide: 'Utility Ring: +12% Crit Chance & +12 ATK/STR.' },
-    { id: 'ring_wealth_t1',  name: 'Ring of Fortune',     icon: '💍', tier: 1, req: 1,  power: 2,  armour: 2,  hpBonus: 10, statBonus: { per: 3 },         ringEffect: { goldFindBonus: 0.15, rareDropBonus: 0.06 }, price: 140,  guide: 'Utility Ring: +15% Coin Find & +6% Rare Drop Chance.' },
+    { id: 'ring_wealth_t1',  name: 'Ring of Fortune',     icon: '💍', tier: 1, req: 1,  power: 2,  armour: 2,  hpBonus: 10, statBonus: { per: 3 },         ringEffect: { goldFindBonus: 0.15, rareDropBonus: 0.06 }, price: 125,  guide: 'Utility Ring: +15% Coin Find & +6% Rare Drop Chance.' },
     { id: 'ring_wealth_t2',  name: 'Ring of Prosperity',  icon: '💍', tier: 4, req: 35, power: 8,  armour: 6,  hpBonus: 30, statBonus: { per: 8 },         ringEffect: { goldFindBonus: 0.30, rareDropBonus: 0.12 }, price: 760,  guide: 'Utility Ring: +30% Coin Find & +12% Rare Drop Chance.' },
     { id: 'ring_wealth_t3',  name: 'Sovereign Band',      icon: '💍', tier: 7, req: 75, power: 16, armour: 12, hpBonus: 60, statBonus: { per: 15 },        ringEffect: { goldFindBonus: 0.45, rareDropBonus: 0.18 }, price: 2900, guide: 'Utility Ring: +45% Coin Find & +18% Rare Drop Chance.' },
     { id: 'ring_gather_t1',  name: "Forager's Band",      icon: '💍', tier: 1, req: 1,  power: 1,  armour: 2,  hpBonus: 10, statBonus: { per: 2, str: 2 }, gatherMultBonus: 0.12, ringEffect: { gatherSpeedBonus: 0.10 }, price: 130,  guide: 'Utility Ring: +10% Gather Speed & +12% Gather Yield.' },
@@ -1532,7 +1532,7 @@ window.Eldervale = window.Eldervale || {};
   for (const m of RARE_MATERIALS) regItem(m);
 
   // Teleport Rune (charges your Teleporter equipment slot up to 10 Teleport Charges before entering a dungeon)
-  regItem({ id: 'law_rune', name: 'Teleport Rune', icon: '🌀', category: 'material', stackable: true, price: 32, guide: 'Charge your Teleporter slot in Loadout (1 Rune = 1 Teleport Charge, max 10).' });
+  regItem({ id: 'law_rune', name: 'Teleport Rune', icon: '🌀', category: 'material', stackable: true, price: 16, guide: 'Charge your Teleporter slot in Loadout (1 Rune = 1 Teleport Charge, max 10).' });
 
   // Respawn Token (pack in Dungeon Pack as a safety net when pushing new floor thresholds)
   regItem({ id: 'soul_heart', name: 'Soul Heart', icon: '💜', category: 'consumable', stackable: true, price: 2500, guide: 'Pack in your Dungeon Pack as a safety net! Revives you in the Home Room on death (max 2 per floor); without one, death kicks you out to Campfire.' });
@@ -1569,7 +1569,7 @@ window.Eldervale = window.Eldervale || {};
 
   // --- Camp Farm Plot Upgrades (8 Patches across 2 Courtyards + 2 Center Trees + Perimeter Stations) ---
   const GARDEN_PLOT_COSTS = [0, 8000, 40000, 120000, 260000, 500000, 750000, 1100000];
-  const GARDEN_PLOT_REQS = [1, 5, 25, 45, 65, 80, 90, 100];
+  const GARDEN_PLOT_REQS = [1, 5, 25, 45, 65, 80, 90, 95];
   const GARDEN_PLOT_MATS = [
     [],
     [{ id: 'log_t1', qty: 10 }, { id: 'herb_t1', qty: 5 }],
