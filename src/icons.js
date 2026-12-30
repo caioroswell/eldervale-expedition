@@ -521,6 +521,78 @@ window.Eldervale = window.Eldervale || {};
     info: `<svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M9 9h7"/><path d="M9 13h7"/><path d="M9 17h4"/></svg>`,
   };
 
+  // Sliced 64x64 RGBA PNG icon manifest (assets/icons/<category>/)
+  const PNG_ICONS = (() => {
+    const map = {};
+    const tiered = [
+      // Armor — Magic (48)
+      ['magic_head', 'armor_magic', 'runic_hats'],
+      ['cape', 'armor_magic', 'runic_mantles'],
+      ['magic_legs', 'armor_magic', 'runic_robe_bottoms'],
+      ['magic_arm', 'armor_magic', 'runic_robes'],
+      ['magic_boots', 'armor_magic', 'runic_slippers'],
+      ['magic_gloves', 'armor_magic', 'runic_spellwraps'],
+      // Armor — Melee (48)
+      ['melee_cape', 'armor_melee', 'heavy_cloaks'],
+      ['melee_arm', 'armor_melee', 'heavy_plate_armor'],
+      ['gloves', 'armor_melee', 'plate_gauntlets'],
+      ['legs', 'armor_melee', 'plate_greaves'],
+      ['head', 'armor_melee', 'plate_helmets'],
+      ['boots', 'armor_melee', 'plate_sabatons'],
+      // Armor — Ranged (48)
+      ['ranged_boots', 'armor_ranged', 'scout_boots'],
+      ['ranged_gloves', 'armor_ranged', 'scout_bracers'],
+      ['ranged_head', 'armor_ranged', 'scout_hoods'],
+      ['ranged_arm', 'armor_ranged', 'scout_leather_armor'],
+      ['ranged_legs', 'armor_ranged', 'scout_leggings'],
+      ['ranged_cape', 'armor_ranged', 'scout_shrouds'],
+      // Weapons (48)
+      ['ranged_1h', 'weapons', 'armbroester'],
+      ['ranged_wep', 'weapons', 'buer'],
+      ['melee_1h', 'weapons', 'enhaandssvaerd'],
+      ['magic_wep', 'weapons', 'stave'],
+      ['melee_wep', 'weapons', 'tohaandssvaerd'],
+      ['magic_1h', 'weapons', 'tryllestave'],
+      // Tools & Ammo (40)
+      ['arrows', 'tools_ammo', 'arrows'],
+      ['rod', 'tools_ammo', 'fishing_rods'],
+      ['hatchet', 'tools_ammo', 'hatchets'],
+      ['pickaxe', 'tools_ammo', 'pickaxes'],
+      ['runes', 'tools_ammo', 'runes'],
+      // Resources — Farming (40)
+      ['seed_tree', 'resources_farming', 'acorns'],
+      ['seed_crop', 'resources_farming', 'crop_seeds'],
+      ['crop', 'resources_farming', 'crops'],
+      ['seed_herb', 'resources_farming', 'herb_seeds'],
+      ['herb', 'resources_farming', 'herbs'],
+      // Resources — Gathering (40)
+      ['food', 'resources_gathering', 'cooked_fish'],
+      ['log', 'resources_gathering', 'logs'],
+      ['meal', 'resources_gathering', 'meals'],
+      ['ore', 'resources_gathering', 'ores'],
+      ['raw_fish', 'resources_gathering', 'raw_fish'],
+    ];
+    for (const [idPrefix, cat, filePrefix] of tiered) {
+      for (let t = 1; t <= 8; t++) {
+        map[`${idPrefix}_t${t}`] = `assets/icons/${cat}/${filePrefix}_t${t}.png`;
+      }
+    }
+    // Resource Node Medallions (6)
+    for (const id of ['crop_node', 'fishing_node', 'herb_node', 'ore_node', 'rune_node', 'tree_node']) {
+      map[id] = `assets/icons/resource_nodes/${id}.png`;
+    }
+    // UI Icons (20)
+    for (const id of [
+      'armour', 'artisan', 'atk', 'blazer', 'combat', 'con', 'expedition',
+      'fishing_rod', 'gathering', 'grip', 'hatchet', 'herb_sickle', 'int',
+      'loadout_presets', 'per', 'pickaxe', 'set_bonus', 'smithing_hammer',
+      'str', 'toolbelt',
+    ]) {
+      map[id] = `assets/icons/ui_icons/${id}.png`;
+    }
+    return map;
+  })();
+
   const ITEM_ART_IDS = new Set([
     'heal_pot_1', 'heal_pot_2', 'heal_pot_t3', 'heal_pot_3', 'heal_pot_t5', 'heal_pot_4',
     'heal_pot_t7', 'heal_pot_t8', 'pot_mana', 'pot_mana_2', 'pot_mana_3', 'pot_mana_4',
@@ -538,6 +610,12 @@ window.Eldervale = window.Eldervale || {};
 
   function renderIconHtml(itemId) {
     const it = DH.Data && DH.Data.ITEMS && DH.Data.ITEMS[itemId];
+    const pngSrc = PNG_ICONS[itemId];
+    if (pngSrc) {
+      const alt = String((it && it.name) || itemId).replace(/"/g, '&quot;');
+      return `<img src="${pngSrc}" class="ev-item-svg item-icon-png" style="object-fit:contain" alt="${alt}" draggable="false" />`;
+    }
+
     if (!it) return '📦';
 
     if (ITEM_ART_IDS.has(itemId)) {
@@ -615,6 +693,7 @@ window.Eldervale = window.Eldervale || {};
 
   DH.Icons = {
     TIER_PALETTE,
+    PNG_ICONS,
     html: renderIconHtml,
     nav: renderNavIcon,
   };
