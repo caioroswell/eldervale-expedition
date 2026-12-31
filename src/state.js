@@ -1593,6 +1593,34 @@ window.Eldervale = window.Eldervale || {};
     save({ force: true });
   }
 
+  function devMaxAllSkillsAndStats() {
+    const xp99 = DH.Data.xpForLevel(99);
+    if (!state.combat) state.combat = { xp: 0, statPoints: 0, rs3CurveMigrated: true };
+    state.combat.xp = xp99;
+
+    if (!state.skills) state.skills = {};
+    for (const skId of ['gathering', 'artisan', 'dungeoneering']) {
+      if (!state.skills[skId]) state.skills[skId] = { xp: 0 };
+      state.skills[skId].xp = xp99;
+    }
+
+    state.stats = { atk: 99, str: 99, con: 99, int: 99, per: 99 };
+
+    if (state.run) {
+      if (DH.Combat && DH.Combat.getPlayerStats) {
+        DH.Combat.getPlayerStats(state.run);
+      } else {
+        const b = getStatBonuses();
+        state.run.maxHp = Math.max(state.run.maxHp || 0, b.baseMaxHp || 100);
+        state.run.maxMana = Math.max(state.run.maxMana || 0, b.maxMana || 50);
+      }
+      state.run.hp = state.run.maxHp;
+      state.run.mana = state.run.maxMana;
+    }
+
+    save({ force: true });
+  }
+
   function exportSave() {
     return btoa(unescape(encodeURIComponent(JSON.stringify(state))));
   }
@@ -1727,6 +1755,7 @@ window.Eldervale = window.Eldervale || {};
     createHero,
     updateHeroProfile,
     hardReset,
+    devMaxAllSkillsAndStats,
     exportSave,
     previewImportSave,
     importSave,
