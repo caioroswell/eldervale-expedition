@@ -4349,23 +4349,32 @@ window.Eldervale = window.Eldervale || {};
     if (hasUnsolvedPuzzle) return '';
     const hasLoot = !!(room && room.loot && room.loot.length > 0);
     if (hasLoot) return '';
-    const nodes = room && room.nodes ? room.nodes.filter((n) => n.charges > 0) : [];
+    const nodes = room && room.nodes ? room.nodes : [];
     if (nodes.length === 0 && !run.activeGather) return '';
 
     const effGath = DH.State.getEffectiveSkillLevel('gathering');
     const mult = DH.State.getStatBonuses().gatherYieldMult;
 
     const DISC_META = {
-      mining:      { label: 'Mining',      action: '⛏️ Mine Vein' },
-      woodcutting: { label: 'Woodcutting', action: '🪓 Chop Tree' },
-      fishing:     { label: 'Fishing',     action: '🎣 Fish Pool' },
-      foraging:    { label: 'Foraging',    action: '🌿 Forage Herb' },
+      mining:       { label: 'Mining',       action: '⛏️ Mine Vein' },
+      woodcutting:  { label: 'Woodcutting',  action: '🪓 Chop Tree' },
+      fishing:      { label: 'Fishing',      action: '🎣 Fish Pool' },
+      foraging:     { label: 'Foraging',     action: '🌿 Forage Herb' },
+      herblore:     { label: 'Herblore',     action: '🌿 Gather Herb' },
+      runecrafting: { label: 'Runecrafting', action: '✨ Channel Rune' },
+      farming:      { label: 'Farming',      action: '🌾 Harvest Crop' },
     };
+
+    const activeNodeIcon = run.activeGather
+      ? (DH.Icons && DH.Icons.node
+          ? DH.Icons.node(run.activeGather, { className: 'room-node-medallion-inline', fallback: run.activeGather.icon })
+          : run.activeGather.icon)
+      : '';
 
     const gatherBar = run.activeGather
       ? `<div class="action-progress-card" id="live-gather-bar" style="margin-bottom:6px">
           <div class="card-header" style="margin-bottom:4px">
-            <span class="card-title">${run.activeGather.icon} Gathering ${esc(run.activeGather.name)}${run.activeGather.critSpeed ? ' ⚡2×' : ''} (${run.activeGather.duration.toFixed(1)}s)</span>
+            <span class="card-title">${activeNodeIcon} Gathering ${esc(run.activeGather.name)}${run.activeGather.critSpeed ? ' ⚡2×' : ''} (${run.activeGather.duration.toFixed(1)}s)</span>
           </div>
           <div class="bar-track" style="height:7px"><div id="live-gather-fill" class="bar-fill bar-action" style="width:${Math.min(100, (run.activeGather.progress / run.activeGather.duration) * 100).toFixed(1)}%"></div></div>
         </div>`
@@ -4374,24 +4383,31 @@ window.Eldervale = window.Eldervale || {};
     const nodeRows = nodes.map((n) => {
       const dm = DISC_META[n.discipline] || { label: 'Gathering', action: '⛏️ Gather' };
       const tool = DH.State.getActiveToolForDiscipline(n.discipline);
-      const canGather = effGath >= n.req;
-      const isActive = run.activeGather && run.activeGather.uid === n.uid;
+      const isDepleted = (n.charges || 0) <= 0;
+      const canGather = !isDepleted && effGath >= n.req;
+      const isActive = !isDepleted && run.activeGather && run.activeGather.uid === n.uid;
+      const medallionHtml = DH.Icons && DH.Icons.node
+        ? DH.Icons.node(n, { fallback: n.icon })
+        : n.icon;
+      const medallionStateCls = isDepleted ? 'is-depleted' : (isActive ? 'is-active' : 'is-ready');
       const toolInfo = tool.item
         ? `${tool.item.icon} ${tool.item.name} (+${Math.round(tool.speedBonus * 100)}% spd)`
         : `No ${tool.slotDef ? tool.slotDef.name : 'Tool'} (Bare Hands)`;
       return `
-        <div class="item-row" style="${isActive ? 'border-color:var(--accent);background:var(--accent-soft)' : ''}">
+        <div class="item-row ${isDepleted ? 'is-node-depleted' : ''}" style="${isActive ? 'border-color:var(--accent);background:var(--accent-soft)' : ''}">
           <div class="item-left">
-            <div class="item-ic">${n.icon}</div>
+            <button type="button" class="room-node-medallion ${medallionStateCls}" data-action="gather-node" data-uid="${n.uid}" ${!canGather || isActive ? 'disabled' : ''} aria-label="${esc(n.name)}${isDepleted ? ' (Depleted)' : ''}">
+              ${medallionHtml}
+            </button>
             <div style="min-width:0">
-              <div class="item-title">${esc(n.name)} <span class="badge">${n.charges} left</span></div>
+              <div class="item-title">${esc(n.name)} <span class="badge">${isDepleted ? 'Depleted' : `${n.charges} left`}</span></div>
               <div class="item-meta">
-                <span class="${canGather ? '' : 'text-neg'}">${dm.label} Lv.${n.req}</span> • ${toolInfo}
+                <span class="${effGath >= n.req ? '' : 'text-neg'}">${dm.label} Lv.${n.req}</span> • ${toolInfo}
               </div>
             </div>
           </div>
-          <button class="btn btn-xs ${isActive ? 'btn-primary' : 'btn-success'}" data-action="gather-node" data-uid="${n.uid}" ${!canGather || isActive ? 'disabled' : ''}>
-            ${isActive ? 'Gathering...' : dm.action}
+          <button class="btn btn-xs ${isActive ? 'btn-primary' : (isDepleted ? '' : 'btn-success')}" data-action="gather-node" data-uid="${n.uid}" ${!canGather || isActive ? 'disabled' : ''}>
+            ${isDepleted ? 'Depleted' : (isActive ? 'Gathering...' : dm.action)}
           </button>
         </div>
       `;

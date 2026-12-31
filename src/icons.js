@@ -687,6 +687,72 @@ window.Eldervale = window.Eldervale || {};
     return it.icon || '📦';
   }
 
+  const NODE_ICON_IDS = {
+    ore_node:     'ore_node',
+    mining:       'ore_node',
+    ore:          'ore_node',
+    tree_node:    'tree_node',
+    woodcutting:  'tree_node',
+    tree:         'tree_node',
+    log:          'tree_node',
+    fishing_node: 'fishing_node',
+    fishing:      'fishing_node',
+    fish:         'fishing_node',
+    raw_fish:     'fishing_node',
+    herb_node:    'herb_node',
+    herblore:     'herb_node',
+    foraging:     'herb_node',
+    herb:         'herb_node',
+    rune_node:    'rune_node',
+    runecrafting: 'rune_node',
+    rune:         'rune_node',
+    crop_node:    'crop_node',
+    farming:      'crop_node',
+    crop:         'crop_node',
+  };
+
+  function resolveNodeIconId(nodeOrKey) {
+    if (!nodeOrKey) return null;
+    if (typeof nodeOrKey === 'string') {
+      const k = nodeOrKey.trim().toLowerCase();
+      if (NODE_ICON_IDS[k]) return NODE_ICON_IDS[k];
+      if (k.startsWith('ore_') || k.includes('mining')) return 'ore_node';
+      if (k.startsWith('log_') || k.includes('tree') || k.includes('woodcut')) return 'tree_node';
+      if (k.startsWith('raw_fish') || k.includes('fish')) return 'fishing_node';
+      if (k.startsWith('herb_') || k.includes('herblore') || k.includes('forag')) return 'herb_node';
+      if (k.startsWith('rune') || k.includes('runecraft')) return 'rune_node';
+      if (k.startsWith('crop_') || k.includes('farm')) return 'crop_node';
+      return null;
+    }
+    if (typeof nodeOrKey === 'object') {
+      const candidates = [
+        nodeOrKey.nodeIcon,
+        nodeOrKey.iconId,
+        nodeOrKey.nodeType,
+        nodeOrKey.type,
+        nodeOrKey.kind,
+        nodeOrKey.itemId,
+        nodeOrKey.dropId,
+        nodeOrKey.id,
+        nodeOrKey.discipline,
+      ];
+      for (const cand of candidates) {
+        const resolved = resolveNodeIconId(cand);
+        if (resolved) return resolved;
+      }
+    }
+    return null;
+  }
+
+  function renderNodeMedallion(nodeOrKey, opts = {}) {
+    const iconId = resolveNodeIconId(nodeOrKey);
+    const src = iconId && PNG_ICONS[iconId];
+    if (!src) return (opts && opts.fallback) || (nodeOrKey && nodeOrKey.icon) || '🌿';
+    const alt = String((opts && opts.alt) || (nodeOrKey && nodeOrKey.name) || iconId).replace(/"/g, '&quot;');
+    const extraCls = opts && opts.className ? ` ${opts.className}` : '';
+    return `<img src="${src}" class="room-node-medallion-img${extraCls}" alt="${alt}" draggable="false" />`;
+  }
+
   function renderNavIcon(tabId) {
     return NAV_ICONS[tabId] || '';
   }
@@ -694,7 +760,10 @@ window.Eldervale = window.Eldervale || {};
   DH.Icons = {
     TIER_PALETTE,
     PNG_ICONS,
+    NODE_ICON_IDS,
     html: renderIconHtml,
     nav: renderNavIcon,
+    nodeId: resolveNodeIconId,
+    node: renderNodeMedallion,
   };
 })(window.Eldervale);

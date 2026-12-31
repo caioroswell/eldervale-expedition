@@ -6807,3 +6807,73 @@ body[data-mode="day"] .melvor-stat-head {
 body[data-mode="day"] .melvor-stat-row span {
   color: #5E4B36;
 }
+
+/* Room Resource Node Medallions (Ready / Hover / Depleted) */
+.room-node-medallion {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: transform 0.16s ease, filter 0.18s ease, box-shadow 0.18s ease;
+}
+
+.room-node-medallion-img {
+  width: 44px;
+  height: 44px;
+  display: block;
+  object-fit: contain;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.room-node-medallion-inline {
+  width: 20px;
+  height: 20px;
+  display: inline-block;
+  vertical-align: -4px;
+  margin-right: 4px;
+  object-fit: contain;
+  border-radius: 50%;
+}
+
+.room-node-medallion.is-ready {
+  box-shadow: 0 0 10px 1px rgba(217, 119, 6, 0.32), 0 0 0 1px rgba(245, 158, 11, 0.28);
+  filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.32));
+}
+
+.room-node-medallion.is-ready:not(:disabled):hover,
+.room-node-medallion.is-ready:not(:disabled):focus-visible {
+  transform: scale(1.06);
+  cursor: pointer;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.85), 0 0 16px 3px rgba(217, 119, 6, 0.65);
+  filter: drop-shadow(0 0 10px rgba(245, 158, 11, 0.72));
+  outline: none;
+}
+
+.room-node-medallion.is-active {
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.9), 0 0 16px 3px rgba(217, 119, 6, 0.6);
+  filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.65));
+  cursor: default;
+}
+
+.room-node-medallion.is-depleted,
+.room-node-medallion.is-depleted:hover,
+.room-node-medallion.is-depleted:focus-visible {
+  filter: grayscale(100%) brightness(0.6) opacity(0.75);
+  box-shadow: none;
+  transform: none;
+  cursor: default;
+  pointer-events: none;
+}
+
+.item-row.is-node-depleted {
+  opacity: 0.78;
+}
+
