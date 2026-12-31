@@ -64,6 +64,14 @@ window.Eldervale = window.Eldervale || {};
     el.main = document.getElementById('main-content');
     el.dock = document.getElementById('action-dock');
     el.nav = document.getElementById('bottom-nav');
+    el.subbar = document.getElementById('bottom-subbar');
+    if (!el.subbar && el.nav && el.nav.parentNode) {
+      el.subbar = document.createElement('div');
+      el.subbar.id = 'bottom-subbar';
+      el.subbar.className = 'bottom-subbar hidden';
+      el.subbar.setAttribute('role', 'tablist');
+      el.nav.parentNode.insertBefore(el.subbar, el.nav);
+    }
     el.toasts = document.getElementById('toast-layer');
     el.sheetBackdrop = document.getElementById('sheet-backdrop');
     el.sheetTitle = document.getElementById('sheet-title');
@@ -495,6 +503,46 @@ window.Eldervale = window.Eldervale || {};
         ${t.dot ? '<span class="nav-dot"></span>' : ''}
       </button>
     `).join('');
+  }
+
+  function renderBottomSubbar() {
+    if (!el.subbar) return;
+    const state = DH.State.get();
+    if (state.run) {
+      el.subbar.innerHTML = '';
+      el.subbar.classList.add('hidden');
+      el.main.classList.remove('has-subbar');
+      return;
+    }
+
+    const tab = state.ui.townTab;
+    let items = null;
+    if (tab === 'loadout' || tab === 'bank') {
+      items = [
+        { tab: 'loadout', label: '🛡️ Loadout', active: tab === 'loadout' },
+        { tab: 'bank', label: '📦 Strongbox', active: tab === 'bank' },
+      ];
+    } else if (tab === 'market' || tab === 'rewards') {
+      items = [
+        { tab: 'market', label: '⚖️ Coin Merchant', active: tab === 'market' },
+        { tab: 'rewards', label: '🧔 Quartermaster', active: tab === 'rewards' },
+      ];
+    }
+
+    if (!items) {
+      el.subbar.innerHTML = '';
+      el.subbar.classList.add('hidden');
+      el.main.classList.remove('has-subbar');
+      return;
+    }
+
+    el.subbar.innerHTML = items.map((it) => `
+      <button class="bottom-subbar-btn ${it.active ? 'active' : ''}" role="tab" aria-selected="${it.active}" data-action="town-tab" data-tab="${it.tab}">
+        <span>${it.label}</span>
+      </button>
+    `).join('');
+    el.subbar.classList.remove('hidden');
+    el.main.classList.add('has-subbar');
   }
 
   function renderActionDock() {
@@ -2571,21 +2619,8 @@ window.Eldervale = window.Eldervale || {};
   function renderTownBankShell(activeSub) {
     const state = DH.State.get();
 
-    const subBar = `
-      <div class="seg-row">
-        <button class="seg-btn ${activeSub === 'loadout' ? 'active' : ''}" data-action="town-tab" data-tab="loadout">
-          <span>🛡️ Loadout</span>
-          <span class="seg-sub">Equipped Gear</span>
-        </button>
-        <button class="seg-btn ${activeSub === 'bank' ? 'active' : ''}" data-action="town-tab" data-tab="bank">
-          <span>📦 Strongbox</span>
-          <span class="seg-sub">Vault & Items</span>
-        </button>
-      </div>
-    `;
-
     if (activeSub === 'loadout') {
-      return subBar + renderCampLoadoutInner();
+      return renderCampLoadoutInner();
     }
 
     const maxPackSlots = DH.State.getMaxPackSlots();
@@ -2751,7 +2786,6 @@ window.Eldervale = window.Eldervale || {};
 
     const unlockedCountInView = bankIds.filter((id) => id !== 'soul_heart' && !DH.State.isItemLocked(id)).length;
     return `
-      ${subBar}
       <div class="split-single">
         <div class="card">
           <div class="card-header">
@@ -3350,19 +3384,6 @@ window.Eldervale = window.Eldervale || {};
     const state = DH.State.get();
     const dgLvl = DH.State.getSkillLevel('dungeoneering');
 
-    const subBar = `
-      <div class="seg-row">
-        <button class="seg-btn ${activeSub === 'market' ? 'active' : ''}" data-action="town-tab" data-tab="market">
-          <span>⚖️ Coin Merchant</span>
-          <span class="seg-sub">Buy & Sell (🪙 ${formatMoneyText(state.gold)})</span>
-        </button>
-        <button class="seg-btn ${activeSub === 'rewards' ? 'active' : ''}" data-action="town-tab" data-tab="rewards">
-          <span>🧔 Quartermaster Orin</span>
-          <span class="seg-sub">Token Unlocks (🔮 ${state.tokens.toLocaleString()})</span>
-        </button>
-      </div>
-    `;
-
     if (activeSub === 'rewards') {
       const rewardRows = DH.Data.MARMAROS_REWARDS.map((r) => {
         const owned = !!state.rewards[r.id];
@@ -3385,7 +3406,6 @@ window.Eldervale = window.Eldervale || {};
 
       const shQty = state.bank.soul_heart || 0;
       return `
-        ${subBar}
         <div class="split-single">
           <div class="card card-themed" style="margin-bottom:10px">
             <div class="card-header">
@@ -3487,7 +3507,6 @@ window.Eldervale = window.Eldervale || {};
       : `<div class="empty-state">${allSellIds.length > 0 ? 'No items match this filter.' : 'Nothing in Strongbox to sell.'}</div>`;
 
     return `
-      ${subBar}
       <div class="split-pane">
         <div class="split-left">
           <div class="card card-themed">
@@ -5686,8 +5705,12 @@ window.Eldervale = window.Eldervale || {};
       el.hud.classList.add('hidden');
       el.nav.innerHTML = '';
       el.nav.classList.add('hidden');
+      if (el.subbar) {
+        el.subbar.innerHTML = '';
+        el.subbar.classList.add('hidden');
+      }
       el.dock.classList.add('hidden');
-      el.main.classList.remove('is-split');
+      el.main.classList.remove('is-split', 'has-subbar');
       el.main.innerHTML = renderHeroCreation();
       return;
     }
@@ -5718,6 +5741,7 @@ window.Eldervale = window.Eldervale || {};
     renderHud();
     el.main.innerHTML = state.run ? renderRun() : renderTown();
     renderActionDock();
+    renderBottomSubbar();
     renderBottomNav();
     renderContextGuide();
 
