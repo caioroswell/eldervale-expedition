@@ -2770,41 +2770,43 @@ window.Eldervale = window.Eldervale || {};
       }
 
       const tagToggleHtml = selManualOnly
-        ? `<div class="stash-tag-row">
+        ? `<div class="stash-inspect-tags">
             <button class="stash-tag-btn is-keep ${selKeep ? 'active' : ''}" data-action="stash-set-tag" data-id="${selId}" data-tag="keep">🔒 Keep</button>
             <span class="tag-manual-note">Manual sell only</span>
           </div>`
-        : `<div class="stash-tag-row">
+        : `<div class="stash-inspect-tags">
             <button class="stash-tag-btn is-keep ${selKeep ? 'active' : ''}" data-action="stash-set-tag" data-id="${selId}" data-tag="keep">🔒 Keep</button>
             <button class="stash-tag-btn is-sell ${selTag === 'sell' ? 'active' : ''}" data-action="stash-set-tag" data-id="${selId}" data-tag="sell">🪙 Sell</button>
           </div>`;
-
-      const tagStatusBadge = `${selTrash ? ' <span class="badge badge-trash-tag">🗑️ Trash</span>' : ''}${selKeep
-        ? ' <span class="badge">🔒 Keep</span>'
-        : (selTag === 'sell' ? ' <span class="badge badge-sell-tag">🪙 Sell</span>' : '')}`;
 
       const compareGridHtml = renderItemCompareGrid(selId, eqNow, state.toolbelt);
       const tagBadge = selItem.toolType
         ? `TOOL T${selItem.tier || 1}`
         : (selItem.slot ? `${selItem.slot.toUpperCase()}${selItem.tier ? ' T' + selItem.tier : ''}` : (selItem.tier ? `T${selItem.tier}` : (selItem.category || '').toUpperCase()));
+      const descText = `${selItem.category === 'dungeon_mat' ? '✨ Dungeon Material • ' : ''}${selItem.guide || ''}`;
 
       infoCardHtml = `
-        <div class="inline-inspect-bar" style="margin-bottom:10px">
-          <div class="card-header" style="margin-bottom:6px">
-            <div class="card-title">🔍 Item Info${tagStatusBadge}</div>
-            <span class="chip">×${selQty} in Strongbox</span>
+        <div class="inline-inspect-bar stash-inspect-card">
+          <div class="stash-inspect-head">
+            <div class="stash-inspect-title-wrap">
+              <span class="stash-inspect-name">${selMw ? '★ ' : ''}${selItem.name}</span>
+              <span class="badge">${tagBadge}</span>
+              ${selTrash ? '<span class="badge badge-trash-tag">🗑️ Trash</span>' : ''}
+            </div>
+            <span class="chip stash-inspect-qty">×${selQty}</span>
           </div>
-          <div class="stash-info-top">
-            <div class="stash-info-ic">${itemIcon(selId)}</div>
-            <div style="min-width:0;flex:1">
-              <div class="item-title">${selMw ? '★ ' : ''}${selItem.name} <span class="badge">${tagBadge}</span></div>
-              <div class="item-meta">${selItem.category === 'dungeon_mat' ? '✨ Dungeon Material • ' : ''}${selItem.guide || ''}</div>
-              ${statLine}
+          <div class="stash-inspect-body">
+            <div class="stash-inspect-left">
+              ${descText ? `<div class="stash-inspect-desc">${descText}</div>` : ''}
+              ${statLine ? `<div class="stash-inspect-req">${statLine}</div>` : ''}
+              ${compareGridHtml ? `<div class="stash-inspect-cmp">${compareGridHtml}</div>` : ''}
+            </div>
+            <div class="stash-inspect-right">
+              <div class="stash-inspect-ic">${itemIcon(selId)}</div>
+              ${tagToggleHtml}
             </div>
           </div>
-          ${tagToggleHtml}
-          ${compareGridHtml}
-          <div class="stash-info-actions" style="margin-top:8px">${actionBtns}</div>
+          <div class="stash-info-actions">${actionBtns}</div>
         </div>
       `;
     }
