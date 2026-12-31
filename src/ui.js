@@ -4236,43 +4236,34 @@ window.Eldervale = window.Eldervale || {};
 
     const totalCount = room.monsters.length;
     const defeatedCount = totalCount - alive.length;
-    let roomProgressHtml = '';
-    if (totalCount > 1) {
-      const totalMaxHp = room.monsters.reduce((sum, x) => sum + (x.maxHp || 1), 0);
-      const totalCurHp = room.monsters.reduce((sum, x) => sum + Math.max(0, x.hp || 0), 0);
-      const roomPct = Math.max(0, Math.min(100, ((totalMaxHp - totalCurHp) / Math.max(1, totalMaxHp)) * 100));
-      roomProgressHtml = `
-        <div class="room-wave-progress">
-          <div class="bar-meta">
-            <span>⚔️ Room Progress (${defeatedCount}/${totalCount} slain)</span>
-            <span id="live-room-prog-txt">${Math.round(roomPct)}%</span>
-          </div>
-          <div class="bar-track" style="height:8px">
-            <div id="live-room-prog-fill" class="bar-fill bar-xp" style="width:${roomPct.toFixed(1)}%"></div>
-          </div>
-        </div>
-      `;
-    }
+    const totalMaxHp = room.monsters.reduce((sum, x) => sum + (x.maxHp || 1), 0);
+    const totalCurHp = room.monsters.reduce((sum, x) => sum + Math.max(0, x.hp || 0), 0);
+    const roomPct = Math.max(0, Math.min(100, ((totalMaxHp - totalCurHp) / Math.max(1, totalMaxHp)) * 100));
 
     const hpPct = Math.max(0, Math.min(100, (m.hp / m.maxHp) * 100));
     const maxCd = m.attackMaxCd || (m.isBoss ? DH.Balance.combat.bossAttackIntervalSec : DH.Balance.combat.mobAttackIntervalSec);
     const foeSwingPct = m.stunTimer > 0 ? 0 : Math.max(0, Math.min(100, (1 - (m.attackCd || 0) / Math.max(0.1, maxCd)) * 100));
     const foeTri = DH.Combat.styleMultiplier(pStats.style, m.style);
+    const styleLabel = m.style ? m.style.charAt(0).toUpperCase() + m.style.slice(1) : 'Melee';
+    const styleBadge = `<span class="badge monster-style-badge">${styleIcons[m.style] || '⚔️'} ${styleLabel}</span>`;
     const triBadge = foeTri > 1
-      ? `<span class="badge badge-clear">▲ Strong</span>`
+      ? `<span class="badge badge-clear">▲ Strong vs</span>`
       : foeTri < 1
-        ? `<span class="badge badge-boss">▼ Weak</span>`
+        ? `<span class="badge badge-boss">▼ Weak vs</span>`
         : `<span class="badge">= Neutral</span>`;
-    const statusTags = [];
-    if (m.stunTimer > 0) statusTags.push(`💫 Stunned`);
-    if (m.vulnerableTimer > 0) statusTags.push(`🎯 +40% Vuln`);
+
+    const traitBadges = [];
+    if (m.stunTimer > 0) traitBadges.push(`<span class="badge">💫 Stunned</span>`);
+    if (m.vulnerableTimer > 0) traitBadges.push(`<span class="badge badge-clear">🎯 +40% Vuln (${Math.ceil(m.vulnerableTimer)}s)</span>`);
+    if (m.isBoss && m.mechanicName && !m.mechanicActive) {
+      traitBadges.push(`<span class="badge badge-boss">👑 ${esc(m.mechanicName)}</span>`);
+    }
 
     const enemyRawMaxHit = Math.max(1, Math.round(m.maxHit || 12));
     const enemyMitMaxHit = Math.max(1, Math.round(enemyRawMaxHit * (1 - (pStats.dmgReduction || 0))));
-    const enemyHitPct = Math.round((1 - (pStats.dodgeChance || 0)) * 100);
-    const yourHitPct = Math.round((pStats.hitChance || 0.75) * 100);
-    const yourDrPct = Math.round((pStats.dmgReduction || 0) * 100);
-    const yourEstMax = Math.max(1, Math.round((pStats.power || 10) * foeTri * (m.vulnerableTimer > 0 ? 1.4 : 1)));
+    const enemyDef = Math.round(m.defence || 0);
+    const enemyXp = Math.round(m.combatXp || 0);
+    const enemyCoins = Math.round(m.coins || 0);
 
     const mechAlert = m.isBoss && m.mechanicActive
       ? `<div class="boss-mechanic-alert">
@@ -4282,54 +4273,74 @@ window.Eldervale = window.Eldervale || {};
          </div>`
       : '';
 
+    const footerLabel = m.isBoss && totalCount === 1
+      ? '👑 Boss Encounter'
+      : `Enemy ${defeatedCount + 1} of ${totalCount}`;
+
     const singleCard = `
       <div class="melvor-enemy-box ${m.isBoss ? 'is-boss' : ''}" data-action="target-enemy" data-uid="${m.uid}">
-        <div class="melvor-top-bars">
-          <div class="melvor-bar-col">
-            <div class="bar-track" style="height:12px">
-              <div id="enemy-hp-fill-${m.uid}" class="bar-fill ${m.isBoss ? 'bar-boss' : 'bar-enemy'}" style="width:${hpPct.toFixed(1)}%"></div>
+        <div class="monster-box-main">
+          <div class="monster-box-info">
+            <div class="monster-box-head">
+              <span class="monster-box-name">${m.isBoss ? '👑 ' : ''}${esc(m.name)}</span>
+              <span class="monster-box-lvl">Lv.${m.level}</span>
             </div>
-            <div class="melvor-bar-lbl"><span>❤️</span> <strong id="enemy-hp-txt-${m.uid}">${Math.ceil(m.hp)} / ${m.maxHp}</strong></div>
-          </div>
-          <div class="melvor-bar-col">
-            <div class="bar-track" style="height:12px">
-              <div id="enemy-atk-fill-${m.uid}" class="bar-fill bar-enemy-swing" style="width:${foeSwingPct.toFixed(1)}%"></div>
+
+            <div class="monster-box-badges">
+              ${styleBadge}
+              ${triBadge}
+              ${traitBadges.join('')}
             </div>
-            <div class="melvor-bar-lbl"><span>⏱</span> Attack: <strong>${maxCd.toFixed(1)}s</strong></div>
+
+            <div class="monster-bar-group">
+              <div class="monster-bar-meta">
+                <span>❤️ HP</span>
+                <strong id="enemy-hp-txt-${m.uid}">${Math.ceil(m.hp)} / ${m.maxHp}</strong>
+              </div>
+              <div class="bar-track monster-bar-track">
+                <div id="enemy-hp-fill-${m.uid}" class="bar-fill ${m.isBoss ? 'bar-boss' : 'bar-enemy'}" style="width:${hpPct.toFixed(1)}%"></div>
+              </div>
+            </div>
+
+            <div class="monster-bar-group">
+              <div class="monster-bar-meta">
+                <span>⏱ Attack</span>
+                <strong>${maxCd.toFixed(1)}s</strong>
+              </div>
+              <div class="bar-track monster-bar-track">
+                <div id="enemy-atk-fill-${m.uid}" class="bar-fill bar-enemy-swing" style="width:${foeSwingPct.toFixed(1)}%"></div>
+              </div>
+            </div>
+
+            <div class="monster-stat-strip">
+              <span class="monster-stat-pill">⚔️ ATK <strong>${enemyRawMaxHit}</strong></span>
+              <span class="monster-stat-pill">🛡️ DEF <strong>${enemyDef}</strong></span>
+              <span class="monster-stat-pill">💥 Max <strong class="text-neg">${enemyMitMaxHit}</strong></span>
+              <span class="monster-stat-pill">✨ XP <strong>${enemyXp}</strong></span>
+              <span class="monster-stat-pill">🪙 <strong>${enemyCoins}</strong></span>
+            </div>
           </div>
-        </div>
 
-        <div class="melvor-name-banner">
-          <span class="melvor-name-title">${styleIcons[m.style] || '⚔️'} ${m.isBoss ? '👑 ' : ''}${esc(m.name)} <span class="card-sub">Lv.${m.level}</span></span>
-          ${triBadge}
-        </div>
-
-        <div class="melvor-stage">
-          <div class="melvor-avatar-wrap">
+          <div class="monster-box-token">
             ${renderMonsterAvatar(m)}
-            <div class="melvor-stage-sub">${statusTags.join(' • ') || (m.isBoss ? 'Boss Encounter' : (totalCount > 1 ? `Enemy ${defeatedCount + 1} of ${totalCount}` : 'Engaging'))}</div>
           </div>
-          ${mechAlert}
-          ${roomProgressHtml}
         </div>
 
-        <button class="btn btn-xs melvor-drops-btn btn-block" data-action="view-enemy-drops" data-uid="${m.uid}">
-          🎁 View Monster Drops
-        </button>
+        ${mechAlert}
 
-        <div class="melvor-stats-grid">
-          <div class="melvor-stat-panel">
-            <div class="melvor-stat-head">Offensive Stats</div>
-            <div class="melvor-stat-row"><span>Style</span><strong>${styleIcons[m.style] || ''} ${m.style.toUpperCase()}</strong></div>
-            <div class="melvor-stat-row"><span>Max Hit</span><strong class="text-neg">1–${enemyMitMaxHit}</strong></div>
-            <div class="melvor-stat-row"><span>Hit Chance</span><strong>${enemyHitPct}%</strong></div>
+        <div class="monster-box-footer">
+          <div class="monster-footer-progress">
+            <div class="monster-footer-meta">
+              <span>${footerLabel}</span>
+              ${totalCount > 1 ? `<span id="live-room-prog-txt">${Math.round(roomPct)}%</span>` : ''}
+            </div>
+            <div class="bar-track monster-footer-track">
+              <div id="live-room-prog-fill" class="bar-fill bar-xp" style="width:${(totalCount > 1 ? roomPct : (100 - hpPct)).toFixed(1)}%"></div>
+            </div>
           </div>
-          <div class="melvor-stat-panel">
-            <div class="melvor-stat-head">Matchup &amp; Defense</div>
-            <div class="melvor-stat-row"><span>Your Hit %</span><strong class="text-pos">${yourHitPct}%</strong></div>
-            <div class="melvor-stat-row"><span>Your Max</span><strong class="text-pos">${yourEstMax}</strong></div>
-            <div class="melvor-stat-row"><span>Your DR</span><strong>${yourDrPct}%</strong></div>
-          </div>
+          <button type="button" class="btn btn-xs monster-drops-pill" data-action="view-enemy-drops" data-uid="${m.uid}">
+            🎁 View Drops
+          </button>
         </div>
       </div>
     `;
@@ -5762,12 +5773,12 @@ window.Eldervale = window.Eldervale || {};
         }
         const rpFill = document.getElementById('live-room-prog-fill');
         const rpTxt = document.getElementById('live-room-prog-txt');
-        if (rpFill && rpTxt && room.monsters.length > 1) {
+        if (rpFill && room.monsters.length > 0) {
           const totalMaxHp = room.monsters.reduce((sum, x) => sum + (x.maxHp || 1), 0);
           const totalCurHp = room.monsters.reduce((sum, x) => sum + Math.max(0, x.hp || 0), 0);
           const rPct = Math.max(0, Math.min(100, ((totalMaxHp - totalCurHp) / Math.max(1, totalMaxHp)) * 100));
           rpFill.style.width = `${rPct.toFixed(1)}%`;
-          rpTxt.textContent = `${Math.round(rPct)}%`;
+          if (rpTxt) rpTxt.textContent = `${Math.round(rPct)}%`;
         }
         for (const m of alive) {
           const hpF = document.getElementById(`enemy-hp-fill-${m.uid}`);

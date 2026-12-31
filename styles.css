@@ -7174,4 +7174,177 @@ body[data-mode="day"] .gather-modal-sub {
   color: #5e4b36;
 }
 
+/* ==========================================================================
+   Monster Box — 2-Column Layout (Data Left, Large Medallion Token Right)
+   ========================================================================== */
+.monster-box-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px 6px;
+  border-radius: 8px;
+  background: radial-gradient(ellipse at 78% 50%, rgba(182, 138, 74, 0.13), rgba(14, 19, 25, 0.72) 72%);
+  border: 1px solid rgba(182, 138, 74, 0.42);
+}
+.melvor-enemy-box.is-boss .monster-box-main {
+  background: radial-gradient(ellipse at 78% 50%, rgba(225, 29, 72, 0.16), rgba(14, 19, 25, 0.78) 72%);
+  border-color: rgba(217, 70, 90, 0.62);
+}
+
+.monster-box-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.monster-box-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+.monster-box-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.monster-box-lvl {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #D9B87A;
+  flex-shrink: 0;
+}
+
+.monster-box-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.monster-box-badges .badge {
+  font-size: 9.5px;
+  padding: 1px 5px;
+}
+
+.monster-bar-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.monster-bar-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.monster-bar-meta strong {
+  color: var(--text);
+}
+.monster-bar-track {
+  height: 7px;
+}
+
+.monster-stat-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 1px;
+}
+.monster-stat-pill {
+  font-size: 9.5px;
+  line-height: 1.2;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(15, 21, 28, 0.86);
+  border: 1px solid rgba(182, 138, 74, 0.34);
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.monster-stat-pill strong {
+  color: var(--text);
+}
+
+.monster-box-token {
+  width: clamp(112px, 36%, 140px);
+  aspect-ratio: 1 / 1;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  align-self: center;
+}
+.monster-box-token .melvor-avatar,
+.monster-box-token .melvor-avatar.is-token,
+.melvor-enemy-box.is-boss .monster-box-token .melvor-avatar.is-token {
+  width: 100%;
+  height: 100%;
+  font-size: 48px;
+}
+
+.monster-box-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: rgba(16, 22, 30, 0.78);
+  border: 1px solid rgba(182, 138, 74, 0.32);
+}
+.monster-footer-progress {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.monster-footer-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: #D4B580;
+  font-variant-numeric: tabular-nums;
+}
+.monster-footer-track {
+  height: 5px;
+}
+.monster-drops-pill {
+  flex-shrink: 0;
+  padding: 3px 8px !important;
+  font-size: 10.5px !important;
+  font-weight: 800;
+  border-radius: 999px !important;
+  background: linear-gradient(180deg, rgba(34, 44, 56, 0.95) 0%, rgba(19, 25, 34, 0.97) 100%) !important;
+  border: 1.5px solid #B68A4A !important;
+  color: #F4E6C8 !important;
+  white-space: nowrap;
+}
+
+body[data-mode="day"] .monster-box-main {
+  background: radial-gradient(ellipse at 78% 50%, rgba(182, 138, 74, 0.14), rgba(246, 238, 221, 0.92) 72%);
+  border-color: rgba(158, 114, 52, 0.45);
+}
+body[data-mode="day"] .monster-box-lvl,
+body[data-mode="day"] .monster-footer-meta {
+  color: #7c5620;
+}
+body[data-mode="day"] .monster-stat-pill {
+  background: rgba(255, 250, 240, 0.85);
+  border-color: rgba(158, 114, 52, 0.35);
+  color: #5e4b36;
+}
+body[data-mode="day"] .monster-box-footer {
+  background: rgba(242, 231, 208, 0.85);
+  border-color: rgba(158, 114, 52, 0.38);
+}
+
+
 
