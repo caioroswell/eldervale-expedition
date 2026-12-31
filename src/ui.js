@@ -105,6 +105,16 @@ window.Eldervale = window.Eldervale || {};
       render();
       return;
     }
+    const compSel = e.target.closest('select[data-action="select-complexity-select"]');
+    if (compSel) {
+      const lv = Number(compSel.value);
+      if (DH.State.isComplexityUnlocked(lv)) {
+        state.setup.complexity = lv;
+        DH.State.save();
+        render();
+      }
+      return;
+    }
   }
 
   function handleRangeInput(e) {
@@ -1655,6 +1665,77 @@ window.Eldervale = window.Eldervale || {};
     `;
   }
 
+  function isPackEligibleItem(itemId) {
+    return !!(itemId && DH.Data.ITEMS[itemId] && (DH.Data.hasTag(itemId, 'consumable') || DH.Data.hasTag(itemId, 'ammo')));
+  }
+
+  function openPackSlotSheet(slotIdx, currentItemId) {
+    const state = DH.State.get();
+    const packLimit = DH.State.getPackStackLimit();
+    const pack = state.dungeonPack || {};
+    const curId = (currentItemId && pack[currentItemId] > 0 && DH.Data.ITEMS[currentItemId]) ? currentItemId : null;
+    const curItem = curId ? DH.Data.ITEMS[curId] : null;
+    const curQty = curId ? (pack[curId] || 0) : 0;
+    const curBankQty = curId ? (state.bank[curId] || 0) : 0;
+    const canAdd = curId ? Math.min(curBankQty, Math.max(0, packLimit - curQty)) : 0;
+
+    const currentHtml = curItem ? `
+      <div class="pack-sheet-current">
+        <div class="item-left" style="min-width:0;flex:1">
+          <div class="item-ic">${itemIcon(curId)}</div>
+          <div style="min-width:0;flex:1">
+            <div class="item-title">${DH.Data.isMasterworkId(curId) ? '★ ' : ''}${curItem.name}</div>
+            <div class="item-meta">Packed: <strong>${curQty}/${packLimit}</strong> • Strongbox: <strong>${curBankQty}</strong></div>
+          </div>
+        </div>
+        <div class="pack-sheet-actions">
+          <button class="btn btn-xs btn-primary" data-action="pack-slot-add" data-slot="${slotIdx}" data-id="${curId}" data-qty="1" ${canAdd <= 0 ? 'disabled' : ''}>+1</button>
+          <button class="btn btn-xs btn-gold" data-action="pack-slot-add" data-slot="${slotIdx}" data-id="${curId}" data-qty="${Math.max(1, canAdd)}" ${canAdd <= 0 ? 'disabled' : ''}>Fill (+${canAdd})</button>
+          <button class="btn btn-xs btn-danger" data-action="pack-slot-return" data-slot="${slotIdx}" data-id="${curId}" data-qty="${curQty}">Return All</button>
+        </div>
+      </div>
+    ` : `<div class="card-sub" style="margin-bottom:8px">Slot ${slotIdx + 1} is empty. Pick a consumable or ammo from Strongbox to pack (max ${packLimit}).</div>`;
+
+    const bankCandidates = Object.keys(state.bank || {})
+      .filter((id) => state.bank[id] > 0 && isPackEligibleItem(id) && id !== curId && !(pack[id] > 0))
+      .sort((a, b) => {
+        const ia = DH.Data.ITEMS[a];
+        const ib = DH.Data.ITEMS[b];
+        return (ib.tier || 0) - (ia.tier || 0) || (ia.name || '').localeCompare(ib.name || '');
+      });
+
+    const listHtml = bankCandidates.length > 0
+      ? `<div class="pack-sheet-list">${bankCandidates.map((id) => {
+          const it = DH.Data.ITEMS[id];
+          const bQty = state.bank[id] || 0;
+          const fillQty = Math.min(bQty, packLimit);
+          return `
+            <div class="pack-sheet-row">
+              <div class="item-left" style="min-width:0;flex:1">
+                <div class="item-ic">${itemIcon(id)}</div>
+                <div style="min-width:0;flex:1">
+                  <div class="item-title" style="font-size:12px">${DH.Data.isMasterworkId(id) ? '★ ' : ''}${it.name}</div>
+                  <div class="item-meta">Strongbox: ×${bQty}${it.tier ? ` • T${it.tier}` : ''}</div>
+                </div>
+              </div>
+              <div class="pack-sheet-row-btns">
+                ${curId
+                  ? `<button class="btn btn-xs btn-primary" data-action="pack-slot-swap" data-slot="${slotIdx}" data-old-id="${curId}" data-id="${id}" data-qty="${fillQty}">Swap (${fillQty})</button>`
+                  : `<button class="btn btn-xs" data-action="pack-slot-add" data-slot="${slotIdx}" data-id="${id}" data-qty="1">+1</button>
+                     <button class="btn btn-xs btn-primary" data-action="pack-slot-add" data-slot="${slotIdx}" data-id="${id}" data-qty="${fillQty}">Fill (${fillQty})</button>`}
+              </div>
+            </div>
+          `;
+        }).join('')}</div>`
+      : `<div class="empty-state">No other consumables or ammo in Strongbox.</div>`;
+
+    openSheet(`🎒 Pack Slot ${slotIdx + 1}`, `
+      ${currentHtml}
+      <div class="card-sub" style="margin:10px 0 6px;font-weight:700">${curId ? 'Swap with Strongbox item' : 'Strongbox Supplies'}</div>
+      ${listHtml}
+    `);
+  }
+
   function renderExpeditionPrep() {
     const state = DH.State.get();
     const setup = state.setup;
@@ -1668,7 +1749,16 @@ window.Eldervale = window.Eldervale || {};
     const packedCount = Object.values(state.dungeonPack || {}).reduce((a, b) => a + b, 0);
 
     const unlockedThemes = DH.Data.THEMES.filter((t) => DH.State.isFloorUnlocked(t.minFloor));
-    const selectedTheme = unlockedThemes.find((t) => t.id === setup.selectedTheme) || DH.Data.getThemeForFloor(setup.floor);
+    const floorTheme = DH.Data.getThemeForFloor(setup.floor);
+    const selectedTheme = unlockedThemes.find((t) => t.id === setup.selectedTheme) || floorTheme;
+
+    const isSafeFarm = setup.safeFarmLevel !== null && setup.safeFarmLevel >= 1;
+    const effectiveLvl = isSafeFarm ? dungeonLvl : Math.max(dungeonLvl, Math.round(setup.floor * 1.4));
+    const unlockedTiers = DH.Data.TIERS.filter((t) => t.req <= Math.max(1, effectiveLvl));
+    const tierCap = unlockedTiers.length > 0 ? unlockedTiers[unlockedTiers.length - 1].tier : 1;
+    const highestFloor = Math.max(1, state.highestFloorUnlocked || 1);
+    const prevFloor = Math.max(1, setup.floor - 1);
+    const nextFloor = Math.min(highestFloor, setup.floor + 1);
 
     const themeButtons = unlockedThemes.map((t) => {
       const idx = DH.Data.THEMES.findIndex((x) => x.id === t.id);
@@ -1712,8 +1802,6 @@ window.Eldervale = window.Eldervale || {};
     const blessTier = activeBlessing ? DH.State.getBlessingTier(activeBlessing.id) : 0;
     const blessStats = activeBlessing ? DH.State.getBlessingBonus(activeBlessing.id) : null;
     const relicTotals = DH.State.getTotalRelicTiers();
-    const b = DH.State.getStatBonuses();
-    const sizeDef = DH.Data.SIZES[setup.size] || DH.Data.SIZES.small;
 
     let blessShortDetail = '';
     if (activeBlessing && blessStats && blessStats.tier > 0) {
@@ -1723,9 +1811,65 @@ window.Eldervale = window.Eldervale || {};
       else blessShortDetail = `+${Math.round(blessStats.craftPct * 100)}% MW & 2× Craft`;
     }
 
+    // Loadout Preset 1-tap pills
+    const maxPresets = DH.State.getMaxLoadoutPresets ? DH.State.getMaxLoadoutPresets() : 6;
+    const unlockedPresets = [];
+    for (let idx = 0; idx < maxPresets; idx++) {
+      if (!DH.State.isLoadoutUnlocked(idx)) continue;
+      const preset = state.loadouts && state.loadouts[idx];
+      const isActive = state.activeLoadoutIndex === idx;
+      const autoIcon = preset
+        ? (preset.style === 'ranged' ? '🏹' : preset.style === 'magic' ? '🪄' : '⚔️')
+        : '📋';
+      const styleIcon = (preset && preset.customIcon) ? preset.customIcon : autoIcon;
+      const label = (preset && preset.customName) ? esc(preset.name) : `L${idx + 1}`;
+      unlockedPresets.push(`
+        <button class="predive-loadout-pill ${isActive ? 'active' : ''}" data-action="switch-preset" data-idx="${idx}" title="Switch to ${label}">
+          <span>${styleIcon}</span><span>${label}</span>
+        </button>
+      `);
+    }
+    const loadoutStripHtml = unlockedPresets.length > 0
+      ? `<div class="predive-loadout-strip">${unlockedPresets.join('')}</div>`
+      : `<div class="predive-loadout-empty"><button class="predive-loadout-pill is-locked" data-action="switch-preset" data-idx="0">🔒 Unlock Loadouts at Orin</button></div>`;
+
+    // Dungeon Pack compact tiles
+    const maxPackSlots = DH.State.getMaxPackSlots();
+    const packLimit = DH.State.getPackStackLimit();
+    const packIds = Object.keys(state.dungeonPack || {}).filter((id) => state.dungeonPack[id] > 0 && DH.Data.ITEMS[id]);
+    const hasPackTemplate = !!(state.lastPackTemplate && Object.keys(state.lastPackTemplate).some((k) => (Number(state.lastPackTemplate[k]) || 0) > 0 && DH.Data.ITEMS[k]));
+    const packSlotTiles = [];
+    for (let s = 0; s < maxPackSlots; s++) {
+      if (s < packIds.length) {
+        const id = packIds[s];
+        const it = DH.Data.ITEMS[id];
+        const qty = state.dungeonPack[id];
+        const isLow = qty < 5;
+        packSlotTiles.push(`
+          <button class="predive-pack-slot ${isLow ? 'is-low' : ''}" data-action="open-pack-slot-sheet" data-slot="${s}" data-id="${id}" title="Tap to fill, swap, or return ${esc(it.name)}">
+            <span class="predive-pack-ic">${itemIcon(id)}</span>
+            <span class="predive-pack-name">${DH.Data.isMasterworkId(id) ? '★ ' : ''}${esc(it.name)}</span>
+            <span class="predive-pack-qty ${isLow ? 'is-low' : ''}">${qty}/${packLimit}</span>
+          </button>
+        `);
+      } else {
+        packSlotTiles.push(`
+          <button class="predive-pack-slot is-empty" data-action="open-pack-slot-sheet" data-slot="${s}" data-id="" title="Tap to pack consumable or ammo">
+            <span class="predive-pack-ic">＋</span>
+            <span class="predive-pack-name">Empty</span>
+            <span class="predive-pack-qty is-low">0/${packLimit}</span>
+          </button>
+        `);
+      }
+    }
+
+    const sizeShorts = [
+      { id: 'small', short: 'S', title: 'Small (4×4)' },
+      { id: 'medium', short: 'M', title: 'Medium (4×8)' },
+      { id: 'large', short: 'L', title: 'Large (8×8, C6)' },
+    ];
+
     const expMapOpen = !!state.ui.expMapOpen;
-    const sizeCompOpen = !!state.ui.sizeCompOpen;
-    const scalingOpen = !!state.ui.scalingOpen;
 
     return `
       <div class="split-single">
@@ -1748,8 +1892,63 @@ window.Eldervale = window.Eldervale || {};
           </div>
         </div>
 
+        <div class="card card-themed predive-card">
+          <div class="predive-section">
+            <div class="predive-floor-bar">
+              <button class="btn btn-xs predive-step-btn" data-action="select-floor" data-floor="${prevFloor}" ${setup.floor <= 1 ? 'disabled' : ''} aria-label="Previous floor">◀</button>
+              <div class="predive-floor-label">
+                <span class="predive-floor-main">Floor ${setup.floor} • ${floorTheme.icon} ${floorTheme.name} (T${tierCap})</span>
+              </div>
+              <button class="btn btn-xs predive-step-btn" data-action="select-floor" data-floor="${nextFloor}" ${setup.floor >= highestFloor ? 'disabled' : ''} aria-label="Next floor">▶</button>
+            </div>
+
+            <div class="predive-controls-row">
+              <div class="predive-size-pills" role="group" aria-label="Dungeon Size">
+                ${sizeShorts.map((s) => `
+                  <button class="predive-size-pill ${setup.size === s.id ? 'active' : ''}" data-action="select-size" data-size="${s.id}" title="${s.title}">${s.short}</button>
+                `).join('')}
+              </div>
+              <select class="predive-comp-select" data-action="select-complexity-select" aria-label="Complexity">
+                ${DH.Data.COMPLEXITIES.map((c) => {
+                  const unlocked = DH.State.isComplexityUnlocked(c.level);
+                  return `<option value="${c.level}" ${setup.complexity === c.level ? 'selected' : ''} ${!unlocked ? 'disabled' : ''}>${unlocked ? `C${c.level} • ${c.tierLabel}` : `🔒 C${c.level}`}</option>`;
+                }).join('')}
+              </select>
+            </div>
+
+            <div class="predive-subline">
+              <div class="predive-safefarm-group">
+                ${isSafeFarm
+                  ? `<button class="predive-safe-pill active" data-action="safefarm-auto" title="Tap to return to Auto Combat Lv.${combatLvl}">🛡️ Safe Lv.${dungeonLvl}</button>
+                     <button class="predive-mini-btn" data-action="safefarm-dec" ${dungeonLvl <= 1 ? 'disabled' : ''} aria-label="Decrease Safe Farm level">−</button>
+                     <button class="predive-mini-btn" data-action="safefarm-inc" ${dungeonLvl >= combatLvl ? 'disabled' : ''} aria-label="Increase Safe Farm level">+</button>`
+                  : `<button class="predive-safe-pill" data-action="safefarm-dec" ${combatLvl <= 1 ? 'disabled' : ''} title="Lower Dungeon Level for Safe Farming">🛡️ Safe Farm: Off</button>`}
+              </div>
+              <span class="predive-meta-cap">Boss Lv.${dungeonLvl + 2}–${dungeonLvl + 4} • T${tierCap} Cap</span>
+            </div>
+            ${setup.size === 'large' && !largeOk ? `<div class="card-sub text-neg" style="margin-top:4px">⚠️ Large (8×8) requires C6!</div>` : ''}
+          </div>
+
+          <div class="predive-section predive-section-bordered">
+            <div class="predive-row-head">
+              <span class="predive-label">🛡️ Loadout</span>
+            </div>
+            ${loadoutStripHtml}
+          </div>
+
+          <div class="predive-section predive-section-bordered">
+            <div class="predive-row-head">
+              <span class="predive-label">🎒 Dungeon Pack <span class="predive-pack-count">${packIds.length}/${maxPackSlots} • Max ${packLimit}</span></span>
+              <button type="button" class="btn btn-xs btn-gold" data-action="refill-pack" ${!hasPackTemplate ? 'disabled' : ''} title="Refill Pack from Strongbox up to ${packLimit}">🔁 Refill</button>
+            </div>
+            <div class="predive-pack-grid" style="--pack-cols:${Math.min(4, Math.max(2, maxPackSlots))}">
+              ${packSlotTiles.join('')}
+            </div>
+          </div>
+        </div>
+
         <button class="btn btn-primary btn-block" style="min-height:46px;font-size:13px" data-action="start-floor" ${!floorUnlocked || (setup.size === 'large' && !largeOk) ? 'disabled' : ''}>
-          🚪 Enter ${selectedTheme.name} — Floor ${setup.floor} (DLv.${dungeonLvl} • ${packedCount} Packed)
+          🚪 Enter ${floorTheme.name} — Floor ${setup.floor} (DLv.${dungeonLvl} • ${packedCount} Packed)
         </button>
         ${!floorUnlocked ? `<div class="card-sub text-neg" style="text-align:center">Requires Expedition Lv.${floorReq} (You: ${dgLvl}) & Floor ${setup.floor - 1} cleared.</div>` : ''}
 
@@ -1757,7 +1956,7 @@ window.Eldervale = window.Eldervale || {};
           <button class="toolbelt-toggle" data-action="toggle-exp-map" aria-expanded="${expMapOpen}">
             <span class="card-title">🗺️ Expedition Map</span>
             <span class="toolbelt-mini">
-              <span class="chip chip-accent" style="padding:2px 6px;font-size:10px">${selectedTheme.icon} ${selectedTheme.name} • F${setup.floor}</span>
+              <span class="chip chip-accent" style="padding:2px 6px;font-size:10px">${floorTheme.icon} ${floorTheme.name} • F${setup.floor}</span>
               <strong style="color:var(--accent);font-size:12px">${expMapOpen ? '▴' : '▾'}</strong>
             </span>
           </button>
@@ -1769,71 +1968,7 @@ window.Eldervale = window.Eldervale || {};
               ${nextHint}
               <div class="card-sub" style="margin-top:8px;display:flex;justify-content:space-between;align-items:center">
                 <span>🔄 Prestige ${state.prestige} (${completedCount}/60 cleared)</span>
-                <span>⚔️ Dungeon Lv.${dungeonLvl}${setup.safeFarmLevel !== null ? ' (Safe Farm)' : ''}</span>
-              </div>
-            </div>
-          ` : ''}
-        </div>
-
-        <div class="card toolbelt-card">
-          <button class="toolbelt-toggle" data-action="toggle-size-comp" aria-expanded="${sizeCompOpen}">
-            <span class="card-title">📐 Size & Complexity</span>
-            <span class="toolbelt-mini">
-              <span class="chip ${compDef.xpModPct === 0 ? 'chip-pos' : 'chip-danger'}" style="padding:2px 6px;font-size:10px">${sizeDef.name} • C${setup.complexity}</span>
-              <strong style="color:var(--accent);font-size:12px">${sizeCompOpen ? '▴' : '▾'}</strong>
-            </span>
-          </button>
-          ${sizeCompOpen ? `
-            <div class="toolbelt-body">
-              <div class="seg-row" style="margin-bottom:6px">
-                ${Object.values(DH.Data.SIZES).map((s) => `
-                  <button class="seg-btn ${setup.size === s.id ? 'active' : ''}" data-action="select-size" data-size="${s.id}">
-                    <span>${s.name} ${s.cols}×${s.rows}</span>
-                    <span class="seg-sub">+${s.xpBonusPct}% XP</span>
-                  </button>
-                `).join('')}
-              </div>
-              <div class="seg-row">
-                ${DH.Data.COMPLEXITIES.map((c) => {
-                  const unlocked = DH.State.isComplexityUnlocked(c.level);
-                  return `
-                    <button class="seg-btn ${setup.complexity === c.level ? 'active' : ''}" data-action="select-complexity" data-level="${c.level}" ${!unlocked ? 'disabled style="opacity:0.38;cursor:not-allowed"' : ''}>
-                      <span>${unlocked ? 'C' + c.level : '🔒 C' + c.level}</span>
-                      <span class="seg-sub">${c.tierLabel}</span>
-                    </button>
-                  `;
-                }).join('')}
-              </div>
-              <div class="card-sub" style="margin-top:6px"><strong>${compDef.name}:</strong> ${compDef.desc}</div>
-              ${state.maxComplexityUnlocked < 6
-                ? `<div class="card-sub" style="margin-top:4px">🔒 Clear any floor on <strong>C${state.maxComplexityUnlocked}</strong> to unlock <strong>C${state.maxComplexityUnlocked + 1} (${DH.Data.COMPLEXITIES[state.maxComplexityUnlocked].tierLabel})</strong>!</div>`
-                : `<div class="card-sub text-pos" style="margin-top:4px">✨ All Complexities (C1–C6) unlocked!</div>`}
-              ${setup.size === 'large' && !largeOk ? `<div class="card-sub text-neg" style="margin-top:4px">⚠️ Large (8×8) requires High Complexity (C6)!</div>` : ''}
-            </div>
-          ` : ''}
-        </div>
-
-        <div class="card toolbelt-card">
-          <button class="toolbelt-toggle" data-action="toggle-scaling" aria-expanded="${scalingOpen}">
-            <span class="card-title">⚔️ Dungeon Scaling</span>
-            <span class="toolbelt-mini">
-              <span class="chip chip-gold" style="padding:2px 6px;font-size:10px">DLv.${dungeonLvl}${setup.safeFarmLevel !== null ? ' • Safe' : ' • Auto'}</span>
-              <strong style="color:var(--accent);font-size:12px">${scalingOpen ? '▴' : '▾'}</strong>
-            </span>
-          </button>
-          ${scalingOpen ? `
-            <div class="toolbelt-body">
-              <div class="card-sub" style="margin-bottom:6px">
-                Mobs: <strong>Lv.${Math.max(1, dungeonLvl - 2)}–${dungeonLvl + 1}</strong> •
-                Boss: <strong>Lv.${dungeonLvl + 2}–${dungeonLvl + 4}</strong> •
-                Nodes: Gath Lv.${DH.State.getSkillLevel('gathering')}.
-              </div>
-              <div style="display:flex;align-items:center;gap:6px">
-                <button class="btn btn-xs" data-action="safefarm-dec" ${dungeonLvl <= 1 ? 'disabled' : ''}>−1 Lv</button>
-                <button class="btn btn-xs ${setup.safeFarmLevel === null ? 'btn-primary' : ''}" data-action="safefarm-auto" style="flex:1">
-                  Auto = Combat Lv.${combatLvl}
-                </button>
-                <button class="btn btn-xs" data-action="safefarm-inc" ${dungeonLvl >= combatLvl ? 'disabled' : ''}>+1 Lv</button>
+                <span>⚔️ Dungeon Lv.${dungeonLvl}${isSafeFarm ? ' (Safe Farm)' : ''}</span>
               </div>
             </div>
           ` : ''}
@@ -1864,7 +1999,7 @@ window.Eldervale = window.Eldervale || {};
     return false;
   }
 
-  function renderTagFilterStrip(itemIds, activeFilter, actionName, customGroups) {
+  function renderTagFilterStrip(itemIds, activeFilter, actionName, customGroups, extraClass = '') {
     const groups = customGroups || DH.Data.ITEM_FILTER_GROUPS;
     const pills = groups.map((g) => {
       const count = g.id === 'all'
@@ -1874,7 +2009,7 @@ window.Eldervale = window.Eldervale || {};
       const isAct = (activeFilter || 'all') === g.id;
       return `<button class="filter-pill ${isAct ? 'active' : ''}" data-action="${actionName}" data-filter="${g.id}">${g.icon} ${g.label} (${count})</button>`;
     }).filter(Boolean).join('');
-    return pills ? `<div class="filter-strip">${pills}</div>` : '';
+    return pills ? `<div class="filter-strip${extraClass ? ' ' + extraClass : ''}">${pills}</div>` : '';
   }
 
   function formatRingEffectText(item) {
@@ -2443,8 +2578,8 @@ window.Eldervale = window.Eldervale || {};
           <span class="seg-sub">Equipped Gear</span>
         </button>
         <button class="seg-btn ${activeSub === 'bank' ? 'active' : ''}" data-action="town-tab" data-tab="bank">
-          <span>📦 Strongbox & Pack</span>
-          <span class="seg-sub">Store & Withdraw</span>
+          <span>📦 Strongbox</span>
+          <span class="seg-sub">Vault & Items</span>
         </button>
       </div>
     `;
@@ -2453,43 +2588,9 @@ window.Eldervale = window.Eldervale || {};
       return subBar + renderCampLoadoutInner();
     }
 
-    // Stash & Dungeon Pack Prep View (1 free slot + 3 unlockable at Quartermaster Orin, max 25/slot)
     const maxPackSlots = DH.State.getMaxPackSlots();
     const packLimit = DH.State.getPackStackLimit();
     const packIds = Object.keys(state.dungeonPack || {}).filter((id) => state.dungeonPack[id] > 0 && DH.Data.ITEMS[id]);
-    const packSlotRows = [];
-    for (let s = 0; s < maxPackSlots; s++) {
-      if (s < packIds.length) {
-        const id = packIds[s];
-        const it = DH.Data.ITEMS[id];
-        const qty = state.dungeonPack[id];
-        packSlotRows.push(`
-          <div class="item-row" style="border-color:var(--accent-glow);flex-direction:column;align-items:stretch;gap:6px;padding:8px">
-            <div class="item-left" style="min-width:0">
-              <div class="item-ic">${itemIcon(id)}</div>
-              <div style="min-width:0;flex:1">
-                <div class="item-title" style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${DH.Data.isMasterworkId(id) ? '★ ' : ''}${it.name}</div>
-                <div class="item-meta">Slot ${s + 1} • <span class="badge">${qty}/${packLimit}</span></div>
-              </div>
-            </div>
-            <button class="btn btn-xs btn-block" data-action="unpack-item" data-id="${id}" data-qty="${qty}">Return</button>
-          </div>
-        `);
-      } else {
-        packSlotRows.push(`
-          <div class="item-row" style="border-style:dashed;opacity:0.75;flex-direction:column;align-items:stretch;gap:4px;padding:8px">
-            <div class="item-left" style="min-width:0">
-              <div class="item-ic">🎒</div>
-              <div style="min-width:0;flex:1">
-                <div class="item-title" style="font-size:11.5px">Slot ${s + 1} — Empty</div>
-                <div class="item-meta">0/${packLimit} • Tap "+1 Pack"</div>
-              </div>
-            </div>
-          </div>
-        `);
-      }
-    }
-    const packHtml = packSlotRows.join('');
 
     const getVisibleBankIds = () => {
       const allIds = Object.keys(state.bank).filter((id) => state.bank[id] > 0 && DH.Data.ITEMS[id]);
@@ -2526,7 +2627,7 @@ window.Eldervale = window.Eldervale || {};
     const stashGearStyle = state.ui.stashGearStyle || 'all';
     const stashSort = state.ui.stashSort || 'tier';
     const stashSearch = state.ui.stashSearch || '';
-    const stashFilterBar = renderTagFilterStrip(allBankIds, stashFilter, 'set-stash-filter');
+    const stashFilterBar = renderTagFilterStrip(allBankIds, stashFilter, 'set-stash-filter', null, 'is-scrollable');
     const gearSubFilterBar = stashFilter === 'equipment'
       ? `<div class="stash-subfilter-strip">${[
           { id: 'all', label: 'All Gear', icon: '📦' },
@@ -2547,7 +2648,6 @@ window.Eldervale = window.Eldervale || {};
       </div>
     `;
     const eqNow = DH.State.getEquippedGearIds();
-    const hasPackTemplate = !!(state.lastPackTemplate && Object.keys(state.lastPackTemplate).some((k) => (Number(state.lastPackTemplate[k]) || 0) > 0 && DH.Data.ITEMS[k]));
 
     const selId = (state.ui.selectedStashId && bankIds.includes(state.ui.selectedStashId))
       ? state.ui.selectedStashId
@@ -2563,7 +2663,7 @@ window.Eldervale = window.Eldervale || {};
         <div class="card-header" style="margin-bottom:4px">
           <div class="card-title">🔍 Item Info</div>
         </div>
-        <div class="empty-state">Tap any item in your Strongbox Vault to inspect its stats, equip it, or pack it for your next Dungeon run.</div>
+        <div class="empty-state">Tap any item in your Strongbox Vault to inspect its stats, equip it, or pack supplies for your next Dungeon run.</div>
       </div>
     `;
 
@@ -2579,20 +2679,23 @@ window.Eldervale = window.Eldervale || {};
         const isArt = ts.kind === 'artisan';
         const canUse = (isArt ? artLvl : gatherLvl) >= (selItem.req || 1);
         statLine = `<div class="item-meta">Req ${isArt ? 'Art' : 'Gath'} Lv.${selItem.req || 1}</div>`;
-        actionBtns = `<button class="btn btn-xs btn-success" data-action="stash-equip-tool" data-id="${selId}" ${!canUse ? 'disabled' : ''}>🧰 Equip to Toolbelt</button>`;
+        actionBtns = `<button class="btn btn-xs btn-success" data-action="stash-equip-tool" data-id="${selId}" ${!canUse ? 'disabled' : ''}>🧰 Equip Tool</button>`;
       } else {
         if (selItem.slot && selItem.slot !== 'ammo') {
           const canWear = combatLvl >= (selItem.req || 1);
           statLine = `<div class="item-meta">Req Cbt Lv.${selItem.req || 1}${selItem.handed ? ` • ✋ ${selItem.handed.toUpperCase()}` : ''}</div>`;
           actionBtns += `<button class="btn btn-xs btn-success" data-action="stash-equip" data-id="${selId}" ${!canWear ? 'disabled' : ''}>🛡️ Equip</button>`;
         } else if (selItem.slot === 'ammo') {
-          actionBtns += `<button class="btn btn-xs btn-success" data-action="stash-equip" data-id="${selId}">➶ Set Active Ammo</button>`;
+          actionBtns += `<button class="btn btn-xs btn-success" data-action="stash-equip" data-id="${selId}">➶ Active Ammo</button>`;
         }
-        const inPack = (state.dungeonPack && state.dungeonPack[selId]) || 0;
-        const canFit = (inPack > 0 || packIds.length < maxPackSlots) ? Math.min(selQty, Math.max(0, packLimit - inPack)) : 0;
-        actionBtns += `<button class="btn btn-xs btn-primary" data-action="pack-item" data-id="${selId}" data-qty="1" ${canFit <= 0 ? 'disabled' : ''}>+1 Pack</button>`;
-        if (selQty >= 5) actionBtns += `<button class="btn btn-xs" data-action="pack-item" data-id="${selId}" data-qty="5" ${canFit <= 0 ? 'disabled' : ''}>+5</button>`;
-        if (selQty > 1) actionBtns += `<button class="btn btn-xs" data-action="pack-item" data-id="${selId}" data-qty="${Math.max(1, canFit)}" ${canFit <= 0 ? 'disabled' : ''}>Fill (${canFit})</button>`;
+        if (isPackEligibleItem(selId)) {
+          const inPack = (state.dungeonPack && state.dungeonPack[selId]) || 0;
+          const canFit = (inPack > 0 || packIds.length < maxPackSlots) ? Math.min(selQty, Math.max(0, packLimit - inPack)) : 0;
+          actionBtns += `<button class="btn btn-xs btn-primary" data-action="pack-item" data-id="${selId}" data-qty="1" ${canFit <= 0 ? 'disabled' : ''}>+1 Pack</button>`;
+          if (selQty > 1) {
+            actionBtns += `<button class="btn btn-xs" data-action="pack-item" data-id="${selId}" data-qty="${Math.max(1, canFit)}" ${canFit <= 0 ? 'disabled' : ''}>Fill (${canFit})</button>`;
+          }
+        }
       }
       actionBtns += `<button class="btn btn-xs ${selLocked ? 'btn-gold' : ''}" data-action="stash-toggle-lock" data-id="${selId}">${selLocked ? '🔓 Unlock' : '🔒 Lock'}</button>`;
       actionBtns += `<button class="btn btn-xs btn-danger" data-action="stash-quick-sell" data-id="${selId}" data-qty="1" ${selLocked ? 'disabled' : ''} title="${selLocked ? 'Unlock item first' : 'Quick-sell 1'}">🪙 Sell 1 (${formatMoneyText(selSellUnit)})</button>`;
@@ -2646,36 +2749,20 @@ window.Eldervale = window.Eldervale || {};
         }).join('')}</div>`
       : `<div class="empty-state">${allBankIds.length > 0 ? 'No items match this filter.' : 'Your Strongbox is empty. Buy supplies from the Merchant or delve the Dungeon!'}</div>`;
 
-    const packExpanded = !!state.ui.packExpanded;
     const unlockedCountInView = bankIds.filter((id) => id !== 'soul_heart' && !DH.State.isItemLocked(id)).length;
     return `
       ${subBar}
-      <div class="split-pane">
-        <div class="split-left">
-          <div class="card">
-            <div class="card-header" style="${packExpanded ? '' : 'margin-bottom:0;border-bottom:none;padding-bottom:0;'}cursor:pointer" data-action="toggle-pack-dropdown">
-              <div class="card-title">🎒 Dungeon Pack</div>
-              <div style="display:flex;align-items:center;gap:6px">
-                <button type="button" class="btn btn-xs btn-gold" data-action="refill-pack" ${!hasPackTemplate ? 'disabled' : ''} title="Refill Pack from last setup">🔁 Refill</button>
-                <span class="chip chip-accent">${packIds.length}/${maxPackSlots} • Max ${packLimit}</span>
-                <span class="card-sub" style="font-size:13px">${packExpanded ? '▴' : '▾'}</span>
-              </div>
-            </div>
-            ${packExpanded ? `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px">${packHtml}</div>` : ''}
+      <div class="split-single">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">📦 Strongbox Vault (${bankIds.length}/${allBankIds.length})</div>
+            <button type="button" class="btn btn-xs btn-danger" data-action="stash-sell-unlocked-prompt" ${unlockedCountInView <= 0 ? 'disabled' : ''}>🪙 Sell Unlocked</button>
           </div>
-        </div>
-        <div class="split-right">
-          <div class="card">
-            <div class="card-header">
-              <div class="card-title">📦 Strongbox Vault (${bankIds.length}/${allBankIds.length})</div>
-              <button type="button" class="btn btn-xs btn-danger" data-action="stash-sell-unlocked-prompt" ${unlockedCountInView <= 0 ? 'disabled' : ''}>🪙 Sell Unlocked</button>
-            </div>
-            ${stashFilterBar}
-            ${gearSubFilterBar}
-            ${stashToolbarHtml}
-            ${infoCardHtml}
-            ${bankHtml}
-          </div>
+          ${stashFilterBar}
+          ${gearSubFilterBar}
+          ${stashToolbarHtml}
+          ${infoCardHtml}
+          ${bankHtml}
         </div>
       </div>
     `;
@@ -6087,6 +6174,7 @@ window.Eldervale = window.Eldervale || {};
         if (theme) {
           state.setup.selectedTheme = tId;
           if (DH.State.isFloorUnlocked(theme.minFloor)) state.setup.floor = theme.minFloor;
+          DH.State.save();
           render();
         }
         break;
@@ -6094,16 +6182,19 @@ window.Eldervale = window.Eldervale || {};
       case 'select-floor':
         state.setup.floor = Number(target.dataset.floor);
         state.setup.selectedTheme = DH.Data.getThemeForFloor(state.setup.floor).id;
+        DH.State.save();
         render();
         break;
       case 'select-size':
         state.setup.size = target.dataset.size;
+        DH.State.save();
         render();
         break;
       case 'select-complexity': {
         const lv = Number(target.dataset.level);
         if (DH.State.isComplexityUnlocked(lv)) {
           state.setup.complexity = lv;
+          DH.State.save();
           render();
         }
         break;
@@ -6302,6 +6393,36 @@ window.Eldervale = window.Eldervale || {};
         DH.Dungeon.refillDungeonPack();
         render();
         break;
+      case 'open-pack-slot-sheet':
+        openPackSlotSheet(Number(target.dataset.slot || 0), target.dataset.id || '');
+        break;
+      case 'pack-slot-add': {
+        const slotIdx = Number(target.dataset.slot || 0);
+        const id = target.dataset.id;
+        DH.Dungeon.packFromBank(id, Number(target.dataset.qty || 1));
+        render();
+        openPackSlotSheet(slotIdx, id);
+        break;
+      }
+      case 'pack-slot-return': {
+        const slotIdx = Number(target.dataset.slot || 0);
+        const id = target.dataset.id;
+        DH.Dungeon.unpackToBank(id, Number(target.dataset.qty || 1));
+        render();
+        openPackSlotSheet(slotIdx, '');
+        break;
+      }
+      case 'pack-slot-swap': {
+        const slotIdx = Number(target.dataset.slot || 0);
+        const oldId = target.dataset.oldId;
+        const newId = target.dataset.id;
+        const oldQty = (state.dungeonPack && state.dungeonPack[oldId]) || 0;
+        if (oldId && oldQty > 0) DH.Dungeon.unpackToBank(oldId, oldQty);
+        if (newId) DH.Dungeon.packFromBank(newId, Number(target.dataset.qty || 1));
+        render();
+        openPackSlotSheet(slotIdx, newId);
+        break;
+      }
       case 'toggle-presets-dropdown':
         state.ui.presetsExpanded = state.ui.presetsExpanded === false;
         DH.State.save();
