@@ -57,7 +57,72 @@ window.Eldervale = window.Eldervale || {};
     return best;
   }
 
+  function ensureResources(run) {
+    if (DH.State && DH.State.ensureRunResources) return DH.State.ensureRunResources(run);
+    if (!run) return run;
+    const rc = (DH.Balance.combat && DH.Balance.combat.resources) || {};
+    if (typeof run.maxRage !== 'number' || run.maxRage <= 0) run.maxRage = (rc.melee && rc.melee.max) || 100;
+    if (typeof run.rage !== 'number') run.rage = 0;
+    if (typeof run.maxFocus !== 'number' || run.maxFocus <= 0) run.maxFocus = (rc.ranged && rc.ranged.max) || 100;
+    if (typeof run.focus !== 'number') run.focus = run.maxFocus;
+    return run;
+  }
+
+  function getEquippedStyle(run) {
+    const wep = run && run.equipment && run.equipment.weapon ? DH.Data.ITEMS[run.equipment.weapon] : null;
+    return (wep && wep.style) || 'melee';
+  }
+
+  // Single source of truth for the active style's resource bar, Power Strike cost, and ammo badge
+  function getResourceInfo(run, pStatsOpt) {
+    ensureResources(run);
+    const style = (pStatsOpt && pStatsOpt.style) || getEquippedStyle(run);
+    const bc = DH.Balance.combat;
+    const resMap = bc.resources || {};
+    const cfg = resMap[style] || resMap.melee;
+    const key = cfg.key;
+    const max = key === 'mana'
+      ? Math.max(1, run.maxMana || 20)
+      : key === 'rage'
+        ? Math.max(1, run.maxRage || cfg.max || 100)
+        : Math.max(1, run.maxFocus || cfg.max || 100);
+    const current = Math.max(0, Math.min(max, Number(run[key]) || 0));
+    const pct = Math.max(0, Math.min(100, (current / max) * 100));
+
+    const ps = bc.powerStrike;
+    const baseCost = (ps.costs && typeof ps.costs[style] === 'number') ? ps.costs[style] : ps.manaCost;
+    const manaCostCut = style === 'magic' ? (DH.State.getRingEffect('blazer').manaCostCut || 0) : 0;
+    const psCost = Math.max(1, Math.round(baseCost * (1 - manaCostCut)));
+
+    const usesAmmo = !!cfg.usesAmmo;
+    const ammoId = usesAmmo ? (pStatsOpt ? pStatsOpt.ammoId : getActiveAmmo(run, style)) : null;
+    const ammoQty = ammoId && run.bag ? (run.bag[ammoId] || 0) : 0;
+    const noAmmo = usesAmmo && ammoQty <= 0;
+
+    return {
+      style,
+      key,
+      label: cfg.label,
+      shortLabel: cfg.shortLabel,
+      icon: cfg.icon,
+      color: cfg.color,
+      pulseColor: cfg.pulseColor || null,
+      current,
+      max,
+      pct,
+      psCost,
+      canFinisher: current >= psCost,
+      usesAmmo,
+      ammoSymbol: cfg.ammoSymbol || '',
+      emptyAmmoLabel: cfg.emptyAmmoLabel || '',
+      ammoId,
+      ammoQty,
+      noAmmo,
+    };
+  }
+
   function getPlayerStats(run) {
+    ensureResources(run);
     const state = DH.State.get();
     const b = DH.State.getStatBonuses(); // Includes Base + Equipped Gear stats!
     const combatLvl = DH.State.getCombatLevel();
@@ -88,12 +153,12 @@ window.Eldervale = window.Eldervale || {};
     }
     if (twoH) power *= bc.twoHandedDmgMult || 1.14;
 
-    // Ammo & Runes: tiered damage bonus, or a weak fallback shot/cantrip at 0 ammo (never hard-locked!)
+    // Ammo & Runes: tiered damage bonus, or a weak 50% fallback shot/cantrip at 0 ammo (never hard-locked!)
     const usesAmmo = style === 'ranged' || style === 'magic';
     const ammoId = usesAmmo ? getActiveAmmo(run, style) : null;
     const noAmmo = usesAmmo && !ammoId;
     if (ammoId) power *= 1 + (DH.Data.ITEMS[ammoId].ammoBonusPct || 14) / 100;
-    else if (noAmmo) power *= bc.noAmmoFallbackMult || 0.55;
+    else if (noAmmo) power *= bc.noAmmoFallbackMult || 0.50;
     const runeSave = style === 'magic' && wep ? (wep.runeSaveBonus || 0) : 0;
 
     // Matching-Style Armour Set Synergy (+4% accuracy & damage per matching piece)
@@ -133,12 +198,14 @@ window.Eldervale = window.Eldervale || {};
     const manaCostCut = DH.State.getRingEffect('blazer').manaCostCut;
     const overchargeCost = Number((3 * (1 - manaCostCut)).toFixed(2));
     const manaShieldCost = Number((2 * (1 - manaCostCut)).toFixed(2));
+    const quickShotCost = (bc.resources && bc.resources.ranged && bc.resources.ranged.quickShotCost) || 4;
     let stanceDrBonus = 0;
     let stanceCritBonus = 0;
     let stanceDodgeBonus = 0;
     let stanceSpeedMult = 1.0;
     let overchargeActive = false;
     let manaShieldActive = false;
+    let quickShotActive = false;
 
     if (style === 'melee') {
       if (stance === 'strike') {
@@ -152,12 +219,15 @@ window.Eldervale = window.Eldervale || {};
       }
     } else if (style === 'ranged') {
       if (stance === 'strike') {
-        // Quick Shot: faster shots + crit, slightly lighter defence
-        stanceSpeedMult = 0.82;
-        stanceCritBonus = 0.06;
+        // Quick Shot: faster shots + crit when Focus >= quickShotCost
         armour *= 0.90;
+        if ((run.focus || 0) >= quickShotCost) {
+          stanceSpeedMult = 0.82;
+          stanceCritBonus = 0.06;
+          quickShotActive = true;
+        }
       } else if (stance === 'defence') {
-        // Evade: high dodge + light armour boost
+        // Evade: high dodge + light armour boost (+ faster Focus regen)
         power *= 0.88;
         armour *= 1.15;
         stanceDodgeBonus = 0.14;
@@ -190,6 +260,8 @@ window.Eldervale = window.Eldervale || {};
     run.maxMana = Math.round(maxMana);
     if (run.hp > run.maxHp) run.hp = run.maxHp;
     if (run.mana > run.maxMana) run.mana = run.maxMana;
+    run.rage = Math.max(0, Math.min(run.maxRage, run.rage || 0));
+    run.focus = Math.max(0, Math.min(run.maxFocus, run.focus || 0));
 
     return {
       style,
@@ -197,14 +269,18 @@ window.Eldervale = window.Eldervale || {};
       armour: Math.round(armour),
       maxHp: run.maxHp,
       maxMana: run.maxMana,
+      maxRage: run.maxRage,
+      maxFocus: run.maxFocus,
       hitChance,
       critChance: Math.min(0.85, b.critChance + stanceCritBonus + sniperCritBonus),
       dodgeChance: Math.min(0.65, b.dodgeChance + stanceDodgeBonus),
       combatStance: stance,
       overchargeActive,
       manaShieldActive,
+      quickShotActive,
       overchargeCost,
       manaShieldCost,
+      quickShotCost,
       manaCostCut,
       dmgReduction,
       attackInterval,
@@ -598,6 +674,8 @@ window.Eldervale = window.Eldervale || {};
       run.deaths += 1;
       run.hp = run.maxHp;
       run.mana = run.maxMana;
+      run.rage = 0;
+      run.focus = run.maxFocus;
       run.currentKey = run.map.homeKey;
 
       const totalPenalty = Math.min(DH.Balance.xp.deathPenaltyMaxPct, run.deaths * DH.Balance.xp.deathPenaltyPerDeathPct);
@@ -671,10 +749,14 @@ window.Eldervale = window.Eldervale || {};
       }
     }
 
-    // Magic Overcharge stance spends MP per boosted cast (reduced by Blazer Relic)
+    // Magic Overcharge spends MP; Ranged Quick Shot spends Focus
     const ocCost = pStats.overchargeCost || 3;
     if (pStats.overchargeActive && run.mana >= ocCost) {
       run.mana = Math.max(0, run.mana - ocCost);
+    }
+    const qsCost = pStats.quickShotCost || 4;
+    if (pStats.style === 'ranged' && pStats.quickShotActive && run.focus >= qsCost) {
+      run.focus = Math.max(0, run.focus - qsCost);
     }
 
     // ATK Accuracy / Hit chance check
@@ -691,6 +773,13 @@ window.Eldervale = window.Eldervale || {};
     const isCrit = Math.random() < pStats.critChance;
     const rawDmg = pStats.power * bc.autoAttackMult * tri * vulnMult * variance * (isCrit ? DH.Balance.stats.atk.critDmgMult : 1.0);
     const mitigated = Math.max(4, Math.round(rawDmg * (100 / (100 + target.defence * 0.7))));
+
+    // Melee builds Rage when dealing hits
+    if (pStats.style === 'melee') {
+      const mCfg = bc.resources && bc.resources.melee;
+      const gain = ((mCfg && mCfg.gainOnHit) || 14) + (isCrit ? ((mCfg && mCfg.gainOnCritBonus) || 6) : 0);
+      run.rage = Math.min(run.maxRage || 100, (run.rage || 0) + gain);
+    }
 
     target.hp = Math.max(0, target.hp - mitigated);
     pushSplat(`${isCrit ? '💥' : ''}${mitigated}`, isCrit ? 'crit' : 'hit');
@@ -742,7 +831,10 @@ window.Eldervale = window.Eldervale || {};
     boss.mechanicTimer = bc.bossMechIntervalSec + Math.random() * 2.5;
     boss.stunTimer = bc.bossCounterStunSec;
     boss.vulnerableTimer = bc.bossCounterVulnSec;
-    run.mana = Math.min(run.maxMana, run.mana + Math.round(run.maxMana * 0.15));
+    const res = getResourceInfo(run);
+    const rCfg = bc.resources && bc.resources[res.style];
+    const gainPct = (rCfg && rCfg.bossCounterGainPct) || 0.15;
+    run[res.key] = Math.min(res.max, (run[res.key] || 0) + Math.round(res.max * gainPct));
     pushSplat('COUNTERED!', 'block');
     if (DH.Audio) DH.Audio.play('bossCounter');
     DH.UI.toast(`⚡ ${boss.mechanicSuccess}`, 'success');
@@ -772,39 +864,65 @@ window.Eldervale = window.Eldervale || {};
       if (DH.Puzzles.tick(room, dt)) dirty = true;
     }
 
+    ensureResources(run);
+    const bc = DH.Balance.combat;
+    const resMap = bc.resources || {};
+    const mCfg = resMap.melee || {};
+    const rCfg = resMap.ranged || {};
+    const mgCfg = resMap.magic || {};
+
     if (room.kind === 'home') {
       if (run.hp < run.maxHp) {
         run.hp = Math.min(run.maxHp, run.hp + Math.ceil(run.maxHp * 0.25 * dt));
         dirty = true;
       }
       if (run.mana < run.maxMana) {
-        run.mana = Math.min(run.maxMana, run.mana + Math.ceil(run.maxMana * 0.35 * dt));
+        run.mana = Math.min(run.maxMana, run.mana + Math.ceil(run.maxMana * (mgCfg.homeRegenPctPerSec || 0.35) * dt));
+        dirty = true;
+      }
+      if (run.focus < run.maxFocus) {
+        run.focus = Math.min(run.maxFocus, run.focus + Math.ceil(run.maxFocus * (rCfg.homeRegenPctPerSec || 0.40) * dt));
         dirty = true;
       }
     }
 
     const alive = room.monsters ? room.monsters.filter((m) => m.hp > 0) : [];
-    if (room.kind !== 'home' && run.mana < run.maxMana) {
-      const regenMult = 1 + DH.State.getBlessingBonus('ward').manaRegenPct;
-      const baseRegen = DH.Balance.combat.manaPassiveRegenPerSec || 0.25;
-      run.mana = Math.min(run.maxMana, run.mana + baseRegen * regenMult * dt);
+    const wardRegenMult = 1 + DH.State.getBlessingBonus('ward').manaRegenPct;
+    if (room.kind !== 'home') {
+      if (run.mana < run.maxMana) {
+        const baseRegen = mgCfg.passiveRegenPerSec || bc.manaPassiveRegenPerSec || 0.25;
+        run.mana = Math.min(run.maxMana, run.mana + baseRegen * wardRegenMult * dt);
+      }
+      if (run.focus < run.maxFocus) {
+        const stance = state.combatStance || 'balanced';
+        const stanceMult = (rCfg.stanceRegenMult && rCfg.stanceRegenMult[stance]) || 1.0;
+        const focusRegen = (rCfg.regenPerSec || 5.5) * stanceMult * (1 + (wardRegenMult - 1) * 0.5);
+        run.focus = Math.min(run.maxFocus, run.focus + focusRegen * dt);
+      }
     }
 
-    if (alive.length === 0) return dirty;
+    if (alive.length === 0) {
+      // Rage decays slowly outside combat
+      if (run.rage > 0) {
+        run.rage = Math.max(0, run.rage - (mCfg.decayOutOfCombatPerSec || 4.0) * dt);
+        dirty = true;
+      }
+      return dirty;
+    }
 
     const wasInCombat = !!run.inCombat;
     run.inCombat = true;
     const pStats = getPlayerStats(run);
 
-    // Berserker Relic: starting combat MP on entering a fresh Melee encounter
+    // Berserker Relic: starting combat Rage on entering a fresh Melee encounter
     if (!wasInCombat && !room.combatStartBonusApplied && pStats.style === 'melee') {
       room.combatStartBonusApplied = true;
-      const startMp = Math.round(DH.State.getRingEffect('berserker').startMana);
-      if (startMp > 0 && run.mana < run.maxMana) {
-        const beforeMp = run.mana;
-        run.mana = Math.min(run.maxMana, run.mana + startMp);
-        const gained = Math.round(run.mana - beforeMp);
-        if (gained > 0) pushSplat(`+${gained} MP`, 'block');
+      const startRage = Math.round(DH.State.getRingEffect('berserker').startMana);
+      if (startRage > 0 && run.rage < run.maxRage) {
+        const beforeRage = run.rage;
+        run.rage = Math.min(run.maxRage, run.rage + startRage);
+        const gained = Math.round(run.rage - beforeRage);
+        if (gained > 0) pushSplat(`+${gained} Rage`, 'block');
       }
     }
 
@@ -826,7 +944,6 @@ window.Eldervale = window.Eldervale || {};
           foe.mechanicWindow -= dt;
           dirty = true;
           if (foe.mechanicWindow <= 0) {
-            const bc = DH.Balance.combat;
             foe.mechanicActive = false;
             foe.mechanicTimer = bc.bossMechIntervalSec;
             if (foe.failEffect === 'heal' || foe.failEffect === 'both') {
@@ -859,7 +976,6 @@ window.Eldervale = window.Eldervale || {};
       if (foe.stunTimer <= 0) {
         foe.attackCd -= dt;
         if (foe.attackCd <= 0) {
-          const bc = DH.Balance.combat;
           const nextInterval = foe.isBoss ? bc.bossAttackIntervalSec : bc.mobAttackIntervalSec + Math.random() * 0.5;
           foe.attackCd = nextInterval;
           foe.attackMaxCd = nextInterval;
@@ -880,6 +996,9 @@ window.Eldervale = window.Eldervale || {};
           const msCost = pStats.manaShieldCost || 2;
           if (pStats.manaShieldActive && run.mana >= msCost) {
             run.mana = Math.max(0, run.mana - msCost);
+          }
+          if (pStats.style === 'melee') {
+            run.rage = Math.min(run.maxRage || 100, (run.rage || 0) + (mCfg.gainOnTakeHit || 10));
           }
           run.hp = Math.max(0, run.hp - hit);
           pushSplat(`-${hit}`, 'boss');
@@ -909,10 +1028,10 @@ window.Eldervale = window.Eldervale || {};
     }
     const bc = DH.Balance.combat;
     const ps = bc.powerStrike;
-    const manaCostCut = DH.State.getRingEffect('blazer').manaCostCut || 0;
-    const cost = Math.max(1, Math.round(ps.manaCost * (1 - manaCostCut)));
-    if (run.mana < cost) {
-      DH.UI.toast(`Need ${cost} MP for Power Strike!`, 'danger');
+    const pStats = getPlayerStats(run);
+    const res = getResourceInfo(run, pStats);
+    if (res.current < res.psCost) {
+      DH.UI.toast(`Need ${res.psCost} ${res.label} for Power Strike!`, 'danger');
       return false;
     }
     const now = Date.now();
@@ -922,10 +1041,9 @@ window.Eldervale = window.Eldervale || {};
       return false;
     }
 
-    run.mana = Math.max(0, run.mana - cost);
+    run[res.key] = Math.max(0, (run[res.key] || 0) - res.psCost);
     run.specialCdTotal = ps.cooldownMs;
     run.specialCdUntil = now + run.specialCdTotal;
-    const pStats = getPlayerStats(run);
     const tri = styleMultiplier(pStats.style, target.style);
     const vulnMult = target.vulnerableTimer > 0 ? bc.bossCounterVulnMult : 1.0;
     const variance = ps.varianceMin + Math.random() * ps.varianceRange;
@@ -947,6 +1065,7 @@ window.Eldervale = window.Eldervale || {};
   DH.Combat = {
     getItemEffectiveStats,
     getPlayerStats,
+    getResourceInfo,
     getMonsterDropTable,
     getActiveAmmo,
     styleMultiplier,

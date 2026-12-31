@@ -493,10 +493,24 @@ window.Eldervale = window.Eldervale || {};
     el.dock.innerHTML = '';
   }
 
+  function renderResourceBarHtml(run, pStatsOpt) {
+    const res = DH.Combat.getResourceInfo(run, pStatsOpt);
+    const badgeHtml = res.usesAmmo
+      ? `<span id="live-ammo-badge" class="res-ammo-badge${res.noAmmo ? ' is-empty' : ''}" title="${res.noAmmo ? `${res.emptyAmmoLabel} Weak 50% basic attack` : `${res.ammoQty} remaining`}">${res.noAmmo ? `${res.ammoSymbol} 0 · ${res.emptyAmmoLabel}` : `${res.ammoSymbol} ${res.ammoQty}`}</span>`
+      : '';
+    return `
+          <div class="bar-wrap">
+            <div class="bar-meta"><span id="live-res-lbl">${res.icon} ${res.label}</span><span id="live-mana-txt">${Math.ceil(res.current)}/${res.max}</span></div>
+            <div class="bar-track-row">
+              <div class="bar-track"><div id="live-mana-fill" class="bar-fill bar-${res.key}${res.key === 'rage' && res.canFinisher ? ' is-ready' : ''}" style="width:${res.pct.toFixed(1)}%"></div></div>
+              ${badgeHtml}
+            </div>
+          </div>`;
+  }
+
   function renderRunStatusBox(run) {
     const state = DH.State.get();
     const hpPct = Math.max(0, Math.min(100, (run.hp / Math.max(1, run.maxHp)) * 100));
-    const manaPct = Math.max(0, Math.min(100, (run.mana / Math.max(1, run.maxMana)) * 100));
     const autoEatPct = Math.round((typeof state.autoEatThreshold === 'number' ? state.autoEatThreshold : 0.35) * 100);
 
     return `
@@ -509,10 +523,7 @@ window.Eldervale = window.Eldervale || {};
               ${autoEatPct > 0 ? `<div class="bar-threshold" style="left:${autoEatPct}%" title="Auto-Eat at ${autoEatPct}% HP"></div>` : ''}
             </div>
           </div>
-          <div class="bar-wrap">
-            <div class="bar-meta"><span>✨ MP</span><span id="live-mana-txt">${Math.ceil(run.mana)}/${run.maxMana}</span></div>
-            <div class="bar-track"><div id="live-mana-fill" class="bar-fill bar-mana" style="width:${manaPct.toFixed(1)}%"></div></div>
-          </div>
+          ${renderResourceBarHtml(run)}
         </div>
       </div>
     `;
@@ -549,14 +560,12 @@ window.Eldervale = window.Eldervale || {};
     if (pStats.synergy && pStats.synergy.count > 0) {
       statusChips.push(`<span class="chip chip-accent" title="Matching-style armour synergy">🧩 +${Math.round(pStats.synergy.pct * 100)}%</span>`);
     }
-    if (pStats.style === 'ranged' || pStats.style === 'magic') {
-      const isMag = pStats.style === 'magic';
-      const ammoQty = pStats.ammoId ? (run.bag[pStats.ammoId] || 0) : 0;
-      const ammoIc = isMag ? '✨' : '➶';
-      if (pStats.noAmmo || ammoQty <= 0) {
-        statusChips.push(`<span id="live-ammo-chip" class="chip chip-danger">⚠️ 0 (${isMag ? 'Cantrip' : 'Weak Shot'})</span>`);
+    const resInfo = DH.Combat.getResourceInfo(run, pStats);
+    if (resInfo.usesAmmo) {
+      if (resInfo.noAmmo) {
+        statusChips.push(`<span id="live-ammo-chip" class="chip chip-danger">${resInfo.ammoSymbol} 0 · ${resInfo.emptyAmmoLabel}</span>`);
       } else {
-        statusChips.push(`<span id="live-ammo-chip" class="chip chip-gold">${ammoIc} ${ammoQty}</span>`);
+        statusChips.push(`<span id="live-ammo-chip" class="chip chip-gold">${resInfo.ammoSymbol} ${resInfo.ammoQty}</span>`);
       }
     }
     statusChips.push(`<span class="chip" style="${autoEatPct <= 0 ? 'opacity:0.55' : ''}">🍖 Auto ${autoEatPct > 0 ? autoEatPct + '%' : 'Off'}</span>`);
@@ -578,7 +587,6 @@ window.Eldervale = window.Eldervale || {};
   function renderRunVitalsAndCombatCard(run) {
     const state = DH.State.get();
     const hpPct = Math.max(0, Math.min(100, (run.hp / Math.max(1, run.maxHp)) * 100));
-    const manaPct = Math.max(0, Math.min(100, (run.mana / Math.max(1, run.maxMana)) * 100));
     const autoEatPct = Math.round((typeof state.autoEatThreshold === 'number' ? state.autoEatThreshold : 0.35) * 100);
     const heroName = (state.hero && state.hero.name) ? esc(state.hero.name) : 'Adventurer';
     const heroCrest = (state.hero && state.hero.crest) || '🛡️';
@@ -600,10 +608,7 @@ window.Eldervale = window.Eldervale || {};
               ${autoEatPct > 0 ? `<div class="bar-threshold" style="left:${autoEatPct}%" title="Auto-Eat at ${autoEatPct}% HP"></div>` : ''}
             </div>
           </div>
-          <div class="bar-wrap">
-            <div class="bar-meta"><span>✨ MP</span><span id="live-mana-txt">${Math.ceil(run.mana)}/${run.maxMana}</span></div>
-            <div class="bar-track"><div id="live-mana-fill" class="bar-fill bar-mana" style="width:${manaPct.toFixed(1)}%"></div></div>
-          </div>
+          ${renderResourceBarHtml(run)}
         </div>
       </div>
     `;
@@ -616,12 +621,12 @@ window.Eldervale = window.Eldervale || {};
     const inDanger = alive.length > 0;
     const target = inDanger ? DH.Combat.getActiveTarget(run) : null;
     const pStats = DH.Combat.getPlayerStats(run);
+    const res = DH.Combat.getResourceInfo(run, pStats);
     const swingPct = inDanger
       ? Math.max(0, Math.min(100, (1 - (run.attackTimer || 0) / Math.max(0.1, pStats.attackInterval)) * 100))
       : 0;
     const autoEatPct = Math.round((typeof state.autoEatThreshold === 'number' ? state.autoEatThreshold : 0.35) * 100);
     const hpPct = Math.max(0, Math.min(100, (run.hp / Math.max(1, run.maxHp)) * 100));
-    const manaPct = Math.max(0, Math.min(100, (run.mana / Math.max(1, run.maxMana)) * 100));
     const heroName = (state.hero && state.hero.name) ? esc(state.hero.name) : 'Adventurer';
     const heroCrest = (state.hero && state.hero.crest) || '🛡️';
     const combatLvl = DH.State.getCombatLevel();
@@ -656,10 +661,7 @@ window.Eldervale = window.Eldervale || {};
     }
 
     const ps = DH.Balance.combat.powerStrike;
-    const canStrike = inDanger && run.mana >= ps.manaCost && (!run.specialCdUntil || Date.now() >= run.specialCdUntil);
-    const ammoShort = (pStats.style === 'ranged' || pStats.style === 'magic')
-      ? `<span id="live-ammo-chip" class="dock-mini-pill ${pStats.noAmmo ? 'is-neg' : ''}">${pStats.style === 'magic' ? '✨' : '➶'} ${pStats.ammoId ? (run.bag[pStats.ammoId] || 0) : 0}</span>`
-      : '';
+    const canStrike = inDanger && res.current >= res.psCost && (!run.specialCdUntil || Date.now() >= run.specialCdUntil);
 
     const curStance = state.combatStance || 'balanced';
     const styleStances = (DH.Data.STYLE_STANCES && DH.Data.STYLE_STANCES[pStats.style]) || DH.Data.STYLE_STANCES.melee;
@@ -690,10 +692,7 @@ window.Eldervale = window.Eldervale || {};
               ${autoEatPct > 0 ? `<div class="bar-threshold" style="left:${autoEatPct}%" title="Auto-Heal at ${autoEatPct}% HP"></div>` : ''}
             </div>
           </div>
-          <div class="bar-wrap">
-            <div class="bar-meta"><span>✨ MP</span><span id="live-mana-txt">${Math.ceil(run.mana)}/${run.maxMana}</span></div>
-            <div class="bar-track"><div id="live-mana-fill" class="bar-fill bar-mana" style="width:${manaPct.toFixed(1)}%"></div></div>
-          </div>
+          ${renderResourceBarHtml(run, pStats)}
         </div>
 
         <div class="combat-deck-body">
@@ -702,7 +701,6 @@ window.Eldervale = window.Eldervale || {};
           <div class="dock-combat-strip">
             <span class="dock-mini-pill">${styleIcons[pStats.style] || '⚔️'} ${pStats.style === 'ranged' ? 'Ranged' : (pStats.style === 'magic' ? 'Magic' : 'Melee')}</span>
             <span class="dock-mini-pill ${stanceCls}">${stanceTxt}</span>
-            ${ammoShort}
             <div class="dock-swing-wrap" title="Auto-attack timer">
               <div class="bar-track" style="flex:1;height:5px">
                 <div id="live-player-swing" class="bar-fill bar-swing" style="width:${swingPct.toFixed(1)}%"></div>
@@ -734,7 +732,7 @@ window.Eldervale = window.Eldervale || {};
               <span class="cw-sub">${inDanger ? 'Retreat' : 'Safe'}</span>
             </button>
 
-            <button id="live-special-btn" class="cw-hub ${canStrike ? 'is-charged' : ''}" data-action="cast-special" ${!canStrike ? 'disabled' : ''} title="Power Strike: ${ps.dmgMult}× heavy hit (${ps.manaCost} MP)">
+            <button id="live-special-btn" class="cw-hub ${canStrike ? 'is-charged' : ''}" data-action="cast-special" ${!canStrike ? 'disabled' : ''} title="Power Strike: ${ps.dmgMult}× heavy hit (${res.psCost} ${res.label})">
               <svg class="cw-cd-svg" viewBox="0 0 80 80" aria-hidden="true">
                 <circle class="cw-cd-track" cx="40" cy="40" r="36"/>
                 <circle id="live-special-ring" class="cw-cd-ring" cx="40" cy="40" r="36" stroke-dasharray="226.19" stroke-dashoffset="${canStrike ? '0' : '226.19'}" style="stroke:${canStrike ? '#22c55e' : '#ef4444'}"/>
@@ -742,7 +740,7 @@ window.Eldervale = window.Eldervale || {};
               <span class="cw-hub-ring" aria-hidden="true"></span>
               <span class="cw-hub-ic">⚡</span>
               <span class="cw-hub-lbl">Strike</span>
-              <span id="live-special-cost" class="cw-hub-cost">${ps.manaCost} MP</span>
+              <span id="live-special-cost" class="cw-hub-cost">${res.psCost} ${res.shortLabel}</span>
             </button>
           </div>
 
@@ -3560,7 +3558,7 @@ window.Eldervale = window.Eldervale || {};
 
     const formatRelicLive = (cls, eff) => {
       if (eff.tier <= 0) return cls.desc;
-      if (cls.id === 'berserker') return `Current (T${eff.tier}): +${eff.powerPct}% Melee dmg & +${Math.round(eff.startMana)} starting combat MP.`;
+      if (cls.id === 'berserker') return `Current (T${eff.tier}): +${eff.powerPct}% Melee dmg & +${Math.round(eff.startMana)} starting combat Rage.`;
       if (cls.id === 'sniper') return `Current (T${eff.tier}): +${eff.powerPct}% Ranged dmg & +${eff.critPct}% Ranged crit.`;
       if (cls.id === 'blazer') return `Current (T${eff.tier}): +${eff.powerPct}% Magic dmg & -${Number((eff.manaCostCut * 100).toFixed(1))}% Mana cost.`;
       if (cls.id === 'tank') return `Current (T${eff.tier}): +${eff.drPct}% DR & +${eff.hpBonus} Max HP.`;
@@ -4769,7 +4767,7 @@ window.Eldervale = window.Eldervale || {};
     let content = '';
     if (sub === 'table') {
       content = `
-        <div class="card-sub" style="margin-bottom:8px">Home Room of Floor ${run.floor}. Resting here restores HP & Mana rapidly.</div>
+        <div class="card-sub" style="margin-bottom:8px">Home Room of Floor ${run.floor}. Resting here restores HP, Mana &amp; Focus rapidly.</div>
         ${!run.starterTableClaimed
           ? `<button class="btn btn-gold btn-block" data-action="claim-table">📦 Claim Starter Table Supplies</button>`
           : `<div class="chip chip-success" style="width:100%;justify-content:center;padding:8px">✓ Starter Table Claimed</div>`}
@@ -5672,6 +5670,7 @@ window.Eldervale = window.Eldervale || {};
       syncQuadCd('live-mana-btn', 'live-mana-cd-fill', manaCount, run.manaCdUntil, run.manaCdTotal);
     }
     const specBtn = document.getElementById('live-special-btn');
+    const res = DH.Combat.getResourceInfo(run);
     if (specBtn) {
       const curR = run.map && run.map.rooms[run.currentKey];
       const hasAlive = !!(curR && curR.monsters && curR.monsters.some((m) => m.hp > 0));
@@ -5680,7 +5679,7 @@ window.Eldervale = window.Eldervale || {};
       const remMs = run.specialCdUntil ? Math.max(0, run.specialCdUntil - nowMs) : 0;
       const cdTotal = run.specialCdTotal || ps.cooldownMs;
       const cdReady = remMs <= 0;
-      const canUse = hasAlive && run.mana >= ps.manaCost && cdReady;
+      const canUse = hasAlive && res.current >= res.psCost && cdReady;
       specBtn.disabled = !canUse;
       specBtn.classList.toggle('is-charged', canUse);
 
@@ -5704,7 +5703,7 @@ window.Eldervale = window.Eldervale || {};
         }
       }
       if (costEl) {
-        costEl.textContent = !cdReady ? `${(remMs / 1000).toFixed(1)}s` : `${ps.manaCost} MP`;
+        costEl.textContent = !cdReady ? `${(remMs / 1000).toFixed(1)}s` : `${res.psCost} ${res.shortLabel}`;
       }
     }
 
@@ -5712,9 +5711,23 @@ window.Eldervale = window.Eldervale || {};
       hpTxt.textContent = `${Math.ceil(run.hp)}/${run.maxHp}`;
       hpFill.style.width = `${Math.max(0, Math.min(100, (run.hp / Math.max(1, run.maxHp)) * 100)).toFixed(1)}%`;
     }
+    const resLbl = document.getElementById('live-res-lbl');
+    if (resLbl) {
+      const lblTxt = `${res.icon} ${res.label}`;
+      if (resLbl.textContent !== lblTxt) resLbl.textContent = lblTxt;
+    }
     if (manaTxt && manaFill) {
-      manaTxt.textContent = `${Math.ceil(run.mana)}/${run.maxMana}`;
-      manaFill.style.width = `${Math.max(0, Math.min(100, (run.mana / Math.max(1, run.maxMana)) * 100)).toFixed(1)}%`;
+      manaTxt.textContent = `${Math.ceil(res.current)}/${res.max}`;
+      manaFill.style.width = `${res.pct.toFixed(1)}%`;
+      const fillCls = `bar-fill bar-${res.key}${res.key === 'rage' && res.canFinisher ? ' is-ready' : ''}`;
+      if (manaFill.className !== fillCls) manaFill.className = fillCls;
+    }
+    const ammoBadge = document.getElementById('live-ammo-badge');
+    if (ammoBadge && res.usesAmmo) {
+      const badgeCls = `res-ammo-badge${res.noAmmo ? ' is-empty' : ''}`;
+      const badgeTxt = res.noAmmo ? `${res.ammoSymbol} 0 · ${res.emptyAmmoLabel}` : `${res.ammoSymbol} ${res.ammoQty}`;
+      if (ammoBadge.className !== badgeCls) ammoBadge.className = badgeCls;
+      if (ammoBadge.textContent !== badgeTxt) ammoBadge.textContent = badgeTxt;
     }
 
     const gatherRing = document.getElementById('live-gather-ring');
@@ -5770,15 +5783,13 @@ window.Eldervale = window.Eldervale || {};
           pSwing.style.width = `${sp.toFixed(1)}%`;
         }
         const ammoChip = document.getElementById('live-ammo-chip');
-        if (ammoChip && (pStats.style === 'ranged' || pStats.style === 'magic')) {
-          const isMag = pStats.style === 'magic';
-          const qty = pStats.ammoId ? (run.bag[pStats.ammoId] || 0) : 0;
-          if (pStats.noAmmo || qty <= 0) {
+        if (ammoChip && res.usesAmmo) {
+          if (res.noAmmo) {
             ammoChip.className = 'chip chip-danger';
-            ammoChip.textContent = `⚠️ 0 (${isMag ? 'Cantrip' : 'Weak Shot'})`;
+            ammoChip.textContent = `${res.ammoSymbol} 0 · ${res.emptyAmmoLabel}`;
           } else {
             ammoChip.className = 'chip chip-gold';
-            ammoChip.textContent = `${isMag ? '✨' : '➶'} ${qty}`;
+            ammoChip.textContent = `${res.ammoSymbol} ${res.ammoQty}`;
           }
         }
         const rpFill = document.getElementById('live-room-prog-fill');

@@ -177,10 +177,61 @@ window.Eldervale = window.Eldervale || {};
       // Gear Overhaul Step 3
       setSynergyPerPiece: 0.04,   // +4% accuracy & damage per matching-style armour piece (Head/Body/Legs/Off-hand)
       twoHandedDmgMult: 1.14,     // +14% power multiplier for 2H weapons so 2H holds ~10–15% sustained DPS lead over 1H + Off-hand
-      noAmmoFallbackMult: 0.55,   // Weak basic shot / cantrip when out of Arrows or Runes
+      noAmmoFallbackMult: 0.50,   // Weak 50% basic shot / cantrip when out of Arrows or Runes
       autoEatCooldownSec: 3.0,    // Shared cooldown (seconds) for Healing Potions & Auto-Heal triggers
       mealCooldownMs: 3000,       // Cooldown (ms) for Camp Kitchen meals / food buffs
       manaPotCooldownMs: 3000,    // Cooldown (ms) for Mana Potions
+
+      // 3-Style Combat Resources (Single Source of Truth)
+      resources: {
+        magic: {
+          key: 'mana',
+          label: 'Mana',
+          shortLabel: 'MP',
+          icon: '✨',
+          color: '#4A90C2',
+          startPct: 1.0,
+          passiveRegenPerSec: 0.25,
+          homeRegenPctPerSec: 0.35,
+          bossCounterGainPct: 0.15,
+          usesAmmo: true,
+          ammoSymbol: 'ᚱ',
+          emptyAmmoLabel: 'No Runes!',
+        },
+        melee: {
+          key: 'rage',
+          label: 'Rage',
+          shortLabel: 'RG',
+          icon: '🔥',
+          color: '#D97A2B',
+          pulseColor: '#C89B54',
+          max: 100,
+          startPct: 0.0,
+          gainOnHit: 10,
+          gainOnCritBonus: 4,
+          gainOnTakeHit: 8,
+          decayOutOfCombatPerSec: 4.0,
+          bossCounterGainPct: 0.20,
+          usesAmmo: false,
+        },
+        ranged: {
+          key: 'focus',
+          label: 'Focus',
+          shortLabel: 'FC',
+          icon: '🎯',
+          color: '#6E8B4F',
+          max: 100,
+          startPct: 1.0,
+          regenPerSec: 4.5,
+          stanceRegenMult: { strike: 0.85, balanced: 1.25, defence: 1.55 },
+          quickShotCost: 4,
+          homeRegenPctPerSec: 0.40,
+          bossCounterGainPct: 0.20,
+          usesAmmo: true,
+          ammoSymbol: '🏹',
+          emptyAmmoLabel: 'No Arrows!',
+        },
+      },
       familiars: {
         bloodragerPowerMult: 1.14,
         titanArmourMult: 1.18,
@@ -227,6 +278,7 @@ window.Eldervale = window.Eldervale || {};
       // Power Strike active ability (combat.js)
       powerStrike: {
         manaCost: 15,
+        costs: { magic: 15, melee: 35, ranged: 35 },
         cooldownMs: 2500,
         dmgMult: 1.85,
         critBonus: 0.12,

@@ -1408,6 +1408,7 @@ window.Eldervale = window.Eldervale || {};
       if (state.run && typeof state.run.teleportCharges !== 'number') {
         state.run.teleportCharges = Math.max(0, Math.min(TELEPORT_MAX_CHARGES, state.teleportCharges || 5));
       }
+      if (state.run) ensureRunResources(state.run);
       if (state.altarBlessing && (!state.blessingTiers || !state.blessingTiers[state.altarBlessing])) {
         if (!state.blessingTiers) state.blessingTiers = { valor: 0, ward: 0, fortune: 0, craft: 0 };
         state.blessingTiers[state.altarBlessing] = 1;
@@ -1593,6 +1594,24 @@ window.Eldervale = window.Eldervale || {};
     save({ force: true });
   }
 
+  function ensureRunResources(run) {
+    if (!run || typeof run !== 'object') return run;
+    const resCfg = (DH.Balance && DH.Balance.combat && DH.Balance.combat.resources) || {};
+    const maxRage = (resCfg.melee && resCfg.melee.max) || 100;
+    const maxFocus = (resCfg.ranged && resCfg.ranged.max) || 100;
+    if (typeof run.maxRage !== 'number' || run.maxRage <= 0) run.maxRage = maxRage;
+    if (typeof run.rage !== 'number' || !Number.isFinite(run.rage)) {
+      run.rage = Math.round(run.maxRage * ((resCfg.melee && resCfg.melee.startPct) || 0));
+    }
+    if (typeof run.maxFocus !== 'number' || run.maxFocus <= 0) run.maxFocus = maxFocus;
+    if (typeof run.focus !== 'number' || !Number.isFinite(run.focus)) {
+      run.focus = Math.round(run.maxFocus * ((resCfg.ranged && resCfg.ranged.startPct) ?? 1));
+    }
+    run.rage = Math.max(0, Math.min(run.maxRage, run.rage));
+    run.focus = Math.max(0, Math.min(run.maxFocus, run.focus));
+    return run;
+  }
+
   function devMaxAllSkillsAndStats() {
     const xp99 = DH.Data.xpForLevel(99);
     if (!state.combat) state.combat = { xp: 0, statPoints: 0, rs3CurveMigrated: true };
@@ -1607,6 +1626,7 @@ window.Eldervale = window.Eldervale || {};
     state.stats = { atk: 99, str: 99, con: 99, int: 99, per: 99 };
 
     if (state.run) {
+      ensureRunResources(state.run);
       if (DH.Combat && DH.Combat.getPlayerStats) {
         DH.Combat.getPlayerStats(state.run);
       } else {
@@ -1616,6 +1636,8 @@ window.Eldervale = window.Eldervale || {};
       }
       state.run.hp = state.run.maxHp;
       state.run.mana = state.run.maxMana;
+      state.run.rage = 0;
+      state.run.focus = state.run.maxFocus;
     }
 
     save({ force: true });
@@ -1755,6 +1777,7 @@ window.Eldervale = window.Eldervale || {};
     createHero,
     updateHeroProfile,
     hardReset,
+    ensureRunResources,
     devMaxAllSkillsAndStats,
     exportSave,
     previewImportSave,

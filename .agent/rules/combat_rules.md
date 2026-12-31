@@ -31,10 +31,10 @@
 | Style | `defence` Stance | `balanced` Stance | `strike` Stance |
 | :--- | :--- | :--- | :--- |
 | **Melee** | **Defence:** `0.85×` pow, `1.25×` arm, `+8%` DR | Standard | **Strike:** `1.15×` pow, `0.85×` arm, `+5%` crit |
-| **Ranged** | **Evade:** `0.88×` pow, `1.15×` arm, `+14%` dodge | Standard | **Quick Shot:** `0.82×` interval, `+6%` crit, `0.90×` arm |
+| **Ranged** | **Evade:** `0.88×` pow, `1.15×` arm, `+14%` dodge, `1.55×` Focus regen | Standard (`1.25×` Focus regen) | **Quick Shot:** if `Focus >= 4`, `0.82×` interval, `+6%` crit, `-4 Focus`/shot (`0.85×` Focus regen); `0.90×` arm |
 | **Magic** | **Mana Shield:** `0.88×` pow; if `MP >= 2`, `+14%` DR & `-2 MP`/non-dodged hit | Standard | **Overcharge:** if `MP >= 3`, `1.24×` pow, `+8%` crit & `-3 MP`/swing |
 
-## 3. Core Combat Formulas
+## 3. Core Combat Formulas & 3-Style Resources
 - **Item Effective Stats (`combat.js:18-38`, `state.js:1524-1528`):**
   - `mwMult = state.masterwork[id] ? 1.15 : 1.0`
   - `artQual = Math.min(0.20, Math.round(Math.max(0, artLv - req) * 20) / 1000)` (`+2.0%/lv`, cap `+20%`)
@@ -44,7 +44,7 @@
 - **Player Power Stack (`combat.js:73-176`, multiplicative order):**
   1. Base: `12 + 2.6 * CombatLv + round(primaryStat * 1.90) + sum(gear.power)` (`STR` melee, `PER` ranged, `INT` magic).
   2. 2H Bonus: `1.14×` (`twoHandedDmgMult = 1.14`) when wielding a `2h` weapon (~10–15% sustained Raw DPS lead over equivalent `1h` + off-hand).
-  3. Ammo: `1 + ammoBonusPct / 100` (`+8%` T1 → `+22%` T8) OR `0.55×` fallback if out of ammo.
+  3. Ammo: `1 + ammoBonusPct / 100` (`+8%` T1 → `+22%` T8) OR `0.50×` weak basic attack fallback if out of ammo (never hard-blocks combat).
   4. Set Synergy: `1 + synergy.pct` (`0%` → `+16%`).
   5. Style Relic (always 100%): `1 + getRingBonus(berserker|sniper|blazer) / 100` (`+2.5%/tier` → `+25%`).
   6. Blessings / Rewards / Buffs: Valor (`1 + 0.10..0.22`) × Fury Talisman (`1.15`) × Expedition Cloak (`1.12`) × Combat Potion (`1.18`) × Bloodrager (`1.14`) × Stance.
@@ -55,21 +55,26 @@
 - **Player Auto-Attack Damage (`combat.js:684-691`):**
   - `raw = power * 1.0 * tri * vulnMult * (0.85 + rand(0..0.32)) * (isCrit ? 1.55 : 1.0)`
   - `dmg = Math.max(4, Math.round(raw * (100 / (100 + target.defence * 0.7))))`
-- **Power Strike (`combat.js:881-923`):** `15 MP` (reduced by Blazer Relic `-1.5%/tier` → `13 MP` at T10), `2.5s` CD, skips `hitChance` (guaranteed hit), consumes no ammo, `1.85×` power, variance `0.94..1.12`, `+12%` crit, min dmg `8`.
+- **Power Strike (`balance.js`, `combat.js`):** Mapped to active style's resource (`15 MP` Magic, reduced by Blazer Relic `-1.5%/tier` → `13 MP` at T10; `35 RG` Melee; `35 FC` Ranged), `2.5s` CD, skips `hitChance` (guaranteed hit), consumes no ammo, `1.85×` power, variance `0.94..1.12`, `+12%` crit, min dmg `8`.
 - **Defence, DR, Dodge & Enemy Hit (`combat.js:74, 175-178, 194, 850-865`):**
   - `armour = (6 + round(CON * 1.45) + 1.15 * CombatLv + sum(gear.armour)) * cloak(1.12) * combatPot(1.15) * titan(1.18) * stanceArm`
   - `dmgReduction = Math.min(0.72, (armour / (armour + 360)) * 0.58 + getRingBonus('tank') / 100 + stanceDrBonus + ringEffects.drBonus)`
   - `dodgeChance = Math.min(0.65, DR(PER, 0.42, 52) + stanceDodgeBonus)`
   - Enemy hit: `Math.max(1, Math.round((0.40 + rand(0..0.65)) * foe.maxHit * tri * (1 - dmgReduction)))`; when `tri > 1.0`, Vitality Blessing Triangle Ward reduces `tri` by `0.04..0.12` (clamped `>= 1.0`).
-- **HP, Mana & Regen (`combat.js:75-76, 771-787`):**
-  - `maxHp = Math.round((100 + CON * 10 + getRingEffect('tank').hpBonus + sum(gear.hpBonus)) * wardHP * cloak(1.12) * titan(1.12))` (`+15 HP/tier` always active)
-  - `maxMana = 20 + INT * 5`; passive regen `0.25 MP/s * (1 + ward.manaRegenPct)`; Berserker Relic grants `+2.5 MP/tier` on entering a fresh Melee room encounter; Blazer Relic cuts Power Strike / Overcharge / Mana Shield MP cost by `-1.5%/tier` (`-15%` max); Home Room `25% HP/s` & `35% MP/s`.
+- **HP & 3-Style Resources (`balance.js`, `combat.js`, `styles.css`):**
+  - `maxHp = Math.round((100 + CON * 10 + getRingEffect('tank').hpBonus + sum(gear.hpBonus)) * wardHP * cloak(1.12) * titan(1.12))` (HP bar `#C04848`; Home Room `25% HP/s`).
+
+| Style | Resource | Bar Color | Pool / Start | Regen / Build / Decay | Power Strike | Inline Ammo Badge & Fallback |
+| :--- | :--- | :--- | :--- | :--- | :---: | :--- |
+| **Magic** | **Mana (`MP`)** | `#4A90C2` (Ice Blue) | `20 + INT×5`, starts `100%` | `0.25/s × (1 + ward.manaRegenPct)`, `pot_mana*`, Home `35%/s` | `15 MP` (Blazer `-1.5%/T`) | `[ᚱ <qty>]` / red `ᚱ 0 · No Runes!` → `0.50×` weak attack |
+| **Melee** | **Rage (`RG`)** | `#D97A2B` (Amber) + `#C89B54` brass pulse at `>= 35` | `100`, starts `0%` | `+10` hit (`+4` crit), `+8` hit taken, Berserker `+2.5/T` start; `-4.0/s` out of combat | `35 RG` | Hidden (no ammo) |
+| **Ranged** | **Focus (`FC`)** | `#6E8B4F` (Moss Green) | `100`, starts `100%` | `4.5/s` (`0.85×` Quick Shot, `1.25×` Balanced, `1.55×` Evade), Home `40%/s` | `35 FC` | `[🏹 <qty>]` / red `🏹 0 · No Arrows!` → `0.50×` weak attack |
 
 ## 4. Ammo, Consumables, Auto-Heal, Relics & Familiars
 - **Ammo & Runes (`data.js:1287-1328`, `combat.js:41-57, 654-670`):**
   - Bonus dmg: `8 + (T - 1) * 2`% (`+8%` T1 → `+22%` T8). T5–T8 also add `+(T-4)*2` `PER`/`INT`.
   - Salvage rate: `Math.min(0.92, 0.84 + (T - 1) * 0.01)` (`84%` T1 → `91%` T8).
-  - Consumption roll/swing: `(1 - salvageRate) * (1 - (style === 'magic' ? wep.runeSaveBonus : 0)) * (1 - valor.ammoSavePct)`. At `0` ammo → `0.55×` power fallback.
+  - Consumption roll/swing: `(1 - salvageRate) * (1 - (style === 'magic' ? wep.runeSaveBonus : 0)) * (1 - valor.ammoSavePct)`. At `0` ammo → `0.50×` weak basic attack fallback (never freezes combat).
 - **Potions & Meals (`dungeon.js:631-770`, `balance.js:158-160`):**
   - Healing (`effect: 'heal'`): `round(healFlat * (1 + foodHealBonus) * (1 + getRingEffect('medic').healPct / 100))`, shared `getAutoEatCooldownSec()` (`3.0s - 0.05s/tier` Medic) CD.
   - Rejuv (`effect: 'rejuv'`): `round(maxHp * healPct% * (1 + getRingEffect('medic').healPct / 100))` HP & `manaPct%` MP, shared `getAutoEatCooldownSec()` CD.
@@ -77,14 +82,14 @@
   - Buff potions (`combat`, `skill_boost`, `artisan_boost`): duration × `(1 + potionDurationBonus)`.
   - Food/Meals (`category: 'food'`): **Stat buff only** (`+stat` all stats + `conExtra`, duration × `1 + potionDurationBonus`), `mealCooldownMs` (`3000ms`) CD, **zero HP heal**.
 - **Auto-Heal (`combat.js:703-726`):** Triggers when `hp / maxHp < autoEatThreshold` (default `0.35`, `0` = off); respects `run.healCdUntil` and `getAutoEatCooldownSec()` (`3.0s` down to `2.50s` at Medic T10); picks best `heal`/`rejuv` potion by `healFlat || healPct * 8`.
-- **Eldervale Relics (`balance.js:37-48`, `state.js:1085-1140`):** All 7 Relics are **permanently active at 100%** (no Equip Class): Berserker (`+2.5%` Melee power, `+2.5` start MP), Sniper (`+2.5%` Ranged power, `+1.2%` Ranged crit), Blazer (`+2.5%` Magic power, `-1.5%` MP cost), Tank (`+1.5%` DR, `+15` Max HP), Gatherer (`+4%` Gathering XP & extra yield on all 4 skills), Artisan (`+3%` Save Mats & Masterwork), Medic (`+4%` Healing/Rejuv pots, `-0.05s` Auto-Eat CD).
+- **Eldervale Relics (`balance.js:37-48`, `state.js:1085-1140`):** All 7 Relics are **permanently active at 100%** (no Equip Class): Berserker (`+2.5%` Melee power, `+2.5` start Rage), Sniper (`+2.5%` Ranged power, `+1.2%` Ranged crit), Blazer (`+2.5%` Magic power, `-1.5%` MP cost), Tank (`+1.5%` DR, `+15` Max HP), Gatherer (`+4%` Gathering XP & extra yield on all 4 skills), Artisan (`+3%` Save Mats & Masterwork), Medic (`+4%` Healing/Rejuv pots, `-0.05s` Auto-Eat CD).
 - **Summoning Familiars (`C6`, `150c` run coins, `balance.js:161-165`, `combat.js:123-128`):**
   - `bloodrager` (Ember Wolf): `1.14×` power.
   - `titan` (Stone Golem): `1.18×` armour, `1.12×` maxHp.
 
 ## 5. Boss Counter Mechanics
 - **Timing (`balance.js:166-173`, `combat.js:727-745, 808-841`):** First trigger `7.5s`, repeat `10.5s` (`+0..2.5s` jitter after counter), reaction window `6.0s`.
-- **Counter Success:** `3.5s` Stun + `6.0s` Vulnerable (`1.40×` dmg taken) + `+15% maxMana`.
+- **Counter Success:** `3.5s` Stun + `6.0s` Vulnerable (`1.40×` dmg taken) + active resource boost (`+15%` Mana, `+20%` Rage, or `+20%` Focus).
 - **Counter Fail:** `heal` (`+16% maxHp`), `damage` (`round(maxHit * 1.75 * (1 - dmgReduction))`), or `both`.
 
 | Zone | Boss | Style | Mechanic | `failEffect` |
