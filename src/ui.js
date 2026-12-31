@@ -21,6 +21,32 @@ window.Eldervale = window.Eldervale || {};
   const skillLevelUpUntil = {};
   const skillLevelUpTimers = {};
 
+  const GATHER_RING_RADIUS = 37.2;
+  const GATHER_RING_CIRC = 2 * Math.PI * GATHER_RING_RADIUS;
+  const GATHER_DISC_META = {
+    mining:       { label: 'Mining',       action: '⛏️ Mine Vein' },
+    woodcutting:  { label: 'Woodcutting',  action: '🪓 Chop Tree' },
+    fishing:      { label: 'Fishing',      action: '🎣 Fish Pool' },
+    foraging:     { label: 'Foraging',     action: '🌿 Forage Herb' },
+    herblore:     { label: 'Herblore',     action: '🌿 Gather Herb' },
+    runecrafting: { label: 'Runecrafting', action: '✨ Channel Rune' },
+    farming:      { label: 'Farming',      action: '🌾 Harvest Crop' },
+  };
+  let gatherModalUid = null;
+  let gatherModalEl = null;
+  let gatherFloatStageEl = null;
+
+  const DEV_TOOLS_ENABLED = false;
+  function isDevToolsEnabled() {
+    if (DEV_TOOLS_ENABLED || DH.DEBUG === true) return true;
+    if (typeof location === 'undefined') return false;
+    const h = location.hostname || '';
+    if (location.protocol === 'file:') return true;
+    if (h === 'localhost' || h === '127.0.0.1' || h === '::1') return true;
+    if (/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h)) return true;
+    return new URLSearchParams(location.search || '').get('debug') === '1';
+  }
+
   function triggerSkillLevelUp(skillId) {
     if (!skillId) return;
     skillLevelUpUntil[skillId] = Date.now() + 1350;
@@ -4196,8 +4222,8 @@ window.Eldervale = window.Eldervale || {};
       return `
         <div class="chamber-cleared-stage">
           <div class="chamber-cleared-emblem">${theme.icon}</div>
-          <div class="chamber-cleared-title">✓ Chamber Cleared</div>
-          <div class="card-sub" style="text-align:center">All clear! Open the Map to advance to the next chamber.</div>
+          <div class="chamber-cleared-title">✓ Room Cleared</div>
+          <div class="card-sub" style="text-align:center">${room.autoMapDone ? 'Returning to Map...' : 'All clear! Open the Map to advance to the next room.'}</div>
           <div class="chamber-cleared-pills">
             <span class="badge">🚪 ${openDoors} Open</span>
           </div>
@@ -4342,74 +4368,30 @@ window.Eldervale = window.Eldervale || {};
   }
 
   function renderRoomGatheringCard(run, room) {
-    // Strict 4-layer sequence: Monsters/Puzzle -> Loot -> Resources -> Chamber Cleared
+    // Strict 4-layer sequence: Monsters/Puzzle -> Loot -> Resources -> Room Cleared
     const hasAlive = !!(room && room.monsters && room.monsters.some((m) => m.hp > 0));
     if (hasAlive) return '';
     const hasUnsolvedPuzzle = !!(room && room.kind === 'puzzle' && room.puzzle && !room.puzzle.solved);
     if (hasUnsolvedPuzzle) return '';
     const hasLoot = !!(room && room.loot && room.loot.length > 0);
     if (hasLoot) return '';
-    const nodes = room && room.nodes ? room.nodes : [];
-    if (nodes.length === 0 && !run.activeGather) return '';
+    const nodes = room && room.nodes ? room.nodes.filter((n) => (n.charges || 0) > 0) : [];
+    if (nodes.length === 0) return '';
 
     const effGath = DH.State.getEffectiveSkillLevel('gathering');
-    const mult = DH.State.getStatBonuses().gatherYieldMult;
 
-    const DISC_META = {
-      mining:       { label: 'Mining',       action: '⛏️ Mine Vein' },
-      woodcutting:  { label: 'Woodcutting',  action: '🪓 Chop Tree' },
-      fishing:      { label: 'Fishing',      action: '🎣 Fish Pool' },
-      foraging:     { label: 'Foraging',     action: '🌿 Forage Herb' },
-      herblore:     { label: 'Herblore',     action: '🌿 Gather Herb' },
-      runecrafting: { label: 'Runecrafting', action: '✨ Channel Rune' },
-      farming:      { label: 'Farming',      action: '🌾 Harvest Crop' },
-    };
-
-    const activeNodeIcon = run.activeGather
-      ? (DH.Icons && DH.Icons.node
-          ? DH.Icons.node(run.activeGather, { className: 'room-node-medallion-inline', fallback: run.activeGather.icon })
-          : run.activeGather.icon)
-      : '';
-
-    const gatherBar = run.activeGather
-      ? `<div class="action-progress-card" id="live-gather-bar" style="margin-bottom:6px">
-          <div class="card-header" style="margin-bottom:4px">
-            <span class="card-title">${activeNodeIcon} Gathering ${esc(run.activeGather.name)}${run.activeGather.critSpeed ? ' ⚡2×' : ''} (${run.activeGather.duration.toFixed(1)}s)</span>
-          </div>
-          <div class="bar-track" style="height:7px"><div id="live-gather-fill" class="bar-fill bar-action" style="width:${Math.min(100, (run.activeGather.progress / run.activeGather.duration) * 100).toFixed(1)}%"></div></div>
-        </div>`
-      : '';
-
-    const nodeRows = nodes.map((n) => {
-      const dm = DISC_META[n.discipline] || { label: 'Gathering', action: '⛏️ Gather' };
-      const tool = DH.State.getActiveToolForDiscipline(n.discipline);
-      const isDepleted = (n.charges || 0) <= 0;
-      const canGather = !isDepleted && effGath >= n.req;
-      const isActive = !isDepleted && run.activeGather && run.activeGather.uid === n.uid;
+    const tokenBtns = nodes.map((n) => {
+      const canGather = effGath >= n.req;
+      const isActive = !!(run.activeGather && run.activeGather.uid === n.uid);
       const medallionHtml = DH.Icons && DH.Icons.node
         ? DH.Icons.node(n, { fallback: n.icon })
         : n.icon;
-      const medallionStateCls = isDepleted ? 'is-depleted' : (isActive ? 'is-active' : 'is-ready');
-      const toolInfo = tool.item
-        ? `${tool.item.icon} ${tool.item.name} (+${Math.round(tool.speedBonus * 100)}% spd)`
-        : `No ${tool.slotDef ? tool.slotDef.name : 'Tool'} (Bare Hands)`;
+      const medallionStateCls = isActive ? 'is-active' : 'is-ready';
       return `
-        <div class="item-row ${isDepleted ? 'is-node-depleted' : ''}" style="${isActive ? 'border-color:var(--accent);background:var(--accent-soft)' : ''}">
-          <div class="item-left">
-            <button type="button" class="room-node-medallion ${medallionStateCls}" data-action="gather-node" data-uid="${n.uid}" ${!canGather || isActive ? 'disabled' : ''} aria-label="${esc(n.name)}${isDepleted ? ' (Depleted)' : ''}">
-              ${medallionHtml}
-            </button>
-            <div style="min-width:0">
-              <div class="item-title">${esc(n.name)} <span class="badge">${isDepleted ? 'Depleted' : `${n.charges} left`}</span></div>
-              <div class="item-meta">
-                <span class="${effGath >= n.req ? '' : 'text-neg'}">${dm.label} Lv.${n.req}</span> • ${toolInfo}
-              </div>
-            </div>
-          </div>
-          <button class="btn btn-xs ${isActive ? 'btn-primary' : (isDepleted ? '' : 'btn-success')}" data-action="gather-node" data-uid="${n.uid}" ${!canGather || isActive ? 'disabled' : ''}>
-            ${isDepleted ? 'Depleted' : (isActive ? 'Gathering...' : dm.action)}
-          </button>
-        </div>
+        <button type="button" class="room-node-token-btn ${isActive ? 'is-active' : ''} ${canGather ? '' : 'is-locked'}" data-action="open-gather-modal" data-uid="${n.uid}" aria-label="${esc(n.name)}">
+          <span class="room-node-medallion ${medallionStateCls}">${medallionHtml}</span>
+          <span class="room-node-token-name">${esc(n.name)}</span>
+        </button>
       `;
     }).join('');
 
@@ -4417,12 +4399,181 @@ window.Eldervale = window.Eldervale || {};
       <div class="card" id="room-gathering-card">
         <div class="card-header" style="margin-bottom:6px">
           <div class="card-title">🌿 Room Gathering</div>
-          <span class="chip chip-accent">⛏️ Lv.${effGath} • ${mult}× Yield</span>
+          <button type="button" class="room-gather-skip-btn" data-action="skip-gathering-to-map">Skip / Leave Room</button>
         </div>
-        ${gatherBar}
-        <div class="list-stack">${nodeRows}</div>
+        <div class="room-node-token-grid">${tokenBtns}</div>
       </div>
     `;
+  }
+
+  function ensureGatherOverlay() {
+    const app = document.getElementById('app');
+    if (!app) return;
+    if (!gatherModalEl) {
+      gatherModalEl = document.createElement('div');
+      gatherModalEl.id = 'gather-modal-backdrop';
+      gatherModalEl.className = 'gather-modal-backdrop hidden';
+      gatherModalEl.addEventListener('click', (e) => {
+        if (e.target === gatherModalEl) {
+          if (DH.Dungeon && DH.Dungeon.cancelGather) DH.Dungeon.cancelGather();
+          gatherModalUid = null;
+          syncGatherModal();
+          render();
+        }
+      });
+      app.appendChild(gatherModalEl);
+    }
+    if (!gatherFloatStageEl) {
+      gatherFloatStageEl = document.createElement('div');
+      gatherFloatStageEl.id = 'gather-float-stage';
+      gatherFloatStageEl.className = 'gather-float-stage';
+      gatherFloatStageEl.setAttribute('aria-hidden', 'true');
+      app.appendChild(gatherFloatStageEl);
+    }
+  }
+
+  function syncGatherModal() {
+    const state = DH.State.get();
+    const run = state && state.run;
+    const room = run && run.map && run.map.rooms[run.currentKey];
+
+    // If a gather is actively running in this room, keep the modal synced to it
+    if (run && run.activeGather && state.ui.runTab === 'room' && !gatherModalUid) {
+      gatherModalUid = run.activeGather.uid;
+    }
+
+    const node = (run && state.ui.runTab === 'room' && room && room.nodes && gatherModalUid)
+      ? room.nodes.find((n) => n.uid === gatherModalUid && (n.charges || 0) > 0)
+      : null;
+
+    const hasBlocker = !room
+      || (room.monsters && room.monsters.some((m) => m.hp > 0))
+      || (room.kind === 'puzzle' && room.puzzle && !room.puzzle.solved)
+      || (room.loot && room.loot.length > 0);
+
+    if (!node || hasBlocker) {
+      gatherModalUid = null;
+      if (gatherModalEl) {
+        gatherModalEl.classList.add('hidden');
+        gatherModalEl.dataset.renderKey = '';
+      }
+      return;
+    }
+
+    ensureGatherOverlay();
+    if (!gatherModalEl) return;
+
+    const effGath = DH.State.getEffectiveSkillLevel('gathering');
+    const dm = GATHER_DISC_META[node.discipline] || { label: 'Gathering', action: '⛏️ Gather' };
+    const tool = DH.State.getActiveToolForDiscipline(node.discipline);
+    const toolName = tool && tool.item ? tool.item.name : 'Bare Hands';
+    const canGather = effGath >= node.req;
+    const isActive = !!(run.activeGather && run.activeGather.uid === node.uid);
+    const pct = isActive
+      ? Math.max(0, Math.min(1, run.activeGather.progress / Math.max(0.1, run.activeGather.duration)))
+      : 0;
+    const dashOffset = (GATHER_RING_CIRC * (1 - pct)).toFixed(2);
+    const renderKey = `${room.key}:${node.uid}:${isActive ? 1 : 0}:${canGather ? 1 : 0}:${toolName}`;
+
+    if (gatherModalEl.dataset.renderKey !== renderKey) {
+      const medallionHtml = DH.Icons && DH.Icons.node
+        ? DH.Icons.node(node, { className: 'node-token-img', fallback: node.icon })
+        : `<span style="font-size:64px">${node.icon}</span>`;
+
+      const actionBtnHtml = isActive
+        ? `<button type="button" class="btn btn-primary gather-modal-action-btn is-gathering" disabled>Gathering...</button>`
+        : !canGather
+          ? `<button type="button" class="btn gather-modal-action-btn" disabled>Requires ${dm.label} Lv.${node.req}</button>`
+          : `<button type="button" class="btn btn-success gather-modal-action-btn" data-action="gather-node" data-uid="${node.uid}">${dm.action}</button>`;
+
+      gatherModalEl.innerHTML = `
+        <div class="gather-modal-card" role="dialog" aria-modal="true" aria-label="${esc(node.name)}">
+          <button type="button" class="gather-modal-close" data-action="close-gather-modal" aria-label="Close">✕</button>
+          <div class="node-gather-stage ${isActive ? 'is-active' : ''}" id="live-gather-stage">
+            ${medallionHtml}
+            <svg class="node-progress-ring" viewBox="0 0 100 100" aria-hidden="true">
+              <defs>
+                <linearGradient id="gatherRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#C89B54" />
+                  <stop offset="55%" stop-color="#F5B942" />
+                  <stop offset="100%" stop-color="#FFE08A" />
+                </linearGradient>
+              </defs>
+              <circle class="ring-track" cx="50" cy="50" r="${GATHER_RING_RADIUS}" />
+              <circle id="live-gather-ring" class="ring-fill" cx="50" cy="50" r="${GATHER_RING_RADIUS}" stroke-dasharray="${GATHER_RING_CIRC.toFixed(2)}" stroke-dashoffset="${dashOffset}" />
+            </svg>
+            <div class="node-float-layer" id="live-gather-float-layer"></div>
+          </div>
+          <div class="gather-modal-title">${esc(node.name)}</div>
+          <div class="gather-modal-sub">
+            <span class="${canGather ? '' : 'text-neg'}">${dm.label} Lv.${node.req}</span> • ${esc(toolName)}
+          </div>
+          ${actionBtnHtml}
+        </div>
+      `;
+      gatherModalEl.dataset.renderKey = renderKey;
+    } else {
+      const ringEl = document.getElementById('live-gather-ring');
+      if (ringEl) ringEl.style.strokeDashoffset = dashOffset;
+    }
+
+    gatherModalEl.classList.remove('hidden');
+  }
+
+  let gatherTickFlashTimer = null;
+
+  function spawnGatherFloat(drops, isDepleted) {
+    if (!Array.isArray(drops) || drops.length === 0) return;
+    ensureGatherOverlay();
+
+    const stage = document.getElementById('live-gather-stage');
+    if (stage) {
+      stage.classList.remove('is-tick');
+      void stage.offsetWidth;
+      stage.classList.add('is-tick');
+      if (gatherTickFlashTimer) clearTimeout(gatherTickFlashTimer);
+      gatherTickFlashTimer = setTimeout(() => {
+        const curStage = document.getElementById('live-gather-stage');
+        if (curStage) curStage.classList.remove('is-tick');
+        gatherTickFlashTimer = null;
+      }, 240);
+    }
+
+    const floatLayer = !isDepleted ? document.getElementById('live-gather-float-layer') : null;
+    const host = floatLayer || gatherFloatStageEl;
+    if (!host) return;
+
+    let cx = 70;
+    let cy = 46;
+    if (!floatLayer) {
+      const app = document.getElementById('app');
+      cx = app ? app.clientWidth * 0.5 : 180;
+      cy = app ? app.clientHeight * 0.42 : 260;
+      if (app && stage) {
+        const appRect = app.getBoundingClientRect();
+        const stageRect = stage.getBoundingClientRect();
+        if (stageRect.width > 0 && stageRect.height > 0) {
+          cx = (stageRect.left - appRect.left) + stageRect.width * 0.5;
+          cy = (stageRect.top - appRect.top) + stageRect.height * 0.34;
+        }
+      }
+    }
+
+    drops.forEach((drop, idx) => {
+      setTimeout(() => {
+        const targetHost = (!isDepleted && document.getElementById('live-gather-float-layer')) || gatherFloatStageEl;
+        if (!targetHost) return;
+        const item = document.createElement('span');
+        item.className = `gather-float-item is-${drop.kind || 'item'}`;
+        item.textContent = drop.text;
+        const jitterX = (Math.random() - 0.5) * 44;
+        const staggerY = idx * -14;
+        item.style.left = `${(cx + jitterX).toFixed(1)}px`;
+        item.style.top = `${(cy + staggerY).toFixed(1)}px`;
+        targetHost.appendChild(item);
+        setTimeout(() => item.remove(), 980);
+      }, idx * 110);
+    });
   }
 
   function renderDoorsPad(run, room) {
@@ -5242,6 +5393,16 @@ window.Eldervale = window.Eldervale || {};
         <button class="btn btn-sm btn-gold btn-block" style="margin-top:6px" data-action="open-puzzle-practice">🧩 Puzzle Practice (Test)</button>
       </div>
 
+      ${isDevToolsEnabled() ? `
+        <div class="card">
+          <div class="card-header" style="margin-bottom:6px">
+            <div class="card-title">🛠️ Dev Tools</div>
+            <span class="badge">Local / Test</span>
+          </div>
+          <button class="btn btn-sm btn-gold btn-block" data-action="dev-max-all">⚡ Max Skills &amp; Stats (TEST)</button>
+        </div>
+      ` : ''}
+
       ${!inRun ? `
         <div class="card">
           <div class="card-header" style="margin-bottom:6px">
@@ -5392,6 +5553,8 @@ window.Eldervale = window.Eldervale || {};
       if (r) r.scrollTop = prevRightScroll;
       if (s) s.scrollTop = prevSingleScroll;
     }
+
+    syncGatherModal();
   }
 
   function renderLive() {
@@ -5533,12 +5696,17 @@ window.Eldervale = window.Eldervale || {};
       manaFill.style.width = `${Math.max(0, Math.min(100, (run.mana / Math.max(1, run.maxMana)) * 100)).toFixed(1)}%`;
     }
 
-    const gatherFill = document.getElementById('live-gather-fill');
-    if (run.activeGather && gatherFill) {
-      gatherFill.style.width = `${Math.min(100, (run.activeGather.progress / Math.max(0.1, run.activeGather.duration)) * 100).toFixed(1)}%`;
-    } else if ((!run.activeGather && document.getElementById('live-gather-bar')) || (run.activeGather && !gatherFill)) {
-      render();
-      return;
+    const gatherRing = document.getElementById('live-gather-ring');
+    if (run.activeGather && gatherRing && gatherModalUid === run.activeGather.uid) {
+      const pct = Math.max(0, Math.min(1, run.activeGather.progress / Math.max(0.1, run.activeGather.duration)));
+      gatherRing.style.strokeDashoffset = (GATHER_RING_CIRC * (1 - pct)).toFixed(2);
+    } else if (run.activeGather && state.ui.runTab === 'room') {
+      syncGatherModal();
+    } else if (!run.activeGather && gatherModalEl && !gatherModalEl.classList.contains('hidden')) {
+      const stage = document.getElementById('live-gather-stage');
+      if (stage && stage.classList.contains('is-active')) {
+        syncGatherModal();
+      }
     }
 
     if (state.ui.runTab === 'room') {
@@ -6417,8 +6585,25 @@ window.Eldervale = window.Eldervale || {};
         DH.Dungeon.lootAllInRoom();
         render();
         break;
+      case 'open-gather-modal':
+        gatherModalUid = target.dataset.uid || null;
+        syncGatherModal();
+        break;
+      case 'close-gather-modal':
+        if (DH.Dungeon && DH.Dungeon.cancelGather) DH.Dungeon.cancelGather();
+        gatherModalUid = null;
+        syncGatherModal();
+        render();
+        break;
       case 'gather-node':
+        gatherModalUid = target.dataset.uid || gatherModalUid;
         DH.Dungeon.gatherNode(target.dataset.uid);
+        render();
+        break;
+      case 'skip-gathering-to-map':
+        if (DH.Dungeon && DH.Dungeon.cancelGather) DH.Dungeon.cancelGather();
+        gatherModalUid = null;
+        state.ui.runTab = 'map';
         render();
         break;
       case 'open-puzzle-practice':
@@ -6526,6 +6711,14 @@ window.Eldervale = window.Eldervale || {};
         closeSheet();
         DH.Dungeon.grantTestStash();
         state.ui.townTab = 'loadout';
+        render();
+        break;
+      case 'dev-max-all':
+        if (!isDevToolsEnabled()) break;
+        if (!confirm('Set all skills & stats to Lv.99? (Overwrites current progress)')) break;
+        DH.State.devMaxAllSkillsAndStats();
+        closeSheet();
+        toast('DEV: All skills & stats set to Lv.99', 'gold');
         render();
         break;
       case 'save-checkpoint': {
@@ -6705,6 +6898,7 @@ window.Eldervale = window.Eldervale || {};
     renderPracticePuzzle,
     tickPractice,
     spawnSplat,
+    spawnGatherFloat,
     triggerSkillLevelUp,
     formatMoney,
     formatMoneyText,

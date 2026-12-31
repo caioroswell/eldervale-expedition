@@ -544,6 +544,13 @@ window.Eldervale = window.Eldervale || {};
     };
   }
 
+  function cancelGather() {
+    const run = DH.State.get().run;
+    if (!run || !run.activeGather) return false;
+    run.activeGather = null;
+    return true;
+  }
+
   function tickGatherAction(dt) {
     const run = DH.State.get().run;
     if (!run || !run.activeGather) return false;
@@ -573,12 +580,16 @@ window.Eldervale = window.Eldervale || {};
       if (Math.random() < bonusRoll) qty += 1;
       addBagItem(run, node.itemId, qty);
 
+      const item = DH.Data.ITEMS[node.itemId];
+      const floatDrops = [{ text: `+${qty} ${item ? item.name : node.itemId}`, kind: 'item' }];
+
       // PER rare drop bonus: chance to unearth rare dungeon crafting material!
       let rareMsg = '';
       if (node.rareMat && Math.random() < bd.nodeRareMatBaseChance + b.rareDropBonus * bd.nodeRareMatPerScale) {
         addBagItem(run, node.rareMat, 1);
         const rm = DH.Data.ITEMS[node.rareMat];
         rareMsg = ` + 1× ${rm ? rm.name : node.rareMat}!`;
+        floatDrops.push({ text: `+1 ${rm ? rm.name : node.rareMat}`, kind: 'rare' });
       }
 
       // Mineable Gem Shards (Mining) & Dungeon-Only Seeds (Foraging / Woodcutting)!
@@ -589,6 +600,7 @@ window.Eldervale = window.Eldervale || {};
           const shards = 1 + Math.floor(nodeTier / 2);
           addBagItem(run, 'gem_shard', shards);
           extraFindMsg += ` + ${shards}× 💎 Gem Shard`;
+          floatDrops.push({ text: `+${shards} Gem Shard`, kind: 'rare' });
         }
       } else if (node.discipline === 'foraging') {
         if (node.charges <= 0 || Math.random() < bd.foragingSeedChance) {
@@ -596,6 +608,7 @@ window.Eldervale = window.Eldervale || {};
           addBagItem(run, seedId, 1);
           const sIt = DH.Data.ITEMS[seedId];
           extraFindMsg += ` + 1× ${sIt ? sIt.icon + ' ' + sIt.name : seedId}`;
+          floatDrops.push({ text: `+1 ${sIt ? sIt.name : seedId}`, kind: 'rare' });
         }
       } else if (node.discipline === 'woodcutting') {
         if (node.charges <= 0 || Math.random() < bd.woodcuttingSeedChance) {
@@ -603,16 +616,26 @@ window.Eldervale = window.Eldervale || {};
           addBagItem(run, seedId, 1);
           const sIt = DH.Data.ITEMS[seedId];
           extraFindMsg += ` + 1× ${sIt ? sIt.icon + ' ' + sIt.name : seedId}`;
+          floatDrops.push({ text: `+1 ${sIt ? sIt.name : seedId}`, kind: 'rare' });
         }
       }
 
+      const gSkills = DH.State.get().skills;
+      const xpBefore = (gSkills && gSkills.gathering && gSkills.gathering.xp) || 0;
       DH.State.addSkillXp('gathering', node.xp);
-      const item = DH.Data.ITEMS[node.itemId];
-      const toolTag = tool.item ? ` • ${tool.item.icon}T${tool.tier}` : '';
-      DH.UI.toast(
-        `${node.icon} Gathered ${qty}× ${item ? item.name : node.itemId}${mult > 1 ? ` (${mult}×${toolTag})` : ''}${run.activeGather.critSpeed ? ' ⚡Crit' : ''}${rareMsg}${extraFindMsg}`,
-        'success'
-      );
+      const xpAfter = (gSkills && gSkills.gathering && gSkills.gathering.xp) || 0;
+      const xpGained = Math.max(1, xpAfter - xpBefore);
+      floatDrops.push({ text: `+${xpGained} XP`, kind: 'xp' });
+
+      if (DH.UI && DH.UI.spawnGatherFloat) {
+        DH.UI.spawnGatherFloat(floatDrops, node.charges <= 0);
+      } else if (DH.UI && DH.UI.toast) {
+        const toolTag = tool.item ? ` • ${tool.item.icon}T${tool.tier}` : '';
+        DH.UI.toast(
+          `${node.icon} Gathered ${qty}× ${item ? item.name : node.itemId}${mult > 1 ? ` (${mult}×${toolTag})` : ''}${run.activeGather.critSpeed ? ' ⚡Crit' : ''}${rareMsg}${extraFindMsg}`,
+          'success'
+        );
+      }
 
       if (node.charges <= 0) {
         room.nodes = room.nodes.filter((n) => n.uid !== node.uid);
@@ -2904,6 +2927,7 @@ window.Eldervale = window.Eldervale || {};
     pickupLoot,
     lootAllInRoom,
     gatherNode,
+    cancelGather,
     tickGatherAction,
     eatBestFood,
     eatBestMeal,

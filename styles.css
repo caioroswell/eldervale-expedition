@@ -6877,3 +6877,301 @@ body[data-mode="day"] .melvor-stat-row span {
   opacity: 0.78;
 }
 
+/* ==========================================================================
+   Room Gathering Token Overview, Ring Pop-up & Floating Drops
+   ========================================================================== */
+.room-gather-skip-btn {
+  background: transparent;
+  border: 1px solid rgba(200, 155, 84, 0.28);
+  color: var(--text-muted, #94a3b8);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+.room-gather-skip-btn:hover,
+.room-gather-skip-btn:focus-visible {
+  color: #f8fafc;
+  border-color: rgba(245, 185, 66, 0.65);
+  background: rgba(200, 155, 84, 0.12);
+  outline: none;
+}
+
+.room-node-token-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px 16px;
+  padding: 8px 4px 4px;
+}
+
+.room-node-token-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  min-width: 82px;
+  max-width: 108px;
+  padding: 8px 6px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.35);
+  color: var(--text-primary, #f1f5f9);
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.18s ease, background 0.18s ease;
+}
+.room-node-token-btn:hover,
+.room-node-token-btn:focus-visible {
+  transform: translateY(-2px);
+  border-color: rgba(245, 185, 66, 0.55);
+  background: rgba(200, 155, 84, 0.12);
+  outline: none;
+}
+.room-node-token-btn.is-active {
+  border-color: rgba(245, 185, 66, 0.78);
+  background: rgba(200, 155, 84, 0.16);
+}
+.room-node-token-btn.is-locked {
+  opacity: 0.72;
+}
+.room-node-token-btn .room-node-medallion {
+  width: 60px;
+  height: 60px;
+  pointer-events: none;
+}
+.room-node-token-btn .room-node-medallion-img {
+  width: 60px;
+  height: 60px;
+}
+.room-node-token-name {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--text-primary, #f1f5f9);
+}
+
+/* Centered Gathering Modal */
+.gather-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 65;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(7, 11, 18, 0.72);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: gatherModalFadeIn 0.16s ease-out;
+}
+.gather-modal-backdrop.hidden {
+  display: none;
+}
+
+.gather-modal-card {
+  position: relative;
+  width: 100%;
+  max-width: 286px;
+  padding: 22px 20px 20px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(24, 33, 47, 0.98), rgba(14, 20, 30, 0.98));
+  border: 1px solid rgba(200, 155, 84, 0.45);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65), 0 0 28px rgba(200, 155, 84, 0.14);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.gather-modal-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.6);
+  color: #cbd5e1;
+  font-size: 13px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.gather-modal-close:hover {
+  color: #fff;
+  border-color: rgba(245, 185, 66, 0.65);
+}
+
+.node-gather-stage {
+  position: relative;
+  width: 140px;
+  height: 140px;
+  display: grid;
+  place-items: center;
+  margin-top: 2px;
+}
+.node-token-img {
+  width: 140px;
+  height: 140px;
+  display: block;
+  object-fit: contain;
+  border-radius: 50%;
+  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.55));
+  transition: filter 0.18s ease, transform 0.18s ease;
+}
+.node-gather-stage.is-active .node-token-img {
+  filter: drop-shadow(0 0 16px rgba(245, 185, 66, 0.42)) drop-shadow(0 6px 16px rgba(0, 0, 0, 0.55));
+}
+.node-gather-stage.is-tick .node-token-img {
+  transform: scale(1.03);
+  filter: drop-shadow(0 0 22px rgba(245, 185, 66, 0.78)) drop-shadow(0 6px 16px rgba(0, 0, 0, 0.55));
+}
+
+.node-progress-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  pointer-events: none;
+  overflow: visible;
+}
+.node-progress-ring .ring-track {
+  fill: none;
+  stroke: rgba(10, 14, 22, 0.45);
+  stroke-width: 3.8;
+}
+.node-progress-ring .ring-fill {
+  fill: none;
+  stroke: url(#gatherRingGrad);
+  stroke-width: 3.8;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 4px rgba(245, 185, 66, 0.88)) drop-shadow(0 0 9px rgba(200, 155, 84, 0.65));
+  transition: stroke-dashoffset 0.06s linear, filter 0.15s ease, stroke-width 0.15s ease;
+}
+.node-gather-stage:not(.is-active) .node-progress-ring .ring-fill {
+  opacity: 0;
+}
+.node-gather-stage.is-tick .node-progress-ring .ring-fill {
+  stroke-width: 4.8;
+  filter: drop-shadow(0 0 8px rgba(255, 224, 138, 1)) drop-shadow(0 0 16px rgba(245, 185, 66, 0.95));
+}
+
+.node-float-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 4;
+}
+
+.gather-modal-title {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 18px;
+  font-weight: 700;
+  color: #f8fafc;
+  margin-top: 2px;
+}
+.gather-modal-sub {
+  font-size: 12.5px;
+  color: #cbd5e1;
+  line-height: 1.35;
+}
+.gather-modal-action-btn {
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 14px;
+  font-weight: 700;
+  font-size: 13.5px;
+}
+.gather-modal-action-btn.is-gathering {
+  background: linear-gradient(135deg, rgba(200, 155, 84, 0.28), rgba(245, 185, 66, 0.22));
+  border-color: rgba(245, 185, 66, 0.72);
+  color: #fde68a;
+}
+
+/* Floating Drop Pop-ups from Token */
+.gather-float-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 75;
+  pointer-events: none;
+  overflow: hidden;
+}
+.gather-float-item {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
+  animation: gatherFloatUp 950ms cubic-bezier(0.2, 0.85, 0.3, 1) forwards;
+}
+.gather-float-item.is-item {
+  background: rgba(16, 26, 40, 0.9);
+  border: 1px solid rgba(245, 185, 66, 0.6);
+  color: #fef3c7;
+}
+.gather-float-item.is-xp {
+  background: rgba(16, 38, 34, 0.9);
+  border: 1px solid rgba(52, 211, 153, 0.6);
+  color: #6ee7b7;
+}
+.gather-float-item.is-rare {
+  background: linear-gradient(135deg, rgba(180, 83, 9, 0.92), rgba(217, 119, 6, 0.92));
+  border: 1px solid rgba(253, 224, 71, 0.85);
+  color: #fffbeb;
+}
+
+@keyframes gatherFloatUp {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -20%) scale(0.82);
+  }
+  16% {
+    opacity: 1;
+    transform: translate(-50%, -65%) scale(1.04);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-50%, -195%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -255%) scale(0.95);
+  }
+}
+
+@keyframes gatherModalFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+body[data-mode="day"] .room-node-token-btn {
+  background: rgba(245, 236, 218, 0.72);
+  color: #2b2115;
+}
+body[data-mode="day"] .room-node-token-name {
+  color: #2b2115;
+}
+body[data-mode="day"] .gather-modal-card {
+  background: linear-gradient(180deg, #faf3e3, #efe2c8);
+  border-color: rgba(158, 114, 52, 0.55);
+}
+body[data-mode="day"] .gather-modal-title {
+  color: #2b2115;
+}
+body[data-mode="day"] .gather-modal-sub {
+  color: #5e4b36;
+}
+
+
