@@ -310,6 +310,42 @@ window.Eldervale = window.Eldervale || {};
       trapMinDmg: 2,
     },
 
+    // ------------------------------------------------------------------------
+    // 8. CONTRACTS & BOUNTIES (dungeon.js)
+    // ------------------------------------------------------------------------
+    contracts: {
+      rerollFeePerTier: 150,
+      xpTierScaleStep: 0.25,
+      harvest: {
+        minGold: 120,
+        fallbackItemPrice: 15,
+        goldPriceMult: 1.5,
+        goldTierStipend: 90,
+        xpBasePerTier: 45,
+        cacheHerbChance: 0.5,
+        cacheQtyLowChance: 0.5,
+      },
+      artisan: {
+        minGold: 180,
+        fallbackItemPrice: 40,
+        goldPriceMult: 1.35,
+        goldTierStipend: 140,
+        xpBasePerTier: 60,
+        cacheOreChance: 0.5,
+        cacheRareMatChance: 0.45,
+      },
+      bounty: {
+        goldBasePerTier: 320,
+        goldTierScaleStep: 0.35,
+        tokenBase: 15,
+        tokenPerTier: 12,
+        xpBasePerTier: 70,
+        bossRollThreshold: 0.45,
+        clearRollThreshold: 0.75,
+        cacheOreChance: 0.5,
+      },
+    },
+
     // Helper functions used across modules
     getTierGatherXp(tier) {
       return Math.round(this.xp.gatherBaseXp * Math.pow(this.xp.tierXpGrowth, Math.max(0, tier - 1)));

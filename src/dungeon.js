@@ -2150,11 +2150,13 @@ window.Eldervale = window.Eldervale || {};
         seedRewardId = `seed_tree_t${t}`;
       }
       const reqItem = DH.Data.ITEMS[reqItemId] || DH.Data.ITEMS.crop_t1;
+      const bc = DH.Balance.contracts;
+      const bh = bc.harvest;
       // ~2.5x Merchant sell rate (Merchant pays 0.6x price; contracts pay 1.5x price + flat tier stipend)
-      const goldReward = Math.max(120, Math.round(reqQty * (reqItem.price || 15) * 1.5 + t * 90));
+      const goldReward = Math.max(bh.minGold, Math.round(reqQty * (reqItem.price || bh.fallbackItemPrice) * bh.goldPriceMult + t * bh.goldTierStipend));
       const cache = [
         { id: DH.Data.ITEMS[seedRewardId] ? seedRewardId : 'seed_crop_t1', qty: t >= 4 ? 2 : 1 },
-        { id: Math.random() < 0.5 ? `herb_t${t}` : 'empty_vial', qty: Math.random() < 0.5 ? 3 : 4 },
+        { id: Math.random() < bh.cacheHerbChance ? `herb_t${t}` : 'empty_vial', qty: Math.random() < bh.cacheQtyLowChance ? 3 : 4 },
       ];
       return applyGuildRankToContract({
         uid: `ct_h_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -2168,13 +2170,15 @@ window.Eldervale = window.Eldervale || {};
         goldReward,
         tokenReward: 0,
         xpSkill: 'gathering',
-        xpReward: Math.round(45 * t * (1 + (t - 1) * 0.25)),
+        xpReward: Math.round(bh.xpBasePerTier * t * (1 + (t - 1) * bc.xpTierScaleStep)),
         cache,
       });
     }
 
     if (slotType === 'artisan') {
       const t = artTier;
+      const bc = DH.Balance.contracts;
+      const ba = bc.artisan;
       const potId = t >= 6 ? 'heal_pot_4' : t >= 4 ? 'heal_pot_3' : t >= 2 ? 'heal_pot_2' : 'heal_pot_1';
       const gearPick = ['melee_wep', 'melee_arm', 'ranged_wep', 'magic_wep'][Math.floor(Math.random() * 4)] + `_t${t}`;
       const candidates = [
@@ -2185,11 +2189,11 @@ window.Eldervale = window.Eldervale || {};
       ].filter((c) => DH.Data.ITEMS[c.id]);
       const pick = candidates[Math.floor(Math.random() * candidates.length)] || { id: 'heal_pot_1', qty: 3 };
       const reqItem = DH.Data.ITEMS[pick.id];
-      const goldReward = Math.max(180, Math.round(pick.qty * (reqItem.price || 40) * 1.35 + t * 140));
+      const goldReward = Math.max(ba.minGold, Math.round(pick.qty * (reqItem.price || ba.fallbackItemPrice) * ba.goldPriceMult + t * ba.goldTierStipend));
       const rareMat = t >= 6 ? 'occult_essence' : t >= 4 ? 'dungeon_core' : t >= 2 ? 'frost_shard' : null;
       const cache = [
-        { id: Math.random() < 0.5 ? `ore_t${t}` : `log_t${t}`, qty: 4 + Math.floor(Math.random() * 3) },
-        { id: rareMat && Math.random() < 0.45 ? rareMat : 'gem_shard', qty: rareMat ? 1 : 3 },
+        { id: Math.random() < ba.cacheOreChance ? `ore_t${t}` : `log_t${t}`, qty: 4 + Math.floor(Math.random() * 3) },
+        { id: rareMat && Math.random() < ba.cacheRareMatChance ? rareMat : 'gem_shard', qty: rareMat ? 1 : 3 },
       ];
       return applyGuildRankToContract({
         uid: `ct_a_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -2203,24 +2207,26 @@ window.Eldervale = window.Eldervale || {};
         goldReward,
         tokenReward: 0,
         xpSkill: 'artisan',
-        xpReward: Math.round(60 * t * (1 + (t - 1) * 0.25)),
+        xpReward: Math.round(ba.xpBasePerTier * t * (1 + (t - 1) * bc.xpTierScaleStep)),
         cache,
       });
     }
 
     // Slot 3: Dungeon Bounty
     const t = matTier;
+    const bc = DH.Balance.contracts;
+    const bb = bc.bounty;
     const bRoll = Math.random();
     let goalType = 'slay_mobs';
     let target = 6 + t * 2;
     let title = `Monster Hunt (${target} Slain)`;
     let desc = `Slay ${target} dungeon monsters across any Eldervale floor.`;
-    if (bRoll >= 0.45 && bRoll < 0.75) {
+    if (bRoll >= bb.bossRollThreshold && bRoll < bb.clearRollThreshold) {
       goalType = 'slay_boss';
       target = 1;
       title = 'Boss Bounty: Slay a Guardian';
       desc = 'Defeat 1 Dungeon Boss on any Eldervale floor.';
-    } else if (bRoll >= 0.75) {
+    } else if (bRoll >= bb.clearRollThreshold) {
       goalType = 'clear_floor';
       target = 1;
       title = 'Expedition Clear';
@@ -2228,11 +2234,11 @@ window.Eldervale = window.Eldervale || {};
     }
     const seedPool = [`seed_crop_t${t}`, `seed_herb_t${t}`, `seed_tree_t${t}`].filter((id) => DH.Data.ITEMS[id]);
     const seedPick = seedPool[Math.floor(Math.random() * seedPool.length)] || 'seed_crop_t1';
-    const goldReward = Math.round(320 * t * (1 + (t - 1) * 0.35));
-    const tokenReward = 15 + t * 12;
+    const goldReward = Math.round(bb.goldBasePerTier * t * (1 + (t - 1) * bb.goldTierScaleStep));
+    const tokenReward = bb.tokenBase + t * bb.tokenPerTier;
     const cache = [
       { id: seedPick, qty: t >= 4 ? 2 : 1 },
-      { id: Math.random() < 0.5 ? `ore_t${t}` : `log_t${t}`, qty: 3 + Math.min(5, t) },
+      { id: Math.random() < bb.cacheOreChance ? `ore_t${t}` : `log_t${t}`, qty: 3 + Math.min(5, t) },
     ];
     return applyGuildRankToContract({
       uid: `ct_b_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -2247,7 +2253,7 @@ window.Eldervale = window.Eldervale || {};
       goldReward,
       tokenReward,
       xpSkill: 'dungeoneering',
-      xpReward: Math.round(70 * t * (1 + (t - 1) * 0.25)),
+      xpReward: Math.round(bb.xpBasePerTier * t * (1 + (t - 1) * bc.xpTierScaleStep)),
       cache,
     });
   }
@@ -2364,7 +2370,7 @@ window.Eldervale = window.Eldervale || {};
     const board = ensureContractsState();
     const now = Date.now();
     const free = now >= (board.nextFreeRefreshAt || 0);
-    const fee = Math.max(1, DH.State.getHighestUnlockedMaterialTier()) * 150;
+    const fee = Math.max(1, DH.State.getHighestUnlockedMaterialTier()) * DH.Balance.contracts.rerollFeePerTier;
     if (!free) {
       if (state.gold < fee) {
         DH.UI.toast(`Need ${DH.UI.formatMoneyText(fee)} to reroll now (or wait for free refresh)!`, 'danger');
