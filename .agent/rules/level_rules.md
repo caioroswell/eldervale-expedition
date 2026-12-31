@@ -39,16 +39,14 @@
 - **Skill Gate Matrix:** Equip Gear (`Combat Lv`) | Equip Tool in Stash (`Gathering`/`Artisan` raw Lv) | Equip Tool in Run (`Gathering`/`Artisan` eff Lv) | Camp Craft (`Artisan` raw Lv) | Home Craft (`Artisan` eff Lv >= `req`) | Gather Node (`Gathering` eff Lv) | Plant Seed (`Gathering` raw Lv) | Skill Doors (`effectiveSkillLevel`) | Orin Rewards (`Expedition` raw Lv).
 
 ## 3. XP Curves for All 4 Skills
-- **Combat (`1–999`, `data.js:31-35`):** `XP(L) = Math.floor(65 * Math.pow(L - 1, 2.05) + 45 * (L - 1))`
-- **Gathering (`1–99`), Artisan (`1–99`), Expedition (`1–120`, `data.js:8-13`):** RS3 table — `acc += Math.floor(L + 300 * Math.pow(2, L / 7))`; `XP[L + 1] = Math.floor(acc / 4)`.
+- **Unified RS3 Curve (`data.js:8-44`):** All 4 skills (`Combat 1–999`, `Gathering 1–99`, `Artisan 1–99`, `Expedition 1–120`) share the RS3 XP table — `acc += Math.floor(L + 300 * Math.pow(2, L / 7))`; `XP[L + 1] = Math.floor(acc / 4)` (Combat extends above Lv.120 using the same step formula; legacy saves auto-migrate `oldLv + frac` once via `state.combat.rs3CurveMigrated`).
 
 | Lv | `1` | `5` | `10` | `15` | `22` | `30` | `36` | `45` | `50` | `60` | `65` | `75` | `80` | `90` | `95` | `99` | `120` |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Skill XP** | `0` | `388` | `1,154` | `2,411` | `5,624` | `13,363` | `24,815` | `61,512` | `101,333` | `273,742` | `449,428` | `1.21M` | `1.99M` | `5.35M` | `8.77M` | `13,034,431` | `104,273,167` |
-| **Combat XP** | `0` | `1,294` | `6,281` | `15,167` | `34,323` | `65,993` | `96,690` | `154,031` | `191,794` | `280,089` | `330,659` | `444,736` | `508,273` | `648,415` | `725,047` | `789,513` | `1,174,274` |
+| **All Skills / Combat XP** | `0` | `388` | `1,154` | `2,411` | `5,624` | `13,363` | `24,815` | `61,512` | `101,333` | `273,742` | `449,428` | `1.21M` | `1.99M` | `5.35M` | `8.77M` | `13,034,431` | `104,273,167` |
 
 ## 4. Expedition Floor XP & Prestige Scaling (`dungeon.js:3124-3195`, `state.js:1004-1013`)
-- **Safe Farm Cap (`generator.js:248-260`, `dungeon.js:3124-3136`):** When `safeFarmLevel` is active, `rewardFloor = Math.min(floor, Math.max(1, Math.ceil(dungeonLevel / 2)))`, `effectivePrestige = Math.min(prestigeBase, rewardFloor)`, and rare material drops are capped to the `getTierForFloor(effectiveFloor, false)` / `effectiveFloor` zone material.
+- **Safe Farm Cap (`generator.js:248-266`, `dungeon.js:3124-3136`):** When `safeFarmLevel` is active, `rewardFloor = Math.min(floor, Math.max(1, Math.ceil(dungeonLevel / 2)))`, `effectivePrestige = Math.min(prestigeBase, rewardFloor)`, and rare material drops are capped to the `getTierForFloor(effectiveFloor, false)` / `effectiveFloor` zone material.
 - `targetLv = Math.min(119, Math.max(2, rewardFloor * 2))`
 - `stepXp = xpForLevel(targetLv) - xpForLevel(targetLv - 1)`
 - `minFloorXp = 240 + (rewardFloor - 1) * 32`
@@ -65,25 +63,24 @@
 | **`baseXp` (`P=F`)** | `206` | `328` | `391` | `525` | `560` | `1,008` | `1,520` | `1,868` | `17,902` | `21,983` | `61,324` | `75,283` | `716,239` | `878,799` | `9,236,652` |
 | **Tokens (S/C6)** | `41` | `66` | `78` | `105` | `112` | `202` | `304` | `374` | `3,580` | `4,397` | `12,265` | `15,057` | `143,248` | `175,760` | `1,847,330` |
 
-## 5. Monster & Boss Scaling vs `DLv` (`generator.js:49-97`, `state.js:690-696`)
-- `DLv = safeFarmLevel !== null && safeFarmLevel >= 1 ? Math.min(CombatLv, safeFarmLevel) : CombatLv`
+## 5. Monster & Boss Scaling vs `DLv` (`generator.js:49-97, 249-266`, `balance.js:166-173`, `state.js:690-696`)
+- **Safe Farm Mode (`safeFarmLevel >= 1`):** `DLv = Math.min(CombatLv, safeFarmLevel)` (bypasses zone floor clamp).
+- **Auto Mode (`safeFarmLevel === null`):** `DLv = Math.max(CombatLv, zoneMinAutoDlv[theme.id])`, where `zoneMinAutoDlv = { frozen: 1, abandoned1: 22, furnished: 36, abandoned2: 50, occult: 65, warped: 80 }`.
 - **Spawn Level:** Regular `randInt(max(1, DLv - 2), DLv + 1)` | Boss `randInt(DLv + 2, DLv + 4)`
 - **Formulas (`partyHpMult = 1 + (partySize - 1) * 0.36`, solo `1.0`):**
   - `maxHp = round((840 + 86*lv + 0.05*lv^2) * partyHpMult * (isBoss ? 8.2 : 1.0))`
   - `maxHit = round((20 + 3.45*lv) * (isBoss ? 2.05 : 1.0))`
   - `defence = round((7 + 1.45*lv) * (isBoss ? 1.2 : 1.0))`
-  - `combatXp = round((24 + 16*lv + 0.08*lv^2) * (isBoss ? 3.4 : 1.0))`
+  - `combatXp = round(max(20, (combatXpForLevel(lv + 1) - combatXpForLevel(lv)) * 0.135) * (isBoss ? 3.4 : 1.0))` (~`7.4` mob kills/level across Lv.1–99+)
 
 | `lv` | Mob HP | Mob Max Hit | Mob Def | Mob XP | Boss HP | Boss Max Hit | Boss Def | Boss XP |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `1` | `926` | `23` | `8` | `40` | `7,594` | `47` | `10` | `136` |
-| `10` | `1,705` | `55` | `22` | `192` | `13,981` | `113` | `26` | `653` |
-| `36` | `4,001` | `144` | `59` | `704` | `32,807` | `295` | `71` | `2,394` |
-| `65` | `6,641` | `244` | `101` | `1,402` | `54,458` | `500` | `121` | `4,767` |
-| `95` | `9,461` | `348` | `145` | `2,266` | `77,582` | `713` | `174` | `7,704` |
-| `99` | `9,844` | `362` | `151` | `2,392` | `80,721` | `742` | `181` | `8,133` |
+| `1` | `926` | `23` | `8` | `20` | `7,594` | `47` | `10` | `68` |
+| `10` | `1,705` | `55` | `22` | `27` | `13,981` | `113` | `26` | `92` |
+| `36` | `4,001` | `144` | `59` | `358` | `32,807` | `295` | `71` | `1,218` |
+| `65` | `6,641` | `244` | `101` | `6,342` | `54,458` | `500` | `121` | `21,563` |
+| `95` | `9,461` | `348` | `145` | `123,815` | `77,582` | `713` | `174` | `420,971` |
+| `99` | `9,844` | `362` | `151` | `183,991` | `80,721` | `742` | `181` | `625,570` |
 
 ## 6. Risks & TODOs
-- `RISK:` **Floor Number Does Not Scale Combat or Room Loot Tier (Auto Mode):** Under Auto scaling (`safeFarmLevel === null`), enemies & room loot still scale solely from `DLv` (Combat Lv), and nodes from Gathering Lv.
-- `RISK:` **Combat vs RS3 Curve Gap:** At `Lv.99`, Combat requires `789,513 XP` vs `13,034,431 XP` for Gathering/Artisan/Expedition (`16.5×` gap).
-- `TODO:` Decide whether non-Safe-Farm high floors should also enforce a minimum `DLv` floor.
+- *(All major scaling/curve risks resolved: Auto mode enforces `zoneMinAutoDlv`, and Combat shares the unified RS3 XP curve with one-time save migration.)*

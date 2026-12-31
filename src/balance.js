@@ -163,6 +163,14 @@ window.Eldervale = window.Eldervale || {};
         titanArmourMult: 1.18,
         titanHpMult: 1.12,
       },
+      zoneMinAutoDlv: {
+        frozen: 1,
+        abandoned1: 22,
+        furnished: 36,
+        abandoned2: 50,
+        occult: 65,
+        warped: 80,
+      },
 
       // Monster scaling (Regular: DLv - 2 .. DLv + 1 | Boss: DLv + 2 .. DLv + 4)
       mobHpBase: 840,
@@ -172,9 +180,8 @@ window.Eldervale = window.Eldervale || {};
       mobDefLinear: 1.45,
       mobMaxHitBase: 20,
       mobMaxHitLinear: 3.45,
-      mobXpBase: 24,
-      mobXpLinear: 16,
-      mobXpQuad: 0.08,
+      mobXpMin: 20,
+      mobXpStepRatio: 0.135, // ~7.4 mob kills per Combat level on RS3 curve (matches prior 6.9–8.2)
       mobCoinsMinBase: 18,
       mobCoinsMinLinear: 6,
       mobCoinsMaxBase: 40,

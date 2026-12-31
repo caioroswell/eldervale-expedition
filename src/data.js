@@ -27,11 +27,22 @@ window.Eldervale = window.Eldervale || {};
     return XP_TABLE[Math.max(1, Math.min(120, lvl))] || 0;
   }
 
-  // Combat Level XP curve (reads from DH.Balance)
-  function combatXpForLevel(lvl) {
+  // Legacy Combat Level XP curve (used only for one-time save migration to RS3 curve)
+  function legacyCombatXpForLevel(lvl) {
     if (lvl <= 1) return 0;
     const bx = DH.Balance.xp;
     return Math.floor(bx.combatCurveBase * Math.pow(lvl - 1, bx.combatCurveExp) + bx.combatCurveLinear * (lvl - 1));
+  }
+
+  // Combat Level XP curve (unified with RS3 XP_TABLE; extends formula cleanly above Lv.120)
+  function combatXpForLevel(lvl) {
+    if (lvl <= 1) return 0;
+    if (lvl <= 120) return XP_TABLE[lvl];
+    let xp = XP_TABLE[120];
+    for (let l = 120; l < lvl; l++) {
+      xp += Math.floor((l + 300 * Math.pow(2, l / 7)) / 4);
+    }
+    return xp;
   }
 
   function combatLevelForXp(xp) {
@@ -1847,6 +1858,7 @@ window.Eldervale = window.Eldervale || {};
     XP_TABLE,
     levelForXp,
     xpForLevel,
+    legacyCombatXpForLevel,
     combatXpForLevel,
     combatLevelForXp,
     STAT_DEFS,

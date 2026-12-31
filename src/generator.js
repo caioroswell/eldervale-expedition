@@ -64,7 +64,8 @@ window.Eldervale = window.Eldervale || {};
     const maxHp = Math.round((bc.mobHpBase + lv * bc.mobHpLinear + lv * lv * bc.mobHpQuad) * partyHpMult * bossHpMult);
     const maxHit = Math.round((bc.mobMaxHitBase + lv * bc.mobMaxHitLinear) * bossDmgMult);
     const defence = Math.round((bc.mobDefBase + lv * bc.mobDefLinear) * (isBoss ? bc.bossDefMult : 1.0));
-    const combatXp = Math.round((bc.mobXpBase + lv * bc.mobXpLinear + lv * lv * bc.mobXpQuad) * (isBoss ? bc.bossXpMult : 1.0));
+    const stepXp = Math.max(1, DH.Data.combatXpForLevel(lv + 1) - DH.Data.combatXpForLevel(lv));
+    const combatXp = Math.round(Math.max(bc.mobXpMin, stepXp * bc.mobXpStepRatio) * (isBoss ? bc.bossXpMult : 1.0));
     const coins = randInt(bc.mobCoinsMinBase + lv * bc.mobCoinsMinLinear, bc.mobCoinsMaxBase + lv * bc.mobCoinsMaxLinear) * (isBoss ? bc.bossCoinsMult : 1);
 
     return {
@@ -249,12 +250,14 @@ window.Eldervale = window.Eldervale || {};
   function generateFloor(config) {
     const state = DH.State.get();
     const floor = config.floor || 1;
-    const dungeonLevel = DH.State.getDungeonLevel();
     const isSafeFarm = !!(state.setup && state.setup.safeFarmLevel !== null && state.setup.safeFarmLevel >= 1);
+    const theme = DH.Data.getThemeForFloor(floor);
+    const rawDlv = DH.State.getDungeonLevel();
+    const zoneMinDlv = (DH.Balance.combat.zoneMinAutoDlv && DH.Balance.combat.zoneMinAutoDlv[theme.id]) || 1;
+    const dungeonLevel = isSafeFarm ? rawDlv : Math.max(rawDlv, zoneMinDlv);
     const effectiveFloor = isSafeFarm ? Math.min(floor, Math.max(1, Math.ceil(dungeonLevel / 2))) : floor;
     const sizeDef = DH.Data.SIZES[config.size] || DH.Data.SIZES.small;
     const compDef = DH.Data.COMPLEXITIES.find((c) => c.level === config.complexity) || DH.Data.COMPLEXITIES[5];
-    const theme = DH.Data.getThemeForFloor(floor);
     const safeTier = isSafeFarm ? getTierForFloor(effectiveFloor, false) : null;
     const safeTierDef = safeTier ? DH.Data.TIERS[safeTier - 1] : null;
     const dropTheme = isSafeFarm

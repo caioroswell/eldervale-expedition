@@ -321,6 +321,7 @@ window.Eldervale = window.Eldervale || {};
       combat: {
         xp: 0,
         statPoints: ec.startingStatPoints,
+        rs3CurveMigrated: true,
       },
 
       // 2. The 5 Unbounded Stats (trained ONLY via combat.statPoints)
@@ -1264,6 +1265,20 @@ window.Eldervale = window.Eldervale || {};
       };
       if (!Number.isFinite(state.gold)) state.gold = fresh.gold;
       if (!Number.isFinite(state.tokens)) state.tokens = fresh.tokens;
+      if (!(parsed.combat && parsed.combat.rs3CurveMigrated)) {
+        const oldXp = (state.combat && state.combat.xp) || 0;
+        if (oldXp > 0 && DH.Data.legacyCombatXpForLevel) {
+          let oldLv = 1;
+          while (oldLv < 999 && oldXp >= DH.Data.legacyCombatXpForLevel(oldLv + 1)) oldLv++;
+          const curBase = DH.Data.legacyCombatXpForLevel(oldLv);
+          const nextBase = DH.Data.legacyCombatXpForLevel(oldLv + 1);
+          const frac = Math.max(0, Math.min(1, (oldXp - curBase) / Math.max(1, nextBase - curBase)));
+          const rsCur = DH.Data.combatXpForLevel(oldLv);
+          const rsNext = DH.Data.combatXpForLevel(oldLv + 1);
+          state.combat.xp = Math.floor(rsCur + frac * (rsNext - rsCur));
+        }
+        state.combat.rs3CurveMigrated = true;
+      }
       delete state.binds;
       if (state.ui.townTab === 'binds') state.ui.townTab = 'loadout';
       if (state.run) {
