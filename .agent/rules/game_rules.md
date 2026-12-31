@@ -78,5 +78,5 @@
 - **Simulation Workflows:** Read-only `"test combat"` (`.agent/workflows/test-combat.md`) and `"test economy"` (`.agent/workflows/test-economy.md`). Keep balance numbers in `src/balance.js` and static definitions in `src/data.js`.
 
 ## 6. Risks & TODOs
-- `RISK:` **Stale `SPEC.md` Drift:** `SPEC.md` still describes Safe Death without Soul Heart, `55%` Merchant sell ratio, `60c/80c` blessings (`2.4^tier`), `+2.5%/max +30%` Artisan quality, 5 Guild Ranks, `PRAYERS`/`PARTY_ROSTER` (absent from `src/`), and `eldervale-cache-v5` (actually `v18`). Always trust `src/*.js` over `SPEC.md`.
+- `RISK:` **Stale `spec_*.md` Drift:** `spec_core_loop.md`, `spec_combat_gear.md`, and `spec_camp_economy.md` still describe Safe Death without Soul Heart, `55%` Merchant sell ratio, `60c/80c` blessings (`2.4^tier`), `+2.5%/max +30%` Artisan quality, 5 Guild Ranks, `PRAYERS`/`PARTY_ROSTER` (absent from `src/`), and `eldervale-cache-v5` (actually `v18`). Always trust `src/*.js` over `spec_*.md`.
 - `TODO:` `partySize` is forced to `1` in `startFloor()` (`dungeon.js:34`) and `applyParsedSave()` (`state.js:1260`), leaving `partyHpMult` (`generator.js:58`) and `useGroupGatestone()` (`dungeon.js:441`) unused.
