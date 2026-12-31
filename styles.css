@@ -7166,9 +7166,17 @@ body[data-mode="day"] .melvor-stat-row span {
   pointer-events: none;
   overflow: hidden;
 }
-.gather-float-item {
+.gather-float-group {
   position: absolute;
-  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+  animation: gatherFloatUp 950ms cubic-bezier(0.2, 0.85, 0.3, 1) forwards;
+}
+.gather-float-item {
   padding: 3px 9px;
   border-radius: 999px;
   font-size: 12.5px;
@@ -7177,7 +7185,6 @@ body[data-mode="day"] .melvor-stat-row span {
   letter-spacing: 0.01em;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
-  animation: gatherFloatUp 950ms cubic-bezier(0.2, 0.85, 0.3, 1) forwards;
 }
 .gather-float-item.is-item {
   background: rgba(16, 26, 40, 0.9);
@@ -7198,19 +7205,19 @@ body[data-mode="day"] .melvor-stat-row span {
 @keyframes gatherFloatUp {
   0% {
     opacity: 0;
-    transform: translate(-50%, -20%) scale(0.82);
+    transform: translate(-50%, -80%) scale(0.86);
   }
   16% {
     opacity: 1;
-    transform: translate(-50%, -65%) scale(1.04);
+    transform: translate(-50%, -105%) scale(1.03);
   }
   75% {
     opacity: 1;
-    transform: translate(-50%, -195%) scale(1);
+    transform: translate(-50%, -165%) scale(1);
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -255%) scale(0.95);
+    transform: translate(-50%, -205%) scale(0.95);
   }
 }
 
@@ -7485,6 +7492,42 @@ body[data-mode="day"] .monster-box-footer {
   padding: 8px 12px;
   font-size: 13px;
   font-weight: 800;
+}
+
+/* Dynamic Full-Height Monster Box & Room Gathering Card */
+.room-center-scroll > .room-stage:has(.melvor-enemy-box),
+.room-center-scroll > #room-gathering-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.room-stage:has(.melvor-enemy-box) > #live-enemies {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.room-stage:has(.melvor-enemy-box) .melvor-enemy-box {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+.room-stage:has(.melvor-enemy-box) .monster-box-main {
+  flex: 1 1 auto;
+  align-items: center;
+}
+.room-stage:has(.melvor-enemy-box) .monster-box-footer {
+  flex: 0 0 auto;
+  margin-top: auto;
+}
+#room-gathering-card .room-node-token-grid {
+  flex: 1 1 auto;
+  align-content: center;
+  justify-content: center;
 }
 
 

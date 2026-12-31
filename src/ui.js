@@ -4559,40 +4559,43 @@ window.Eldervale = window.Eldervale || {};
     }
 
     const floatLayer = !isDepleted ? document.getElementById('live-gather-float-layer') : null;
-    const host = floatLayer || gatherFloatStageEl;
-    if (!host) return;
+    const targetHost = floatLayer || gatherFloatStageEl;
+    if (!targetHost) return;
 
-    let cx = 70;
-    let cy = 46;
-    if (!floatLayer) {
+    const group = document.createElement('div');
+    group.className = 'gather-float-group';
+    if (floatLayer) {
+      group.style.left = '50%';
+      group.style.top = '12%';
+    } else {
+      let cx = 180;
+      let cy = 220;
       const app = document.getElementById('app');
-      cx = app ? app.clientWidth * 0.5 : 180;
-      cy = app ? app.clientHeight * 0.42 : 260;
-      if (app && stage) {
-        const appRect = app.getBoundingClientRect();
-        const stageRect = stage.getBoundingClientRect();
-        if (stageRect.width > 0 && stageRect.height > 0) {
-          cx = (stageRect.left - appRect.left) + stageRect.width * 0.5;
-          cy = (stageRect.top - appRect.top) + stageRect.height * 0.34;
+      if (app) {
+        cx = app.clientWidth * 0.5;
+        cy = app.clientHeight * 0.36;
+        if (stage) {
+          const appRect = app.getBoundingClientRect();
+          const stageRect = stage.getBoundingClientRect();
+          if (stageRect.width > 0 && stageRect.height > 0) {
+            cx = (stageRect.left - appRect.left) + stageRect.width * 0.5;
+            cy = (stageRect.top - appRect.top) + stageRect.height * 0.12;
+          }
         }
       }
+      group.style.left = `${cx.toFixed(1)}px`;
+      group.style.top = `${cy.toFixed(1)}px`;
     }
 
-    drops.forEach((drop, idx) => {
-      setTimeout(() => {
-        const targetHost = (!isDepleted && document.getElementById('live-gather-float-layer')) || gatherFloatStageEl;
-        if (!targetHost) return;
-        const item = document.createElement('span');
-        item.className = `gather-float-item is-${drop.kind || 'item'}`;
-        item.textContent = drop.text;
-        const jitterX = (Math.random() - 0.5) * 44;
-        const staggerY = idx * -14;
-        item.style.left = `${(cx + jitterX).toFixed(1)}px`;
-        item.style.top = `${(cy + staggerY).toFixed(1)}px`;
-        targetHost.appendChild(item);
-        setTimeout(() => item.remove(), 980);
-      }, idx * 110);
+    drops.forEach((drop) => {
+      const item = document.createElement('span');
+      item.className = `gather-float-item is-${drop.kind || 'item'}`;
+      item.textContent = drop.text;
+      group.appendChild(item);
     });
+
+    targetHost.appendChild(group);
+    setTimeout(() => group.remove(), 980);
   }
 
   function renderDoorsPad(run, room) {
