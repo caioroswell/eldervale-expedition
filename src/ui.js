@@ -2750,7 +2750,10 @@ window.Eldervale = window.Eldervale || {};
       } else {
         if (selItem.slot && selItem.slot !== 'ammo') {
           const canWear = combatLvl >= (selItem.req || 1);
-          statLine = `<div class="item-meta">Req Cbt Lv.${selItem.req || 1}${selItem.handed ? ` • ✋ ${selItem.handed.toUpperCase()}` : ''}</div>`;
+          const styleLbl = (selItem.category === 'armour' && selItem.style)
+            ? ` • +4% ${selItem.style.charAt(0).toUpperCase()}${selItem.style.slice(1)}`
+            : '';
+          statLine = `<div class="item-meta">Req Cbt Lv.${selItem.req || 1}${selItem.handed ? ` • ✋ ${selItem.handed.toUpperCase()}` : ''}${styleLbl}</div>`;
           actionBtns += `<button class="btn btn-xs btn-success" data-action="stash-equip" data-id="${selId}" ${!canWear ? 'disabled' : ''}>🛡️ Equip</button>`;
         } else if (selItem.slot === 'ammo') {
           actionBtns += `<button class="btn btn-xs btn-success" data-action="stash-equip" data-id="${selId}">➶ Active Ammo</button>`;
@@ -2783,7 +2786,10 @@ window.Eldervale = window.Eldervale || {};
       const tagBadge = selItem.toolType
         ? `TOOL T${selItem.tier || 1}`
         : (selItem.slot ? `${selItem.slot.toUpperCase()}${selItem.tier ? ' T' + selItem.tier : ''}` : (selItem.tier ? `T${selItem.tier}` : (selItem.category || '').toUpperCase()));
-      const descText = `${selItem.category === 'dungeon_mat' ? '✨ Dungeon Material • ' : ''}${selItem.guide || ''}`;
+      const isGearOrCompared = Boolean(selItem.toolType || selItem.slot || compareGridHtml);
+      const descText = isGearOrCompared
+        ? ''
+        : `${selItem.category === 'dungeon_mat' ? '✨ Dungeon Material • ' : ''}${selItem.guide || ''}`;
 
       infoCardHtml = `
         <div class="inline-inspect-bar stash-inspect-card">
