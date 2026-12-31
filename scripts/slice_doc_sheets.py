@@ -27,7 +27,10 @@ RAW_DOCS_DIR = REPO_ROOT / "assets" / "raw_docs"
 OUT_ICONS_DIR = REPO_ROOT / "assets" / "icons"
 
 OUT_SIZE = 64
-ICON_PAD = 4                 # 4px margin on each side -> icon fits in 56x56
+CATEGORY_OUT_SIZES: dict[str, int] = {
+    "resource_nodes": 256,
+}
+ICON_PAD = 4                 # 4px margin on 64x64 (scaled proportionally for larger sizes)
 FLOOD_THRESH = 28            # Max Manhattan-like RGB distance for ImageDraw.floodfill
 EMPTY_CELL_MIN_PIXELS = 40   # Cells with fewer opaque pixels than this are skipped
 
@@ -261,9 +264,9 @@ def detect_bg_color(cell: Image.Image) -> tuple[int, int, int]:
     return (rs[mid], gs[mid], bs[mid])
 
 
-def remove_bg_and_fit(cell: Image.Image) -> Image.Image | None:
+def remove_bg_and_fit(cell: Image.Image, out_size: int = OUT_SIZE) -> Image.Image | None:
     """Flood-fill the dark slate background to transparency, trim, and center
-    onto a crisp 64x64 RGBA canvas. Returns None if the cell is empty."""
+    onto a crisp out_size x out_size RGBA canvas. Returns None if the cell is empty."""
     # Trim a 4px inset first to drop any dark grid-divider border lines on cell edges
     cw, ch = cell.size
     inset = 4 if min(cw, ch) > 32 else 0
@@ -292,15 +295,16 @@ def remove_bg_and_fit(cell: Image.Image) -> Image.Image | None:
 
     trimmed = cleaned.crop(bbox)
     tw, th = trimmed.size
-    max_dim = OUT_SIZE - 2 * ICON_PAD
+    pad = round(out_size * ICON_PAD / OUT_SIZE)
+    max_dim = out_size - 2 * pad
     scale = min(max_dim / tw, max_dim / th)
     nw = max(1, round(tw * scale))
     nh = max(1, round(th * scale))
     resized = trimmed.resize((nw, nh), Image.Resampling.LANCZOS)
 
-    canvas = Image.new("RGBA", (OUT_SIZE, OUT_SIZE), (0, 0, 0, 0))
-    ox = (OUT_SIZE - nw) // 2
-    oy = (OUT_SIZE - nh) // 2
+    canvas = Image.new("RGBA", (out_size, out_size), (0, 0, 0, 0))
+    ox = (out_size - nw) // 2
+    oy = (out_size - nh) // 2
     canvas.paste(resized, (ox, oy), resized)
     return canvas
 
@@ -337,6 +341,7 @@ def slice_grid_cells(im: Image.Image, expected_count: int) -> list[Image.Image]:
 def process_zip(zip_path: Path) -> tuple[int, list[str]]:
     """Process one Google Docs ZIP archive and return (exported_count, warnings)."""
     category = re.sub(r"^sheets_", "", zip_path.stem)
+    out_size = CATEGORY_OUT_SIZES.get(category, OUT_SIZE)
     out_dir = OUT_ICONS_DIR / category
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -383,7 +388,7 @@ def process_zip(zip_path: Path) -> tuple[int, list[str]]:
                 # Skip trailing empty cells on partial (e.g. T7-T8) sheets
                 if idx >= len(sheet["names"]):
                     continue
-                icon = remove_bg_and_fit(cell)
+                icon = remove_bg_and_fit(cell, out_size=out_size)
                 if icon is None:
                     warnings.append(f"Skipped empty cell {idx} in {src} (expected {sheet['names'][idx]})")
                     continue
@@ -421,11 +426,12 @@ def main() -> int:
         count, warns = process_zip(zp)
         total_exported += count
         cat = re.sub(r"^sheets_", "", zp.stem)
-        print(f"  {zp.name:<34} -> assets/icons/{cat + '/':<22} {count:3d} PNGs")
+        size = CATEGORY_OUT_SIZES.get(cat, OUT_SIZE)
+        print(f"  {zp.name:<34} -> assets/icons/{cat + '/':<22} {count:3d} PNGs ({size}x{size})")
         for w in warns:
             all_warnings.append((zp.name, w))
 
-    print(f"\nTotal exported: {total_exported} PNGs ({OUT_SIZE}x{OUT_SIZE})")
+    print(f"\nTotal exported: {total_exported} PNGs")
     if all_warnings:
         print(f"\nSkipped / warnings ({len(all_warnings)}):")
         for zname, msg in all_warnings:
