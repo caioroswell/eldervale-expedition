@@ -2872,28 +2872,14 @@ window.Eldervale = window.Eldervale || {};
       return `
         <div class="item-row" style="border-color:var(--accent-glow)">
           <div class="item-left">
-            <div class="item-ic">${itemIcon(id)}</div>
+            <div class="item-ic">${itemIcon(toolId)}</div>
             <div style="min-width:0">
               <div class="item-title">${stats.isMasterwork ? '★ ' : ''}${it.name} <span class="badge">T${it.tier}</span></div>
               <div class="item-meta">${ts ? ts.activity : 'Tool'} • Req ${isArt ? 'Art' : 'Gath'} Lv.${it.req || 1}</div>
               <div class="item-meta" style="color:var(--accent)">${bonusLine}</div>
             </div>
           </div>
-          <div class="card">
-        <div class="card-header" style="margin-bottom:6px">
-          <div class="card-title">💬 Feedback &amp; Updates</div>
-          <span class="chip chip-accent">🏷️ ${DH.Data.APP_VERSION || 'v0.7.0'}</span>
-        </div>
-        <div class="card-sub" style="margin-bottom:8px">Spot a bug, balance issue, or feature idea? Send feedback straight to GitHub with your current level &amp; version pre-filled.</div>
-        <div style="display:flex;gap:6px">
-          <a class="btn btn-sm btn-primary" style="flex:1;text-decoration:none;text-align:center" target="_blank" rel="noopener noreferrer" href="https://github.com/caioroswell/eldervale-expedition/issues/new?title=${encodeURIComponent('[Feedback] ')}&body=${encodeURIComponent(`**Version:** ${DH.Data.APP_VERSION || 'v0.7.0'}\n**Hero:** ${(state.hero && state.hero.name) || 'Adventurer'} (Combat Lv.${combatLvl} • Gath Lv.${DH.State.getSkillLevel('gathering')} • Art Lv.${DH.State.getSkillLevel('artisan')})\n**Progress:** Floor ${state.highestFloorUnlocked || 1} • Prestige ${state.prestige || 0}\n**Screen:** ${window.innerWidth}x${window.innerHeight}\n\n### What happened / Suggestion:\n`)}">
-            💬 Send Feedback
-          </a>
-          <button class="btn btn-sm" data-action="check-update">🔄 Check Update</button>
-        </div>
-      </div>
-
-      ${!inRun ? `<button class="btn btn-xs" data-action="stash-unequip-tool" data-slot="${tKey}">Remove</button>` : ''}
+          ${!inRun ? `<button class="btn btn-xs" data-action="stash-unequip-tool" data-slot="${tKey}">Remove</button>` : ''}
         </div>
       `;
     }
@@ -2916,11 +2902,11 @@ window.Eldervale = window.Eldervale || {};
       `;
     }
 
-    if (!id) {
+    const it = id ? DH.Data.ITEMS[id] : null;
+    if (!id || !it) {
       return `<div class="item-row"><div class="item-left"><div class="item-ic">⬜</div><div><div class="item-title">${meta.label} Slot — Empty</div><div class="item-meta">Tap Equip on a ${meta.label} item below (or craft at Artificer / loot in Dungeon).</div></div></div></div>`;
     }
 
-    const it = DH.Data.ITEMS[id];
     const es = DH.Combat.getItemEffectiveStats(id);
     const removeAct = inRun ? 'run-unequip' : 'stash-unequip';
 
