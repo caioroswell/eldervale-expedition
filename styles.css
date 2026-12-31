@@ -7577,6 +7577,50 @@ body[data-mode="day"] .monster-box-footer {
   gap: 8px;
 }
 
+.predive-readiness-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.predive-ready-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(200, 155, 84, 0.35);
+  background: var(--bg-panel-2);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.predive-ready-pill.is-empty {
+  border-style: dashed;
+  border-color: var(--border);
+  color: var(--text-dim);
+}
+
+.predive-ready-txt {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.predive-ready-chev {
+  flex-shrink: 0;
+  color: #C89B54;
+  font-size: 13px;
+  line-height: 1;
+}
+
 .predive-section {
   display: flex;
   flex-direction: column;

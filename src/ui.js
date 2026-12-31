@@ -1848,16 +1848,7 @@ window.Eldervale = window.Eldervale || {};
     const completedCount = DH.State.getCompletedFloorCount();
     const activeBlessing = DH.Data.ALTAR_BLESSINGS.find((bl) => bl.id === state.altarBlessing);
     const blessTier = activeBlessing ? DH.State.getBlessingTier(activeBlessing.id) : 0;
-    const blessStats = activeBlessing ? DH.State.getBlessingBonus(activeBlessing.id) : null;
     const relicTotals = DH.State.getTotalRelicTiers();
-
-    let blessShortDetail = '';
-    if (activeBlessing && blessStats && blessStats.tier > 0) {
-      if (activeBlessing.id === 'valor') blessShortDetail = `+${Math.round(blessStats.dmgPct * 100)}% Dmg • +${Math.round(blessStats.cbtXpPct * 100)}% Cbt XP • +${Math.round(blessStats.ammoSavePct * 100)}% Ammo/Rage`;
-      else if (activeBlessing.id === 'ward') blessShortDetail = `+${Math.round(blessStats.hpPct * 100)}% HP • +${Math.round(blessStats.resourceFlowPct * 100)}% Flow • -${blessStats.triangleWard.toFixed(2)}× Ward`;
-      else if (activeBlessing.id === 'fortune') blessShortDetail = `+${Math.round(blessStats.rareDropPct * 100)}% Rare • +${Math.round(blessStats.gatherXpPct * 100)}% Gath XP`;
-      else blessShortDetail = `+${Math.round(blessStats.craftPct * 100)}% MW & 2× Craft`;
-    }
 
     // Loadout Preset 1-tap pills
     const maxPresets = DH.State.getMaxLoadoutPresets ? DH.State.getMaxLoadoutPresets() : 6;
@@ -1921,27 +1912,19 @@ window.Eldervale = window.Eldervale || {};
 
     return `
       <div class="split-single">
-        <div class="card card-themed">
-          <div class="card-header" style="margin-bottom:6px">
-            <div class="card-title">🧭 Expedition Readiness</div>
-            <span class="chip chip-accent">${packedCount} packed</span>
-          </div>
-          <div class="breakdown-table" style="gap:4px">
-            <button class="readiness-row-btn ${relicTotals.total <= 0 ? 'is-empty' : ''}" data-action="open-monolith-relic" title="Open Eldervale Relics at the Monolith">
-              <span>Eldervale Relics</span>
-              <span class="readiness-row-val"><strong>🔮 Relics T${relicTotals.total}/${relicTotals.max} ›</strong><span class="readiness-row-sub">${relicTotals.total > 0 ? 'All 7 active at 100%' : 'Upgrade with Tokens'}</span></span>
-            </button>
-            <button class="readiness-row-btn ${!activeBlessing ? 'is-empty' : ''}" data-action="open-monolith-blessing" title="Open Monolith Blessings">
-              <span>Monolith Blessing</span>
-              ${activeBlessing
-                ? `<span class="readiness-row-val"><strong>${activeBlessing.icon} ${activeBlessing.name} (T${blessTier}) ›</strong>${blessShortDetail ? `<span class="readiness-row-sub">${blessShortDetail}</span>` : ''}</span>`
-                : `<span class="chip chip-gold" style="padding:2px 8px;font-size:10.5px">🗿 Pick a Blessing ›</span>`}
-            </button>
-          </div>
-        </div>
-
         <div class="card card-themed predive-card">
-          <div class="predive-section">
+          <div class="predive-readiness-row">
+            <button class="predive-ready-pill ${relicTotals.total <= 0 ? 'is-empty' : ''}" data-action="open-monolith-relic" title="Open Eldervale Relics at the Monolith">
+              <span class="predive-ready-txt">🔮 Relics T${relicTotals.total}/${relicTotals.max}</span>
+              <span class="predive-ready-chev">›</span>
+            </button>
+            <button class="predive-ready-pill ${!activeBlessing ? 'is-empty' : ''}" data-action="open-monolith-blessing" title="Open Monolith Blessings">
+              <span class="predive-ready-txt">${activeBlessing ? `${activeBlessing.icon} ${activeBlessing.name} (T${blessTier})` : '🗿 Pick Blessing'}</span>
+              <span class="predive-ready-chev">›</span>
+            </button>
+          </div>
+
+          <div class="predive-section predive-section-bordered">
             <div class="predive-floor-bar">
               <button class="btn btn-xs predive-step-btn" data-action="select-floor" data-floor="${prevFloor}" ${setup.floor <= 1 ? 'disabled' : ''} aria-label="Previous floor">◀</button>
               <div class="predive-floor-label">
