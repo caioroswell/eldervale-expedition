@@ -1744,6 +1744,104 @@ window.Eldervale = window.Eldervale || {};
     },
   };
 
+  // --- Declarative Town Crafting Recipe Templates (moved 1:1 from dungeon.js) ---
+  const TOWN_CRAFT_STATIC_RECIPES = {
+    runes: [
+      {
+        id: 'ammo_law',
+        category: 'runes',
+        speedStat: 'INT',
+        outId: 'law_rune',
+        outQty: 5,
+        req: 1,
+        baseTime: 1.6,
+        xp: 26,
+        isGear: false,
+        inputs: [
+          { id: 'rune_essence', qty: 1 },
+          { id: 'gem_shard', qty: 1 },
+        ],
+      },
+    ],
+  };
+
+  const TOWN_CRAFT_TIER_TEMPLATES = {
+    melee: [
+      { idPrefix: 'smith_wep',          outPrefix: 'melee_wep',    speedStat: 'STR', baseTimeBase: 2.2, baseTimePerTier: 0.3,  xpBase: 'gear',               isGear: true, inputs: [{ mat: 'ore', qty: 2 }, { mat: 'rare_opt', qty: 1 }] },
+      { idPrefix: 'smith_1h',           outPrefix: 'melee_1h',     speedStat: 'STR', baseTimeBase: 2.0, baseTimePerTier: 0.26, xpBase: 'gear', xpMult: 0.92, isGear: true, inputs: [{ mat: 'ore', qty: 2 }, { mat: 'rare_opt', qty: 1 }] },
+      { idPrefix: 'smith_arm',          outPrefix: 'melee_arm',    speedStat: 'STR', baseTimeBase: 2.5, baseTimePerTier: 0.32, xpBase: 'arm',                isGear: true, inputs: [{ mat: 'ore', qty: 3 }, { mat: 'rare_opt', qty: 1 }] },
+      { idPrefix: 'smith_head',         outPrefix: 'head',         speedStat: 'STR', baseTimeBase: 2.0, baseTimePerTier: 0.25, xpBase: 'gear', xpMult: 0.85, isGear: true, inputs: [{ mat: 'ore', qty: 2 }] },
+      { idPrefix: 'smith_legs',         outPrefix: 'legs',         speedStat: 'STR', baseTimeBase: 2.3, baseTimePerTier: 0.28, xpBase: 'gear', xpMult: 0.95, isGear: true, inputs: [{ mat: 'ore', qty: 2 }] },
+      { idPrefix: 'smith_shield',       outPrefix: 'shield',       speedStat: 'STR', baseTimeBase: 2.2, baseTimePerTier: 0.28, xpBase: 'gear', xpMult: 0.92, isGear: true, inputs: [{ mat: 'ore', qty: 2 }] },
+      { idPrefix: 'smith_gloves',       outPrefix: 'gloves',       speedStat: 'STR', baseTimeBase: 1.8, baseTimePerTier: 0.22, xpBase: 'gear', xpMult: 0.78, isGear: true, inputs: [{ mat: 'ore', qty: 1 }] },
+      { idPrefix: 'smith_boots',        outPrefix: 'boots',        speedStat: 'STR', baseTimeBase: 1.8, baseTimePerTier: 0.22, xpBase: 'gear', xpMult: 0.78, isGear: true, inputs: [{ mat: 'ore', qty: 1 }] },
+      { idPrefix: 'smith_melee_cape',   outPrefix: 'melee_cape',   speedStat: 'STR', baseTimeBase: 1.9, baseTimePerTier: 0.23, xpBase: 'gear', xpMult: 0.82, isGear: true, inputs: [{ mat: 'ore', qty: 2 }] },
+      { idPrefix: 'smith_neck',         outPrefix: 'neck',         speedStat: 'STR', baseTimeBase: 2.2, baseTimePerTier: 0.26, xpBase: 'gear', xpMult: 0.96, isGear: true, inputs: [{ mat: 'ore', qty: 2 }, { mat: 'rare_or_gem', qty: 1 }] },
+      { idPrefix: 'smith_melee_neck',   outPrefix: 'melee_neck',   speedStat: 'STR', baseTimeBase: 2.0, baseTimePerTier: 0.24, xpBase: 'gear', xpMult: 0.90, isGear: true, inputs: [{ mat: 'ore', qty: 2 }, { mat: 'gem_shard', qty: 1 }] },
+      { idPrefix: 'smith_melee_ring',   outPrefix: 'melee_ring',   speedStat: 'STR', baseTimeBase: 1.9, baseTimePerTier: 0.22, xpBase: 'gear', xpMult: 0.85, isGear: true, inputs: [{ mat: 'ore', qty: 1 }, { mat: 'gem_shard', qty: 1 }] },
+      { idPrefix: 'smith_special_ring', outPrefix: 'special_ring', speedStat: 'STR', baseTimeBase: 2.1, baseTimePerTier: 0.24, xpBase: 'gear', xpMult: 0.92, isGear: true, inputs: [{ mat: 'ore', qty: 2 }, { mat: 'rare_or_gem', qty: 1 }] },
+    ],
+    ranged: [
+      { idPrefix: 'wood_bow',           outPrefix: 'ranged_wep',    speedStat: 'STR', baseTimeBase: 2.2, baseTimePerTier: 0.3,  xpBase: 'gear',               isGear: true, inputs: [{ mat: 'log', qty: 2 }, { mat: 'rare_opt', qty: 1 }] },
+      { idPrefix: 'wood_xbow',          outPrefix: 'ranged_1h',     speedStat: 'STR', baseTimeBase: 2.0, baseTimePerTier: 0.26, xpBase: 'gear', xpMult: 0.92, isGear: true, inputs: [{ mat: 'log', qty: 2 }, { mat: 'rare_opt', qty: 1 }] },
+      { idPrefix: 'wood_rhead',         outPrefix: 'ranged_head',   speedStat: 'STR', baseTimeBase: 2.0, baseTimePerTier: 0.24, xpBase: 'gear', xpMult: 0.85, isGear: true, inputs: [{ mat: 'log', qty: 2 }] },
+      { idPrefix: 'wood_arm',           outPrefix: 'ranged_arm',    speedStat: 'STR', baseTimeBase: 2.4, baseTimePerTier: 0.3,  xpBase: 'arm',                isGear: true, inputs: [{ mat: 'log', qty: 3 }, { mat: 'rare_opt', qty: 1 }] },
+      { idPrefix: 'wood_rlegs',         outPrefix: 'ranged_legs',   speedStat: 'STR', baseTimeBase: 2.2, baseTimePerTier: 0.26, xpBase: 'gear', xpMult: 0.92, isGear: true, inputs: [{ mat: 'log', qty: 2 }] },
+      { idPrefix: 'wood_roff',          outPrefix: 'ranged_off',    speedStat: 'STR', baseTimeBase: 2.1, baseTimePerTier: 0.25, xpBase: 'gear', xpMult: 0.90, isGear: true, inputs: [{ mat: 'log', qty: 2 }] },
+      { idPrefix: 'wood_ranged_neck',   outPrefix: 'ranged_neck',   speedStat: 'STR', baseTimeBase: 2.0, baseTimePerTier: 0.24, xpBase: 'gear', xpMult: 0.90, isGear: true, inputs: [{ mat: 'log', qty: 2 }, { mat: 'gem_shard', qty: 1 }] },
+      { idPrefix: 'wood_ranged_gloves', outPrefix: 'ranged_gloves', speedStat: 'STR', baseTimeBase: 1.8, baseTimePerTier: 0.22, xpBase: 'gear', xpMult: 0.78, isGear: true, inputs: [{ mat: 'log', qty: 1 }] },
+      { idPrefix: 'wood_ranged_boots',  outPrefix: 'ranged_boots',  speedStat: 'STR', baseTimeBase: 1.8, baseTimePerTier: 0.22, xpBase: 'gear', xpMult: 0.78, isGear: true, inputs: [{ mat: 'log', qty: 1 }] },
+      { idPrefix: 'wood_ranged_cape',   outPrefix: 'ranged_cape',   speedStat: 'STR', baseTimeBase: 1.9, baseTimePerTier: 0.23, xpBase: 'gear', xpMult: 0.82, isGear: true, inputs: [{ mat: 'log', qty: 2 }] },
+      { idPrefix: 'wood_ranged_ring',   outPrefix: 'ranged_ring',   speedStat: 'STR', baseTimeBase: 1.9, baseTimePerTier: 0.22, xpBase: 'gear', xpMult: 0.85, isGear: true, inputs: [{ mat: 'log', qty: 1 }, { mat: 'gem_shard', qty: 1 }] },
+    ],
+    arrows: [
+      { idPrefix: 'ammo_arrows', outPrefix: 'arrows', speedStat: 'STR', outQty: 15, baseTimeBase: 1.7, baseTimePerTier: 0.16, xpBase: 'ammo', isGear: false, inputs: [{ mat: 'ore', qty: 1 }, { mat: 'log', qty: 1 }] },
+    ],
+    magic: [
+      { idPrefix: 'wood_staff',         outPrefix: 'magic_wep',    speedStat: 'INT', baseTimeBase: 2.2, baseTimePerTier: 0.3,  xpBase: 'gear',               isGear: true, inputs: [{ mat: 'log', qty: 2 }, { mat: 'rare_opt', qty: 1 }] },
+      { idPrefix: 'wood_wand',          outPrefix: 'magic_1h',     speedStat: 'INT', baseTimeBase: 2.0, baseTimePerTier: 0.26, xpBase: 'gear', xpMult: 0.92, isGear: true, inputs: [{ mat: 'log', qty: 2 }, { mat: 'rare_opt', qty: 1 }] },
+      { idPrefix: 'wood_mhead',         outPrefix: 'magic_head',   speedStat: 'INT', baseTimeBase: 2.0, baseTimePerTier: 0.24, xpBase: 'gear', xpMult: 0.85, isGear: true, inputs: [{ mat: 'log', qty: 2 }] },
+      { idPrefix: 'wood_marm',          outPrefix: 'magic_arm',    speedStat: 'INT', baseTimeBase: 2.4, baseTimePerTier: 0.3,  xpBase: 'arm',                isGear: true, inputs: [{ mat: 'log', qty: 3 }, { mat: 'rare_opt', qty: 1 }] },
+      { idPrefix: 'wood_mlegs',         outPrefix: 'magic_legs',   speedStat: 'INT', baseTimeBase: 2.2, baseTimePerTier: 0.26, xpBase: 'gear', xpMult: 0.92, isGear: true, inputs: [{ mat: 'log', qty: 2 }] },
+      { idPrefix: 'wood_moff',          outPrefix: 'magic_off',    speedStat: 'INT', baseTimeBase: 2.1, baseTimePerTier: 0.25, xpBase: 'gear', xpMult: 0.90, isGear: true, inputs: [{ mat: 'log', qty: 2 }] },
+      { idPrefix: 'wood_cape',          outPrefix: 'cape',         speedStat: 'INT', baseTimeBase: 2.0, baseTimePerTier: 0.24, xpBase: 'gear', xpMult: 0.85, isGear: true, inputs: [{ mat: 'log', qty: 2 }] },
+      { idPrefix: 'weave_magic_gloves', outPrefix: 'magic_gloves', speedStat: 'INT', baseTimeBase: 1.8, baseTimePerTier: 0.22, xpBase: 'gear', xpMult: 0.78, isGear: true, inputs: [{ mat: 'log', qty: 1 }] },
+      { idPrefix: 'weave_magic_boots',  outPrefix: 'magic_boots',  speedStat: 'INT', baseTimeBase: 1.8, baseTimePerTier: 0.22, xpBase: 'gear', xpMult: 0.78, isGear: true, inputs: [{ mat: 'log', qty: 1 }] },
+      { idPrefix: 'weave_magic_neck',   outPrefix: 'magic_neck',   speedStat: 'INT', baseTimeBase: 2.0, baseTimePerTier: 0.24, xpBase: 'gear', xpMult: 0.90, isGear: true, inputs: [{ mat: 'log', qty: 1 }, { mat: 'rune_essence', qty: 2 }, { mat: 'gem_shard', qty: 1 }] },
+      { idPrefix: 'weave_magic_ring',   outPrefix: 'magic_ring',   speedStat: 'INT', baseTimeBase: 1.9, baseTimePerTier: 0.22, xpBase: 'gear', xpMult: 0.85, isGear: true, inputs: [{ mat: 'log', qty: 1 }, { mat: 'gem_shard', qty: 1 }] },
+    ],
+    runes: [
+      { idPrefix: 'ammo_runes', outPrefix: 'runes', speedStat: 'INT', outQty: 15, baseTimeBase: 1.7, baseTimePerTier: 0.16, xpBase: 'ammo', isGear: false, inputs: [{ mat: 'rune_essence', qty: 2 }, { mat: 'gem_half_tier', qty: 1 }] },
+    ],
+    tools: [
+      { idPrefix: 'tool_pickaxe', outPrefix: 'pickaxe', baseTimeBase: 2.0, baseTimePerTier: 0.25, xpBase: 'gear', xpMult: 0.92, isGear: true, isTool: true, inputs: [{ mat: 'ore', qty: 2 }, { mat: 'log', qty: 1 }, { mat: 'rare_opt', qty: 1 }] },
+      { idPrefix: 'tool_hatchet', outPrefix: 'hatchet', baseTimeBase: 2.0, baseTimePerTier: 0.25, xpBase: 'gear', xpMult: 0.92, isGear: true, isTool: true, inputs: [{ mat: 'ore', qty: 2 }, { mat: 'log', qty: 1 }, { mat: 'rare_opt', qty: 1 }] },
+      { idPrefix: 'tool_rod',     outPrefix: 'rod',     baseTimeBase: 1.9, baseTimePerTier: 0.22, xpBase: 'gear', xpMult: 0.85, isGear: true, isTool: true, inputs: [{ mat: 'log', qty: 2 }, { mat: 'rare_opt', qty: 1 }] },
+      { idPrefix: 'tool_sickle',  outPrefix: 'sickle',  baseTimeBase: 1.9, baseTimePerTier: 0.22, xpBase: 'gear', xpMult: 0.85, isGear: true, isTool: true, inputs: [{ mat: 'ore', qty: 2 }, { mat: 'rare_opt', qty: 1 }] },
+      { idPrefix: 'tool_hammer',  outPrefix: 'hammer',  baseTimeBase: 2.0, baseTimePerTier: 0.24, xpBase: 'gear', xpMult: 0.90, isGear: true, isTool: true, inputs: [{ mat: 'ore', qty: 2 }, { mat: 'log', qty: 1 }, { mat: 'rare_opt', qty: 1 }] },
+      { idPrefix: 'tool_knife',   outPrefix: 'knife',   baseTimeBase: 1.9, baseTimePerTier: 0.22, xpBase: 'gear', xpMult: 0.88, isGear: true, isTool: true, inputs: [{ mat: 'ore', qty: 1 }, { mat: 'log', qty: 1 }, { mat: 'rare_opt', qty: 1 }] },
+      { idPrefix: 'tool_pan',     outPrefix: 'pan',     baseTimeBase: 2.0, baseTimePerTier: 0.24, xpBase: 'gear', xpMult: 0.90, isGear: true, isTool: true, inputs: [{ mat: 'ore', qty: 2 }, { mat: 'rare_opt', qty: 1 }] },
+    ],
+    cooking: [
+      { idPrefix: 'cook_fish', outPrefix: 'food', speedStat: 'INT', baseTimeBase: 1.8, baseTimePerTier: 0.18, xpBase: 'cook',                 isGear: false, inputs: [{ mat: 'raw_fish', qty: 1 }] },
+      { idPrefix: 'cook_meal', outPrefix: 'meal', speedStat: 'INT', baseTimeBase: 1.9, baseTimePerTier: 0.18, xpBase: 'cook', xpMultKey: 'mealCookXpMult', isGear: false, inputs: [{ mat: 'crop', qty: 1 }] },
+    ],
+  };
+
+  const UTILITY_RING_RECIPE_SPEC = {
+    baseTimeBase: 2.2,
+    baseTimePerTier: 0.25,
+    oreQty: 2,
+    fallbackEssenceQty: 2,
+  };
+
+  const APOTHECARY_RECIPE_SPEC = {
+    defaultBaseTime: 2.4,
+    vialQty: 1,
+    herbQty: 1,
+    rareQty: 1,
+  };
+
   DH.Data = {
     APP_VERSION: 'v0.7.4',
     XP_TABLE,
@@ -1790,5 +1888,9 @@ window.Eldervale = window.Eldervale || {};
     MARMAROS_REWARDS,
     SKILL_DOORS,
     SMUGGLER_GUIDE,
+    TOWN_CRAFT_STATIC_RECIPES,
+    TOWN_CRAFT_TIER_TEMPLATES,
+    UTILITY_RING_RECIPE_SPEC,
+    APOTHECARY_RECIPE_SPEC,
   };
 })(window.Eldervale);

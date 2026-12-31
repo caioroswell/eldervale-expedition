@@ -1329,637 +1329,63 @@ window.Eldervale = window.Eldervale || {};
   // Artificer (STR): melee | ranged | arrows | tools
   // Apothecary (INT): magic | runes (+ getApothecaryRecipes for potions)
   // Camp Kitchen (INT): cooking
+  function resolveRecipeInputs(inputSpecs, td) {
+    const out = [];
+    for (const spec of inputSpecs) {
+      if (spec.mat === 'ore') out.push({ id: `ore_t${td.tier}`, qty: spec.qty });
+      else if (spec.mat === 'log') out.push({ id: `log_t${td.tier}`, qty: spec.qty });
+      else if (spec.mat === 'raw_fish') out.push({ id: `raw_fish_t${td.tier}`, qty: spec.qty });
+      else if (spec.mat === 'crop') out.push({ id: `crop_t${td.tier}`, qty: spec.qty });
+      else if (spec.mat === 'rare_opt') { if (td.rareReq) out.push({ id: td.rareReq, qty: spec.qty }); }
+      else if (spec.mat === 'rare_or_gem') out.push({ id: td.rareReq || 'gem_shard', qty: spec.qty });
+      else if (spec.mat === 'gem_half_tier') out.push({ id: 'gem_shard', qty: Math.max(1, Math.ceil(td.tier / 2)) });
+      else out.push({ id: spec.mat, qty: spec.qty });
+    }
+    return out;
+  }
+
   function getTownCraftRecipes(category) {
     const cat = category === 'smithing' ? 'melee' : (category === 'woodworking' ? 'ranged' : category);
     const recipes = [];
+    const bx = DH.Balance.xp;
 
-    if (cat === 'runes') {
-      recipes.push({
-        id: 'ammo_law',
-        category: 'runes',
-        speedStat: 'INT',
-        outId: 'law_rune',
-        outQty: 5,
-        req: 1,
-        baseTime: 1.6,
-        xp: 26,
-        isGear: false,
-        inputs: [
-          { id: 'rune_essence', qty: 1 },
-          { id: 'gem_shard', qty: 1 },
-        ],
-      });
+    const staticList = DH.Data.TOWN_CRAFT_STATIC_RECIPES[cat] || [];
+    for (const r of staticList) {
+      recipes.push({ ...r, inputs: r.inputs.map((i) => ({ ...i })) });
     }
 
-    for (const td of DH.Data.TIERS) {
-      const gearXp = DH.Balance.getTierArtisanXp(td.tier, 1.0);
-      const armXp = DH.Balance.getTierArtisanXp(td.tier, 1.12);
-      const cookXp = DH.Balance.getTierArtisanXp(td.tier, DH.Balance.xp.cookXpMult);
-      const ammoXp = DH.Balance.getTierArtisanXp(td.tier, 0.65);
-
-      if (cat === 'melee') {
-        recipes.push({
-          id: `smith_wep_${td.tier}`,
-          category: 'melee',
-          speedStat: 'STR',
-          outId: `melee_wep_t${td.tier}`,
-          req: td.req,
-          baseTime: 2.2 + td.tier * 0.3,
-          xp: gearXp,
-          isGear: true,
-          inputs: [
-            { id: `ore_t${td.tier}`, qty: 2 },
-            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
-          ],
-        });
-        recipes.push({
-          id: `smith_1h_${td.tier}`,
-          category: 'melee',
-          speedStat: 'STR',
-          outId: `melee_1h_t${td.tier}`,
-          req: td.req,
-          baseTime: 2.0 + td.tier * 0.26,
-          xp: Math.round(gearXp * 0.92),
-          isGear: true,
-          inputs: [
-            { id: `ore_t${td.tier}`, qty: 2 },
-            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
-          ],
-        });
-        recipes.push({
-          id: `smith_arm_${td.tier}`,
-          category: 'melee',
-          speedStat: 'STR',
-          outId: `melee_arm_t${td.tier}`,
-          req: td.req,
-          baseTime: 2.5 + td.tier * 0.32,
-          xp: armXp,
-          isGear: true,
-          inputs: [
-            { id: `ore_t${td.tier}`, qty: 3 },
-            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
-          ],
-        });
-        recipes.push({
-          id: `smith_head_${td.tier}`,
-          category: 'melee',
-          speedStat: 'STR',
-          outId: `head_t${td.tier}`,
-          req: td.req,
-          baseTime: 2.0 + td.tier * 0.25,
-          xp: Math.round(gearXp * 0.85),
-          isGear: true,
-          inputs: [{ id: `ore_t${td.tier}`, qty: 2 }],
-        });
-        recipes.push({
-          id: `smith_legs_${td.tier}`,
-          category: 'melee',
-          speedStat: 'STR',
-          outId: `legs_t${td.tier}`,
-          req: td.req,
-          baseTime: 2.3 + td.tier * 0.28,
-          xp: Math.round(gearXp * 0.95),
-          isGear: true,
-          inputs: [{ id: `ore_t${td.tier}`, qty: 2 }],
-        });
-        recipes.push({
-          id: `smith_shield_${td.tier}`,
-          category: 'melee',
-          speedStat: 'STR',
-          outId: `shield_t${td.tier}`,
-          req: td.req,
-          baseTime: 2.2 + td.tier * 0.28,
-          xp: Math.round(gearXp * 0.92),
-          isGear: true,
-          inputs: [{ id: `ore_t${td.tier}`, qty: 2 }],
-        });
-        recipes.push({
-          id: `smith_gloves_${td.tier}`,
-          category: 'melee',
-          speedStat: 'STR',
-          outId: `gloves_t${td.tier}`,
-          req: td.req,
-          baseTime: 1.8 + td.tier * 0.22,
-          xp: Math.round(gearXp * 0.78),
-          isGear: true,
-          inputs: [{ id: `ore_t${td.tier}`, qty: 1 }],
-        });
-        recipes.push({
-          id: `smith_boots_${td.tier}`,
-          category: 'melee',
-          speedStat: 'STR',
-          outId: `boots_t${td.tier}`,
-          req: td.req,
-          baseTime: 1.8 + td.tier * 0.22,
-          xp: Math.round(gearXp * 0.78),
-          isGear: true,
-          inputs: [{ id: `ore_t${td.tier}`, qty: 1 }],
-        });
-        recipes.push({
-          id: `smith_melee_cape_${td.tier}`,
-          category: 'melee',
-          speedStat: 'STR',
-          outId: `melee_cape_t${td.tier}`,
-          req: td.req,
-          baseTime: 1.9 + td.tier * 0.23,
-          xp: Math.round(gearXp * 0.82),
-          isGear: true,
-          inputs: [{ id: `ore_t${td.tier}`, qty: 2 }],
-        });
-        recipes.push({
-          id: `smith_neck_${td.tier}`,
-          category: 'melee',
-          speedStat: 'STR',
-          outId: `neck_t${td.tier}`,
-          req: td.req,
-          baseTime: 2.2 + td.tier * 0.26,
-          xp: Math.round(gearXp * 0.96),
-          isGear: true,
-          inputs: [
-            { id: `ore_t${td.tier}`, qty: 2 },
-            { id: td.rareReq || 'gem_shard', qty: 1 },
-          ],
-        });
-        recipes.push({
-          id: `smith_melee_neck_${td.tier}`,
-          category: 'melee',
-          speedStat: 'STR',
-          outId: `melee_neck_t${td.tier}`,
-          req: td.req,
-          baseTime: 2.0 + td.tier * 0.24,
-          xp: Math.round(gearXp * 0.90),
-          isGear: true,
-          inputs: [
-            { id: `ore_t${td.tier}`, qty: 2 },
-            { id: 'gem_shard', qty: 1 },
-          ],
-        });
-        recipes.push({
-          id: `smith_melee_ring_${td.tier}`,
-          category: 'melee',
-          speedStat: 'STR',
-          outId: `melee_ring_t${td.tier}`,
-          req: td.req,
-          baseTime: 1.9 + td.tier * 0.22,
-          xp: Math.round(gearXp * 0.85),
-          isGear: true,
-          inputs: [
-            { id: `ore_t${td.tier}`, qty: 1 },
-            { id: 'gem_shard', qty: 1 },
-          ],
-        });
-        recipes.push({
-          id: `smith_special_ring_${td.tier}`,
-          category: 'melee',
-          speedStat: 'STR',
-          outId: `special_ring_t${td.tier}`,
-          req: td.req,
-          baseTime: 2.1 + td.tier * 0.24,
-          xp: Math.round(gearXp * 0.92),
-          isGear: true,
-          inputs: [
-            { id: `ore_t${td.tier}`, qty: 2 },
-            { id: td.rareReq || 'gem_shard', qty: 1 },
-          ],
-        });
-      } else if (cat === 'ranged') {
-        recipes.push({
-          id: `wood_bow_${td.tier}`,
-          category: 'ranged',
-          speedStat: 'STR',
-          outId: `ranged_wep_t${td.tier}`,
-          req: td.req,
-          baseTime: 2.2 + td.tier * 0.3,
-          xp: gearXp,
-          isGear: true,
-          inputs: [
-            { id: `log_t${td.tier}`, qty: 2 },
-            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
-          ],
-        });
-        recipes.push({
-          id: `wood_xbow_${td.tier}`,
-          category: 'ranged',
-          speedStat: 'STR',
-          outId: `ranged_1h_t${td.tier}`,
-          req: td.req,
-          baseTime: 2.0 + td.tier * 0.26,
-          xp: Math.round(gearXp * 0.92),
-          isGear: true,
-          inputs: [
-            { id: `log_t${td.tier}`, qty: 2 },
-            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
-          ],
-        });
-        recipes.push({
-          id: `wood_rhead_${td.tier}`,
-          category: 'ranged',
-          speedStat: 'STR',
-          outId: `ranged_head_t${td.tier}`,
-          req: td.req,
-          baseTime: 2.0 + td.tier * 0.24,
-          xp: Math.round(gearXp * 0.85),
-          isGear: true,
-          inputs: [{ id: `log_t${td.tier}`, qty: 2 }],
-        });
-        recipes.push({
-          id: `wood_arm_${td.tier}`,
-          category: 'ranged',
-          speedStat: 'STR',
-          outId: `ranged_arm_t${td.tier}`,
-          req: td.req,
-          baseTime: 2.4 + td.tier * 0.3,
-          xp: armXp,
-          isGear: true,
-          inputs: [
-            { id: `log_t${td.tier}`, qty: 3 },
-            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
-          ],
-        });
-        recipes.push({
-          id: `wood_rlegs_${td.tier}`,
-          category: 'ranged',
-          speedStat: 'STR',
-          outId: `ranged_legs_t${td.tier}`,
-          req: td.req,
-          baseTime: 2.2 + td.tier * 0.26,
-          xp: Math.round(gearXp * 0.92),
-          isGear: true,
-          inputs: [{ id: `log_t${td.tier}`, qty: 2 }],
-        });
-        recipes.push({
-          id: `wood_roff_${td.tier}`,
-          category: 'ranged',
-          speedStat: 'STR',
-          outId: `ranged_off_t${td.tier}`,
-          req: td.req,
-          baseTime: 2.1 + td.tier * 0.25,
-          xp: Math.round(gearXp * 0.90),
-          isGear: true,
-          inputs: [{ id: `log_t${td.tier}`, qty: 2 }],
-        });
-        recipes.push({
-          id: `wood_ranged_neck_${td.tier}`,
-          category: 'ranged',
-          speedStat: 'STR',
-          outId: `ranged_neck_t${td.tier}`,
-          req: td.req,
-          baseTime: 2.0 + td.tier * 0.24,
-          xp: Math.round(gearXp * 0.90),
-          isGear: true,
-          inputs: [
-            { id: `log_t${td.tier}`, qty: 2 },
-            { id: 'gem_shard', qty: 1 },
-          ],
-        });
-        recipes.push({
-          id: `wood_ranged_gloves_${td.tier}`,
-          category: 'ranged',
-          speedStat: 'STR',
-          outId: `ranged_gloves_t${td.tier}`,
-          req: td.req,
-          baseTime: 1.8 + td.tier * 0.22,
-          xp: Math.round(gearXp * 0.78),
-          isGear: true,
-          inputs: [{ id: `log_t${td.tier}`, qty: 1 }],
-        });
-        recipes.push({
-          id: `wood_ranged_boots_${td.tier}`,
-          category: 'ranged',
-          speedStat: 'STR',
-          outId: `ranged_boots_t${td.tier}`,
-          req: td.req,
-          baseTime: 1.8 + td.tier * 0.22,
-          xp: Math.round(gearXp * 0.78),
-          isGear: true,
-          inputs: [{ id: `log_t${td.tier}`, qty: 1 }],
-        });
-        recipes.push({
-          id: `wood_ranged_cape_${td.tier}`,
-          category: 'ranged',
-          speedStat: 'STR',
-          outId: `ranged_cape_t${td.tier}`,
-          req: td.req,
-          baseTime: 1.9 + td.tier * 0.23,
-          xp: Math.round(gearXp * 0.82),
-          isGear: true,
-          inputs: [{ id: `log_t${td.tier}`, qty: 2 }],
-        });
-        recipes.push({
-          id: `wood_ranged_ring_${td.tier}`,
-          category: 'ranged',
-          speedStat: 'STR',
-          outId: `ranged_ring_t${td.tier}`,
-          req: td.req,
-          baseTime: 1.9 + td.tier * 0.22,
-          xp: Math.round(gearXp * 0.85),
-          isGear: true,
-          inputs: [
-            { id: `log_t${td.tier}`, qty: 1 },
-            { id: 'gem_shard', qty: 1 },
-          ],
-        });
-      } else if (cat === 'arrows') {
-        recipes.push({
-          id: `ammo_arrows_${td.tier}`,
-          category: 'arrows',
-          speedStat: 'STR',
-          outId: `arrows_t${td.tier}`,
-          outQty: 15,
-          req: td.req,
-          baseTime: 1.7 + td.tier * 0.16,
-          xp: ammoXp,
-          isGear: false,
-          inputs: [
-            { id: `ore_t${td.tier}`, qty: 1 },
-            { id: `log_t${td.tier}`, qty: 1 },
-          ],
-        });
-      } else if (cat === 'magic') {
-        recipes.push({
-          id: `wood_staff_${td.tier}`,
-          category: 'magic',
-          speedStat: 'INT',
-          outId: `magic_wep_t${td.tier}`,
-          req: td.req,
-          baseTime: 2.2 + td.tier * 0.3,
-          xp: gearXp,
-          isGear: true,
-          inputs: [
-            { id: `log_t${td.tier}`, qty: 2 },
-            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
-          ],
-        });
-        recipes.push({
-          id: `wood_wand_${td.tier}`,
-          category: 'magic',
-          speedStat: 'INT',
-          outId: `magic_1h_t${td.tier}`,
-          req: td.req,
-          baseTime: 2.0 + td.tier * 0.26,
-          xp: Math.round(gearXp * 0.92),
-          isGear: true,
-          inputs: [
-            { id: `log_t${td.tier}`, qty: 2 },
-            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
-          ],
-        });
-        recipes.push({
-          id: `wood_mhead_${td.tier}`,
-          category: 'magic',
-          speedStat: 'INT',
-          outId: `magic_head_t${td.tier}`,
-          req: td.req,
-          baseTime: 2.0 + td.tier * 0.24,
-          xp: Math.round(gearXp * 0.85),
-          isGear: true,
-          inputs: [{ id: `log_t${td.tier}`, qty: 2 }],
-        });
-        recipes.push({
-          id: `wood_marm_${td.tier}`,
-          category: 'magic',
-          speedStat: 'INT',
-          outId: `magic_arm_t${td.tier}`,
-          req: td.req,
-          baseTime: 2.4 + td.tier * 0.3,
-          xp: armXp,
-          isGear: true,
-          inputs: [
-            { id: `log_t${td.tier}`, qty: 3 },
-            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
-          ],
-        });
-        recipes.push({
-          id: `wood_mlegs_${td.tier}`,
-          category: 'magic',
-          speedStat: 'INT',
-          outId: `magic_legs_t${td.tier}`,
-          req: td.req,
-          baseTime: 2.2 + td.tier * 0.26,
-          xp: Math.round(gearXp * 0.92),
-          isGear: true,
-          inputs: [{ id: `log_t${td.tier}`, qty: 2 }],
-        });
-        recipes.push({
-          id: `wood_moff_${td.tier}`,
-          category: 'magic',
-          speedStat: 'INT',
-          outId: `magic_off_t${td.tier}`,
-          req: td.req,
-          baseTime: 2.1 + td.tier * 0.25,
-          xp: Math.round(gearXp * 0.90),
-          isGear: true,
-          inputs: [{ id: `log_t${td.tier}`, qty: 2 }],
-        });
-        recipes.push({
-          id: `wood_cape_${td.tier}`,
-          category: 'magic',
-          speedStat: 'INT',
-          outId: `cape_t${td.tier}`,
-          req: td.req,
-          baseTime: 2.0 + td.tier * 0.24,
-          xp: Math.round(gearXp * 0.85),
-          isGear: true,
-          inputs: [{ id: `log_t${td.tier}`, qty: 2 }],
-        });
-        recipes.push({
-          id: `weave_magic_gloves_${td.tier}`,
-          category: 'magic',
-          speedStat: 'INT',
-          outId: `magic_gloves_t${td.tier}`,
-          req: td.req,
-          baseTime: 1.8 + td.tier * 0.22,
-          xp: Math.round(gearXp * 0.78),
-          isGear: true,
-          inputs: [{ id: `log_t${td.tier}`, qty: 1 }],
-        });
-        recipes.push({
-          id: `weave_magic_boots_${td.tier}`,
-          category: 'magic',
-          speedStat: 'INT',
-          outId: `magic_boots_t${td.tier}`,
-          req: td.req,
-          baseTime: 1.8 + td.tier * 0.22,
-          xp: Math.round(gearXp * 0.78),
-          isGear: true,
-          inputs: [{ id: `log_t${td.tier}`, qty: 1 }],
-        });
-        recipes.push({
-          id: `weave_magic_neck_${td.tier}`,
-          category: 'magic',
-          speedStat: 'INT',
-          outId: `magic_neck_t${td.tier}`,
-          req: td.req,
-          baseTime: 2.0 + td.tier * 0.24,
-          xp: Math.round(gearXp * 0.90),
-          isGear: true,
-          inputs: [
-            { id: `log_t${td.tier}`, qty: 1 },
-            { id: 'rune_essence', qty: 2 },
-            { id: 'gem_shard', qty: 1 },
-          ],
-        });
-        recipes.push({
-          id: `weave_magic_ring_${td.tier}`,
-          category: 'magic',
-          speedStat: 'INT',
-          outId: `magic_ring_t${td.tier}`,
-          req: td.req,
-          baseTime: 1.9 + td.tier * 0.22,
-          xp: Math.round(gearXp * 0.85),
-          isGear: true,
-          inputs: [
-            { id: `log_t${td.tier}`, qty: 1 },
-            { id: 'gem_shard', qty: 1 },
-          ],
-        });
-      } else if (cat === 'runes') {
-        recipes.push({
-          id: `ammo_runes_${td.tier}`,
-          category: 'runes',
-          speedStat: 'INT',
-          outId: `runes_t${td.tier}`,
-          outQty: 15,
-          req: td.req,
-          baseTime: 1.7 + td.tier * 0.16,
-          xp: ammoXp,
-          isGear: false,
-          inputs: [
-            { id: 'rune_essence', qty: 2 },
-            { id: 'gem_shard', qty: Math.max(1, Math.ceil(td.tier / 2)) },
-          ],
-        });
-      } else if (cat === 'tools') {
-        recipes.push({
-          id: `tool_pickaxe_${td.tier}`,
-          category: 'tools',
-          outId: `pickaxe_t${td.tier}`,
-          req: td.req,
-          baseTime: 2.0 + td.tier * 0.25,
-          xp: Math.round(gearXp * 0.92),
-          isGear: true,
-          isTool: true,
-          inputs: [
-            { id: `ore_t${td.tier}`, qty: 2 },
-            { id: `log_t${td.tier}`, qty: 1 },
-            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
-          ],
-        });
-        recipes.push({
-          id: `tool_hatchet_${td.tier}`,
-          category: 'tools',
-          outId: `hatchet_t${td.tier}`,
-          req: td.req,
-          baseTime: 2.0 + td.tier * 0.25,
-          xp: Math.round(gearXp * 0.92),
-          isGear: true,
-          isTool: true,
-          inputs: [
-            { id: `ore_t${td.tier}`, qty: 2 },
-            { id: `log_t${td.tier}`, qty: 1 },
-            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
-          ],
-        });
-        recipes.push({
-          id: `tool_rod_${td.tier}`,
-          category: 'tools',
-          outId: `rod_t${td.tier}`,
-          req: td.req,
-          baseTime: 1.9 + td.tier * 0.22,
-          xp: Math.round(gearXp * 0.85),
-          isGear: true,
-          isTool: true,
-          inputs: [
-            { id: `log_t${td.tier}`, qty: 2 },
-            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
-          ],
-        });
-        recipes.push({
-          id: `tool_sickle_${td.tier}`,
-          category: 'tools',
-          outId: `sickle_t${td.tier}`,
-          req: td.req,
-          baseTime: 1.9 + td.tier * 0.22,
-          xp: Math.round(gearXp * 0.85),
-          isGear: true,
-          isTool: true,
-          inputs: [
-            { id: `ore_t${td.tier}`, qty: 2 },
-            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
-          ],
-        });
-        recipes.push({
-          id: `tool_hammer_${td.tier}`,
-          category: 'tools',
-          outId: `hammer_t${td.tier}`,
-          req: td.req,
-          baseTime: 2.0 + td.tier * 0.24,
-          xp: Math.round(gearXp * 0.90),
-          isGear: true,
-          isTool: true,
-          inputs: [
-            { id: `ore_t${td.tier}`, qty: 2 },
-            { id: `log_t${td.tier}`, qty: 1 },
-            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
-          ],
-        });
-        recipes.push({
-          id: `tool_knife_${td.tier}`,
-          category: 'tools',
-          outId: `knife_t${td.tier}`,
-          req: td.req,
-          baseTime: 1.9 + td.tier * 0.22,
-          xp: Math.round(gearXp * 0.88),
-          isGear: true,
-          isTool: true,
-          inputs: [
-            { id: `ore_t${td.tier}`, qty: 1 },
-            { id: `log_t${td.tier}`, qty: 1 },
-            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
-          ],
-        });
-        recipes.push({
-          id: `tool_pan_${td.tier}`,
-          category: 'tools',
-          outId: `pan_t${td.tier}`,
-          req: td.req,
-          baseTime: 2.0 + td.tier * 0.24,
-          xp: Math.round(gearXp * 0.90),
-          isGear: true,
-          isTool: true,
-          inputs: [
-            { id: `ore_t${td.tier}`, qty: 2 },
-            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : []),
-          ],
-        });
-      } else if (cat === 'cooking') {
-        recipes.push({
-          id: `cook_fish_${td.tier}`,
-          category: 'cooking',
-          speedStat: 'INT',
-          outId: `food_t${td.tier}`,
-          req: td.req,
-          baseTime: 1.8 + td.tier * 0.18,
-          xp: cookXp,
-          isGear: false,
-          inputs: [{ id: `raw_fish_t${td.tier}`, qty: 1 }],
-        });
-        recipes.push({
-          id: `cook_meal_${td.tier}`,
-          category: 'cooking',
-          speedStat: 'INT',
-          outId: `meal_t${td.tier}`,
-          req: td.req,
-          baseTime: 1.9 + td.tier * 0.18,
-          xp: Math.round(cookXp * 1.15),
-          isGear: false,
-          inputs: [{ id: `crop_t${td.tier}`, qty: 1 }],
-        });
+    const templates = DH.Data.TOWN_CRAFT_TIER_TEMPLATES[cat] || [];
+    if (templates.length > 0) {
+      for (const td of DH.Data.TIERS) {
+        const xpByBase = {
+          gear: DH.Balance.getTierArtisanXp(td.tier, bx.gearXpMult),
+          arm:  DH.Balance.getTierArtisanXp(td.tier, bx.armourXpMult),
+          cook: DH.Balance.getTierArtisanXp(td.tier, bx.cookXpMult),
+          ammo: DH.Balance.getTierArtisanXp(td.tier, bx.ammoXpMult),
+        };
+        for (const tpl of templates) {
+          const baseXp = xpByBase[tpl.xpBase];
+          const mult = tpl.xpMultKey ? bx[tpl.xpMultKey] : tpl.xpMult;
+          recipes.push({
+            id: `${tpl.idPrefix}_${td.tier}`,
+            category: cat,
+            ...(tpl.speedStat ? { speedStat: tpl.speedStat } : {}),
+            outId: `${tpl.outPrefix}_t${td.tier}`,
+            ...(tpl.outQty ? { outQty: tpl.outQty } : {}),
+            req: td.req,
+            baseTime: tpl.baseTimeBase + td.tier * tpl.baseTimePerTier,
+            xp: mult ? Math.round(baseXp * mult) : baseXp,
+            isGear: tpl.isGear,
+            ...(tpl.isTool ? { isTool: true } : {}),
+            inputs: resolveRecipeInputs(tpl.inputs, td),
+          });
+        }
       }
     }
 
     // Swappable Utility Ring recipes under Melee / Smithing (Jewelcrafting)!
     if (cat === 'melee') {
+      const spec = DH.Data.UTILITY_RING_RECIPE_SPEC;
       for (const r of DH.Data.UTILITY_RINGS) {
         const t = r.tier || 1;
         const td = DH.Data.TIERS[t - 1] || DH.Data.TIERS[0];
@@ -1969,12 +1395,12 @@ window.Eldervale = window.Eldervale || {};
           speedStat: 'STR',
           outId: r.id,
           req: r.req || td.req,
-          baseTime: 2.2 + t * 0.25,
-          xp: DH.Balance.getTierArtisanXp(t, 1.05),
+          baseTime: spec.baseTimeBase + t * spec.baseTimePerTier,
+          xp: DH.Balance.getTierArtisanXp(t, bx.utilityRingXpMult),
           isGear: true,
           inputs: [
-            { id: `ore_t${t}`, qty: 2 },
-            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : [{ id: 'rune_essence', qty: 2 }]),
+            { id: `ore_t${t}`, qty: spec.oreQty },
+            ...(td.rareReq ? [{ id: td.rareReq, qty: 1 }] : [{ id: 'rune_essence', qty: spec.fallbackEssenceQty }]),
           ],
         });
       }
@@ -1984,19 +1410,20 @@ window.Eldervale = window.Eldervale || {};
   }
 
   function getApothecaryRecipes() {
+    const spec = DH.Data.APOTHECARY_RECIPE_SPEC;
     return DH.Data.POTIONS.map((p) => ({
       id: `brew_${p.id}`,
       category: 'alchemy',
       speedStat: 'INT',
       outId: p.id,
       req: p.artisanReq || 1,
-      baseTime: p.baseTime || 2.4,
-      xp: DH.Balance.getTierArtisanXp(p.herbTier || 1, 0.85),
+      baseTime: p.baseTime || spec.defaultBaseTime,
+      xp: DH.Balance.getTierArtisanXp(p.herbTier || 1, DH.Balance.xp.alchemyXpMult),
       isGear: false,
       inputs: [
-        { id: 'empty_vial', qty: 1 },
-        { id: `herb_t${p.herbTier || 1}`, qty: 1 },
-        ...(p.rareMat ? [{ id: p.rareMat, qty: 1 }] : []),
+        { id: 'empty_vial', qty: spec.vialQty },
+        { id: `herb_t${p.herbTier || 1}`, qty: spec.herbQty },
+        ...(p.rareMat ? [{ id: p.rareMat, qty: spec.rareQty }] : []),
       ],
     }));
   }

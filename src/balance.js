@@ -43,8 +43,14 @@ window.Eldervale = window.Eldervale || {};
       gatherBaseXp: 28,
       artisanBaseXp: 48,
       tierXpGrowth: 3.45,
+      gearXpMult: 1.0,
+      armourXpMult: 1.12,
+      ammoXpMult: 0.65,
+      utilityRingXpMult: 1.05,
       cookXpMult: 0.72,
+      mealCookXpMult: 1.15,
       alchemyBaseXp: 36,
+      alchemyXpMult: 0.85,
       alchemyReqMult: 1.0, // Scales with tierXpGrowth by herbTier
 
       // Expedition Floor XP: smooth progression across F1..F60 without F7 stall
