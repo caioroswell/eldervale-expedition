@@ -104,7 +104,7 @@ window.Eldervale = window.Eldervale || {};
 
     // Rare Dungeon Crafting Material (needed at Artificer & Apothecary!)
     const bd = DH.Balance.drops;
-    if (theme && theme.rareMat && Math.random() < (isBonus ? bd.roomRareMatBonusChance : bd.roomRareMatCritChance) + perBonus * 0.35) {
+    if (theme && theme.rareMat && Math.random() < (isBonus ? bd.roomRareMatBonusChance : bd.roomRareMatCritChance) + perBonus * bd.roomRareMatPerScale) {
       loot.push({
         uid: `loot_${Math.random().toString(36).slice(2, 9)}`,
         type: 'item',
@@ -114,14 +114,14 @@ window.Eldervale = window.Eldervale || {};
     }
 
     const roll = Math.random();
-    if (roll < 0.42) {
+    if (roll < bd.roomLootFishThreshold) {
       loot.push({
         uid: `loot_${Math.random().toString(36).slice(2, 9)}`,
         type: 'item',
         itemId: `raw_fish_t${tier}`,
         qty: randInt(1, 2),
       });
-    } else if (roll < 0.72) {
+    } else if (roll < bd.roomLootCoreGearThreshold) {
       const style = pick(['melee', 'ranged', 'magic']);
       const kind = pick(['wep', 'arm']);
       loot.push({
@@ -130,14 +130,14 @@ window.Eldervale = window.Eldervale || {};
         itemId: `${style}_${kind}_t${tier}`,
         qty: 1,
       });
-    } else if (roll < 0.90) {
+    } else if (roll < bd.roomLootAuxGearThreshold) {
       const stylePools = {
         melee:  ['head', 'legs', 'shield', 'gloves', 'boots', 'melee_cape', 'melee_neck', 'melee_ring'],
         ranged: ['ranged_head', 'ranged_legs', 'ranged_off', 'ranged_gloves', 'ranged_boots', 'ranged_cape', 'ranged_neck', 'ranged_ring'],
         magic:  ['magic_head', 'magic_legs', 'magic_off', 'magic_gloves', 'magic_boots', 'cape', 'magic_neck', 'magic_ring'],
       };
       const style = pick(['melee', 'ranged', 'magic']);
-      const slotPrefix = Math.random() < 0.10 ? 'neck' : pick(stylePools[style]);
+      const slotPrefix = Math.random() < bd.roomLootNeckChance ? 'neck' : pick(stylePools[style]);
       loot.push({
         uid: `loot_${Math.random().toString(36).slice(2, 9)}`,
         type: 'item',
@@ -160,7 +160,7 @@ window.Eldervale = window.Eldervale || {};
       });
     }
 
-    if (hasSkilling && Math.random() < 0.35) {
+    if (hasSkilling && Math.random() < bd.roomLootAmmoChance) {
       const ammoId = pick(['law_rune', `runes_t${tier}`, `arrows_t${tier}`]);
       loot.push({
         uid: `loot_${Math.random().toString(36).slice(2, 9)}`,
@@ -226,7 +226,7 @@ window.Eldervale = window.Eldervale || {};
           req: tierDef.req,
           charges: randInt(2, 3),
           baseTime: 2.0 + tier * 0.22,
-          xp: Math.round(gatherXp * 0.95),
+          xp: Math.round(gatherXp * DH.Balance.xp.fishingNodeXpMult),
         });
       } else {
         nodes.push({
@@ -507,15 +507,16 @@ window.Eldervale = window.Eldervale || {};
         continue;
       }
 
+      const bd = DH.Balance.drops;
       if (room.kind === 'puzzle') {
-        if (compDef.hasSkilling && Math.random() < 0.65) {
+        if (compDef.hasSkilling && Math.random() < bd.puzzleRoomNodeChance) {
           room.nodes = generateSkillingNodes(room.isCritPath, dropTheme);
         }
         room.loot.push(...generateRoomLoot(lootTier, dungeonLevel, !room.isCritPath, compDef.hasSkilling, dropTheme));
         continue;
       }
 
-      const hasMonsters = Math.random() < 0.78 || room.isCritPath;
+      const hasMonsters = Math.random() < bd.roomMonsterChance || room.isCritPath;
       if (hasMonsters) {
         const mobCount = sizeDef.id === 'small'
           ? randInt(1, 2)
@@ -525,7 +526,7 @@ window.Eldervale = window.Eldervale || {};
         }
         totalMonsters += mobCount;
 
-        if (compDef.hasGuardian && Math.random() < 0.55) {
+        if (compDef.hasGuardian && Math.random() < bd.guardianDoorChance) {
           for (const dirKey of Object.keys(room.doors)) {
             const dObj = room.doors[dirKey];
             if (dObj.toKey !== room.parentKey && dObj.ref.type === 'open') {
@@ -539,11 +540,11 @@ window.Eldervale = window.Eldervale || {};
         room.cleared = true;
       }
 
-      if (compDef.hasSkilling && Math.random() < 0.68) {
+      if (compDef.hasSkilling && Math.random() < bd.roomNodeChance) {
         room.nodes = generateSkillingNodes(room.isCritPath, dropTheme);
       }
 
-      if (!room.isCritPath || Math.random() < 0.58) {
+      if (!room.isCritPath || Math.random() < bd.critPathLootChance) {
         room.loot.push(...generateRoomLoot(lootTier, dungeonLevel, !room.isCritPath, compDef.hasSkilling, dropTheme));
       }
     }

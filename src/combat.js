@@ -263,7 +263,7 @@ window.Eldervale = window.Eldervale || {};
     const rareChance = Math.min(1, (enemy && enemy.isBoss ? 1.0 : bd.mobRareMatBaseChance) + b.rareDropBonus * bd.mobRareMatPerScale);
     const tableChance = enemy && enemy.isBoss
       ? 1.0
-      : Math.min(0.95, bd.mobLootBaseChance + b.rareDropBonus * 0.2);
+      : Math.min(bd.mobLootMaxChance, bd.mobLootBaseChance + b.rareDropBonus * bd.mobLootPerScale);
 
     const potId = t >= 8 ? 'heal_pot_t8' : t >= 7 ? 'heal_pot_t7' : t >= 6 ? 'heal_pot_4' : t >= 5 ? 'heal_pot_t5' : t >= 4 ? 'heal_pot_3' : t >= 3 ? 'heal_pot_t3' : t >= 2 ? 'heal_pot_2' : 'heal_pot_1';
     const ringTier = t >= 7 ? 3 : t >= 4 ? 2 : 1;
@@ -272,200 +272,181 @@ window.Eldervale = window.Eldervale || {};
 
     let entries = [];
     if (enemy && enemy.isBoss) {
+      const mt = bd.monsterTables.boss;
       entries = [
         {
           rarity: 'common',
-          weight: 32,
+          ...mt.shardsOrRunes,
           icon: '💎',
           label: '4–6× Gem Shards or 4× Law Runes',
           pool: ['gem_shard', 'law_rune'],
-          qtyMin: 4, qtyMax: 6,
         },
         {
           rarity: 'uncommon',
-          weight: 27,
+          ...mt.seeds,
           icon: '🌳',
           label: `2× T${t} Tree Acorn or Herb Seeds`,
           pool: [`seed_tree_t${t}`, `seed_herb_t${t}`],
-          qtyMin: 2, qtyMax: 2,
         },
         {
           rarity: 'rare',
-          weight: 22,
+          ...mt.styleGear,
           icon: style === 'ranged' ? '🏹' : style === 'magic' ? '🪄' : '⚔️',
           label: `T${nextT} ${styleGearName} ${style[0].toUpperCase() + style.slice(1)} Gear (+1 Tier!)`,
           pool: [`${style}_wep_t${nextT}`, `${style}_arm_t${nextT}`],
-          qtyMin: 1, qtyMax: 1,
         },
         {
           rarity: 'very_rare',
-          weight: 14,
+          ...mt.ringsOrNeck,
           icon: '💍',
           label: `T${ringTier} Adventurer or T${t} Special Ring`,
           pool: [...ringPool, `special_ring_t${t}`, `neck_t${t}`],
-          qtyMin: 1, qtyMax: 1,
         },
         {
           rarity: 'very_rare',
-          weight: 5,
+          ...mt.soulHeart,
           icon: '💜',
           label: 'Soul Heart (Respawn Token)',
           pool: ['soul_heart'],
-          qtyMin: 1, qtyMax: 1,
         },
       ];
     } else if (style === 'ranged') {
+      const mt = bd.monsterTables.ranged;
       entries = [
         {
           rarity: 'common',
-          weight: 34,
+          ...mt.arrows,
           icon: '➶',
           label: `12–20× T${t} Arrows`,
           pool: [`arrows_t${t}`],
-          qtyMin: 12, qtyMax: 20,
         },
         {
           rarity: 'common',
-          weight: 24,
+          ...mt.logs,
           icon: '🪵',
           label: `2–3× ${td.wood} Logs`,
           pool: [`log_t${t}`],
-          qtyMin: 2, qtyMax: 3,
         },
         {
           rarity: 'uncommon',
-          weight: 18,
+          ...mt.seeds,
           icon: '🌱',
           label: `T${t} Herb or Crop Seed`,
           pool: [`seed_herb_t${t}`, `seed_crop_t${t}`],
-          qtyMin: 1, qtyMax: 1,
         },
         {
           rarity: 'uncommon',
-          weight: 10,
+          ...mt.fish,
           icon: '🐟',
           label: `Raw ${td.fish}`,
           pool: [`raw_fish_t${t}`],
-          qtyMin: 1, qtyMax: 1,
         },
         {
           rarity: 'rare',
-          weight: 11,
+          ...mt.styleGear,
           icon: '🏹',
           label: `T${t} ${td.wood} Ranged Gear`,
           pool: [`ranged_wep_t${t}`, `ranged_arm_t${t}`, `ranged_head_t${t}`, `ranged_legs_t${t}`, `ranged_off_t${t}`, `ranged_gloves_t${t}`, `ranged_boots_t${t}`, `ranged_cape_t${t}`, `ranged_neck_t${t}`, `ranged_ring_t${t}`],
-          qtyMin: 1, qtyMax: 1,
         },
         {
           rarity: 'very_rare',
-          weight: 3,
+          ...mt.ringOrNext,
           icon: '💍',
           label: `T${ringTier} Adventurer Ring or T${nextT} Bow`,
           pool: [ringPool[0], ringPool[2], `ranged_wep_t${nextT}`],
-          qtyMin: 1, qtyMax: 1,
         },
       ];
     } else if (style === 'magic') {
+      const mt = bd.monsterTables.magic;
       entries = [
         {
           rarity: 'common',
-          weight: 34,
+          ...mt.runes,
           icon: '✨',
           label: `12–20× T${t} Battle Runes`,
           pool: [`runes_t${t}`],
-          qtyMin: 12, qtyMax: 20,
         },
         {
           rarity: 'common',
-          weight: 22,
+          ...mt.gemShards,
           icon: '💎',
           label: '2–3× Gem Shards',
           pool: ['gem_shard'],
-          qtyMin: 2, qtyMax: 3,
         },
         {
           rarity: 'uncommon',
-          weight: 18,
+          ...mt.lawRunes,
           icon: '🌀',
           label: '3× Law Runes',
           pool: ['law_rune'],
-          qtyMin: 3, qtyMax: 3,
         },
         {
           rarity: 'uncommon',
-          weight: 12,
+          ...mt.seeds,
           icon: '🌿',
           label: `T${t} ${td.herb} Seed`,
           pool: [`seed_herb_t${t}`],
-          qtyMin: 1, qtyMax: 1,
         },
         {
           rarity: 'rare',
-          weight: 11,
+          ...mt.styleGear,
           icon: '🪄',
           label: `T${t} ${td.cloth} Magic Gear`,
           pool: [`magic_wep_t${t}`, `magic_arm_t${t}`, `magic_head_t${t}`, `magic_legs_t${t}`, `magic_off_t${t}`, `magic_gloves_t${t}`, `magic_boots_t${t}`, `cape_t${t}`, `neck_t${t}`, `magic_neck_t${t}`, `magic_ring_t${t}`],
-          qtyMin: 1, qtyMax: 1,
         },
         {
           rarity: 'very_rare',
-          weight: 3,
+          ...mt.ringOrNext,
           icon: '💍',
           label: `T${ringTier} Adventurer Ring or T${nextT} Staff`,
           pool: [ringPool[3], ringPool[4], `magic_wep_t${nextT}`],
-          qtyMin: 1, qtyMax: 1,
         },
       ];
     } else {
       // Melee archetype
+      const mt = bd.monsterTables.melee;
       entries = [
         {
           rarity: 'common',
-          weight: 32,
+          ...mt.ore,
           icon: '🪨',
           label: `2–3× ${td.metal} Ore`,
           pool: [`ore_t${t}`],
-          qtyMin: 2, qtyMax: 3,
         },
         {
           rarity: 'common',
-          weight: 24,
+          ...mt.fish,
           icon: '🐟',
           label: `Raw ${td.fish}`,
           pool: [`raw_fish_t${t}`],
-          qtyMin: 1, qtyMax: 1,
         },
         {
           rarity: 'uncommon',
-          weight: 16,
+          ...mt.seeds,
           icon: '🌱',
           label: `T${t} Crop or Tree Seed`,
           pool: [`seed_crop_t${t}`, `seed_tree_t${t}`],
-          qtyMin: 1, qtyMax: 1,
         },
         {
           rarity: 'uncommon',
-          weight: 14,
+          ...mt.potion,
           icon: '🧪',
           label: DH.Data.ITEMS[potId] ? DH.Data.ITEMS[potId].name : 'Healing Potion',
           pool: [potId],
-          qtyMin: 1, qtyMax: 1,
         },
         {
           rarity: 'rare',
-          weight: 11,
+          ...mt.styleGear,
           icon: '⚔️',
           label: `T${t} ${td.metal} Melee Gear`,
           pool: [`melee_wep_t${t}`, `melee_arm_t${t}`, `head_t${t}`, `legs_t${t}`, `shield_t${t}`, `gloves_t${t}`, `boots_t${t}`, `melee_cape_t${t}`, `melee_neck_t${t}`, `melee_ring_t${t}`],
-          qtyMin: 1, qtyMax: 1,
         },
         {
           rarity: 'very_rare',
-          weight: 3,
+          ...mt.ringOrNext,
           icon: '💍',
           label: `T${ringTier} Adventurer Ring or T${nextT} Sword`,
           pool: [ringPool[0], ringPool[1], `melee_wep_t${nextT}`],
-          qtyMin: 1, qtyMax: 1,
         },
       ];
     }

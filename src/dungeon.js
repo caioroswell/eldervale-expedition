@@ -332,7 +332,7 @@ window.Eldervale = window.Eldervale || {};
           return false;
         }
         dRef.unlocked = true;
-        const xp = Math.round(38 + dRef.req * 9);
+        const xp = Math.round(DH.Balance.xp.skillDoorBaseXp + dRef.req * DH.Balance.xp.skillDoorXpPerReq);
         DH.State.addSkillXp(dRef.skill, xp);
         DH.UI.toast(`${dRef.icon} Cleared ${dRef.doorName}! (+${xp} ${dRef.skill} XP)`, 'success');
       }
@@ -567,13 +567,13 @@ window.Eldervale = window.Eldervale || {};
       const fracChance = mult - baseYield;
       let qty = baseYield + (Math.random() < fracChance ? 1 : 0);
 
+      const bd = DH.Balance.drops;
       const bonusRoll = isStrDisc ? b.bonusOreLogChance : (DH.State.getRingBonus('gatherer') / 100);
-      if (Math.random() < bonusRoll + (run.familiar === 'forager' ? 0.2 : 0)) qty += 1;
+      if (Math.random() < bonusRoll + (run.familiar === 'forager' ? bd.foragerFamiliarBonusChance : 0)) qty += 1;
       addBagItem(run, node.itemId, qty);
 
       // PER rare drop bonus: chance to unearth rare dungeon crafting material!
       let rareMsg = '';
-      const bd = DH.Balance.drops;
       if (node.rareMat && Math.random() < bd.nodeRareMatBaseChance + b.rareDropBonus * bd.nodeRareMatPerScale) {
         addBagItem(run, node.rareMat, 1);
         const rm = DH.Data.ITEMS[node.rareMat];
@@ -584,20 +584,20 @@ window.Eldervale = window.Eldervale || {};
       let extraFindMsg = '';
       const nodeTier = (DH.Data.ITEMS[node.itemId] && DH.Data.ITEMS[node.itemId].tier) || 1;
       if (node.discipline === 'mining') {
-        if (node.charges <= 0 || Math.random() < 0.65) {
+        if (node.charges <= 0 || Math.random() < bd.miningGemShardChance) {
           const shards = 1 + Math.floor(nodeTier / 2);
           addBagItem(run, 'gem_shard', shards);
           extraFindMsg += ` + ${shards}× 💎 Gem Shard`;
         }
       } else if (node.discipline === 'foraging') {
-        if (node.charges <= 0 || Math.random() < 0.55) {
-          const seedId = Math.random() < 0.55 ? `seed_herb_t${nodeTier}` : `seed_crop_t${nodeTier}`;
+        if (node.charges <= 0 || Math.random() < bd.foragingSeedChance) {
+          const seedId = Math.random() < bd.foragingHerbSeedRatio ? `seed_herb_t${nodeTier}` : `seed_crop_t${nodeTier}`;
           addBagItem(run, seedId, 1);
           const sIt = DH.Data.ITEMS[seedId];
           extraFindMsg += ` + 1× ${sIt ? sIt.icon + ' ' + sIt.name : seedId}`;
         }
       } else if (node.discipline === 'woodcutting') {
-        if (node.charges <= 0 || Math.random() < 0.40) {
+        if (node.charges <= 0 || Math.random() < bd.woodcuttingSeedChance) {
           const seedId = `seed_tree_t${nodeTier}`;
           addBagItem(run, seedId, 1);
           const sIt = DH.Data.ITEMS[seedId];

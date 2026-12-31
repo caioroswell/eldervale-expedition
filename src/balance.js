@@ -56,6 +56,9 @@ window.Eldervale = window.Eldervale || {};
       deathPenaltyPerDeathPct: 6,
       deathPenaltyMaxPct: 24,
       tokenRatioOfXp: 0.20, // 20% of earned Expedition XP
+      skillDoorBaseXp: 38,
+      skillDoorXpPerReq: 9,
+      fishingNodeXpMult: 0.95,
     },
 
     // ------------------------------------------------------------------------
@@ -212,10 +215,67 @@ window.Eldervale = window.Eldervale || {};
       mobRareMatBaseChance: 0.04,
       mobRareMatPerScale: 0.12,
       mobLootBaseChance: 0.48,
+      mobLootMaxChance: 0.95,
+      mobLootPerScale: 0.2,
       roomRareMatBonusChance: 0.55,
       roomRareMatCritChance: 0.28,
+      roomRareMatPerScale: 0.35,
       nodeRareMatBaseChance: 0.18,
       nodeRareMatPerScale: 0.35,
+
+      // Monster & Boss Drop Table weights and quantities (combat.js)
+      monsterTables: {
+        boss: {
+          shardsOrRunes: { weight: 32, qtyMin: 4, qtyMax: 6 },
+          seeds:         { weight: 27, qtyMin: 2, qtyMax: 2 },
+          styleGear:     { weight: 22, qtyMin: 1, qtyMax: 1 },
+          ringsOrNeck:   { weight: 14, qtyMin: 1, qtyMax: 1 },
+          soulHeart:     { weight: 5,  qtyMin: 1, qtyMax: 1 },
+        },
+        ranged: {
+          arrows:     { weight: 34, qtyMin: 12, qtyMax: 20 },
+          logs:       { weight: 24, qtyMin: 2,  qtyMax: 3 },
+          seeds:      { weight: 18, qtyMin: 1,  qtyMax: 1 },
+          fish:       { weight: 10, qtyMin: 1,  qtyMax: 1 },
+          styleGear:  { weight: 11, qtyMin: 1,  qtyMax: 1 },
+          ringOrNext: { weight: 3,  qtyMin: 1,  qtyMax: 1 },
+        },
+        magic: {
+          runes:      { weight: 34, qtyMin: 12, qtyMax: 20 },
+          gemShards:  { weight: 22, qtyMin: 2,  qtyMax: 3 },
+          lawRunes:   { weight: 18, qtyMin: 3,  qtyMax: 3 },
+          seeds:      { weight: 12, qtyMin: 1,  qtyMax: 1 },
+          styleGear:  { weight: 11, qtyMin: 1,  qtyMax: 1 },
+          ringOrNext: { weight: 3,  qtyMin: 1,  qtyMax: 1 },
+        },
+        melee: {
+          ore:        { weight: 32, qtyMin: 2, qtyMax: 3 },
+          fish:       { weight: 24, qtyMin: 1, qtyMax: 1 },
+          seeds:      { weight: 16, qtyMin: 1, qtyMax: 1 },
+          potion:     { weight: 14, qtyMin: 1, qtyMax: 1 },
+          styleGear:  { weight: 11, qtyMin: 1, qtyMax: 1 },
+          ringOrNext: { weight: 3,  qtyMin: 1, qtyMax: 1 },
+        },
+      },
+
+      // Secondary Gathering Drops & Familiar Bonus (dungeon.js)
+      foragerFamiliarBonusChance: 0.2,
+      miningGemShardChance: 0.65,
+      foragingSeedChance: 0.55,
+      foragingHerbSeedRatio: 0.55,
+      woodcuttingSeedChance: 0.40,
+
+      // Procedural Room Loot & Spawn Chances (generator.js)
+      roomLootFishThreshold: 0.42,
+      roomLootCoreGearThreshold: 0.72,
+      roomLootAuxGearThreshold: 0.90,
+      roomLootNeckChance: 0.10,
+      roomLootAmmoChance: 0.35,
+      puzzleRoomNodeChance: 0.65,
+      roomMonsterChance: 0.78,
+      guardianDoorChance: 0.55,
+      roomNodeChance: 0.68,
+      critPathLootChance: 0.58,
     },
 
     // Helper functions used across modules
