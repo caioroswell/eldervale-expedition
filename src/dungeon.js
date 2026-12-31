@@ -1283,6 +1283,7 @@ window.Eldervale = window.Eldervale || {};
     let totalGold = 0;
     for (const id of candidates) {
       if (id === 'soul_heart') continue;
+      if (DH.State.isTrashItem && DH.State.isTrashItem(id)) continue;
       if (!DH.State.getItemTag || DH.State.getItemTag(id) !== 'sell') continue;
       if (DH.State.isManualSellOnly && DH.State.isManualSellOnly(id)) continue;
       const qty = state.bank[id] || 0;
@@ -1298,6 +1299,32 @@ window.Eldervale = window.Eldervale || {};
       DH.State.save();
     } else {
       DH.UI.toast('No items tagged "Sell" to sell.', 'info');
+    }
+    return { count: totalCount, gold: totalGold };
+  }
+
+  function sellAllTrashFromBank() {
+    const state = DH.State.get();
+    let totalCount = 0;
+    let totalGold = 0;
+    for (const id of Object.keys(state.bank || {})) {
+      if (id === 'soul_heart') continue;
+      if (!DH.State.isTrashItem || !DH.State.isTrashItem(id)) continue;
+      if (DH.State.getItemTag && DH.State.getItemTag(id) === 'keep') continue;
+      if (DH.State.isManualSellOnly && DH.State.isManualSellOnly(id)) continue;
+      const qty = state.bank[id] || 0;
+      if (qty <= 0 || !DH.Data.ITEMS[id]) continue;
+      const unit = getBankSellUnitPrice(id);
+      DH.State.removeBankItem(id, qty);
+      totalCount += qty;
+      totalGold += unit * qty;
+    }
+    if (totalCount > 0) {
+      state.gold += totalGold;
+      DH.UI.toast(`🗑️ Sold ${totalCount} Trash item${totalCount === 1 ? '' : 's'} for ${DH.UI.formatMoneyText(totalGold)}!`, 'gold');
+      DH.State.save();
+    } else {
+      DH.UI.toast('No Trash items to sell.', 'info');
     }
     return { count: totalCount, gold: totalGold };
   }
@@ -2962,6 +2989,7 @@ window.Eldervale = window.Eldervale || {};
     getBankSellUnitPrice,
     sellFromBank,
     sellAllTaggedFromBank,
+    sellAllTrashFromBank,
     sellAllUnlockedInFilter,
     activateAltarBlessing,
     upgradeAltarBlessing,

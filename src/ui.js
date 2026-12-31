@@ -2629,8 +2629,14 @@ window.Eldervale = window.Eldervale || {};
 
     const isSellTaggedEligible = (id) => (
       id !== 'soul_heart' &&
+      !DH.State.isTrashItem(id) &&
       DH.State.getItemTag(id) === 'sell' &&
       !DH.State.isManualSellOnly(id)
+    );
+    const isTrashSellable = (id) => (
+      id !== 'soul_heart' &&
+      DH.State.isTrashItem(id) &&
+      DH.State.getItemTag(id) !== 'keep'
     );
 
     const getVisibleBankIds = () => {
@@ -2645,7 +2651,9 @@ window.Eldervale = window.Eldervale || {};
         ? allIds
         : (filter === 'tagged_sell'
             ? allIds.filter((id) => isSellTaggedEligible(id))
-            : allIds.filter((id) => DH.Data.hasTag(id, filter)));
+            : (filter === 'trash'
+                ? allIds.filter((id) => DH.State.isTrashItem(id))
+                : allIds.filter((id) => DH.Data.hasTag(id, filter))));
       if (filter === 'equipment' && gearStyle !== 'all') {
         ids = ids.filter((id) => DH.Data.hasTag(id, gearStyle));
       }
@@ -2669,15 +2677,21 @@ window.Eldervale = window.Eldervale || {};
 
     const { allIds: allBankIds, ids: bankIds } = getVisibleBankIds();
     const taggedSellIds = allBankIds.filter((id) => isSellTaggedEligible(id));
+    const allTrashIds = allBankIds.filter((id) => DH.State.isTrashItem(id));
+    const sellableTrashIds = allBankIds.filter((id) => isTrashSellable(id));
     const stashFilter = state.ui.stashFilter || 'all';
     const stashGearStyle = state.ui.stashGearStyle || 'all';
     const stashSort = state.ui.stashSort || 'tier';
     const stashSearch = state.ui.stashSearch || '';
     const baseFilterBar = renderTagFilterStrip(allBankIds, stashFilter, 'set-stash-filter', null, 'is-scrollable');
+    const trashPill = (allTrashIds.length > 0 || stashFilter === 'trash')
+      ? `<button class="filter-pill filter-pill-trash ${stashFilter === 'trash' ? 'active' : ''}" data-action="set-stash-filter" data-filter="trash">🗑️ Trash (${allTrashIds.length})</button>`
+      : '';
     const taggedSellPill = `<button class="filter-pill filter-pill-sell ${stashFilter === 'tagged_sell' ? 'active' : ''}" data-action="set-stash-filter" data-filter="tagged_sell">🪙 Tagged: Sell (${taggedSellIds.length})</button>`;
+    const extraPills = `${trashPill}${taggedSellPill}`;
     const stashFilterBar = baseFilterBar
-      ? baseFilterBar.replace('</div>', `${taggedSellPill}</div>`)
-      : `<div class="filter-strip is-scrollable">${taggedSellPill}</div>`;
+      ? baseFilterBar.replace('</div>', `${extraPills}</div>`)
+      : `<div class="filter-strip is-scrollable">${extraPills}</div>`;
     const gearSubFilterBar = stashFilter === 'equipment'
       ? `<div class="stash-subfilter-strip">${[
           { id: 'all', label: 'All Gear', icon: '📦' },
@@ -2708,6 +2722,7 @@ window.Eldervale = window.Eldervale || {};
     const selTag = selId ? DH.State.getItemTag(selId) : null;
     const selKeep = selTag === 'keep';
     const selManualOnly = selId ? DH.State.isManualSellOnly(selId) : false;
+    const selTrash = selId ? DH.State.isTrashItem(selId) : false;
     const selSellUnit = selId && DH.Dungeon.getBankSellUnitPrice ? DH.Dungeon.getBankSellUnitPrice(selId) : 0;
 
     let infoCardHtml = `
@@ -2764,9 +2779,9 @@ window.Eldervale = window.Eldervale || {};
             <button class="stash-tag-btn is-sell ${selTag === 'sell' ? 'active' : ''}" data-action="stash-set-tag" data-id="${selId}" data-tag="sell">🪙 Sell</button>
           </div>`;
 
-      const tagStatusBadge = selKeep
+      const tagStatusBadge = `${selTrash ? ' <span class="badge badge-trash-tag">🗑️ Trash</span>' : ''}${selKeep
         ? ' <span class="badge">🔒 Keep</span>'
-        : (selTag === 'sell' ? ' <span class="badge badge-sell-tag">🪙 Sell</span>' : '');
+        : (selTag === 'sell' ? ' <span class="badge badge-sell-tag">🪙 Sell</span>' : '')}`;
 
       const compareGridHtml = renderItemCompareGrid(selId, eqNow, state.toolbelt);
       const tagBadge = selItem.toolType
@@ -2801,11 +2816,14 @@ window.Eldervale = window.Eldervale || {};
           const mw = DH.Data.isMasterworkId(id);
           const isSel = id === selId;
           const tag = DH.State.getItemTag(id);
+          const isTrash = DH.State.isTrashItem(id);
           const isUpg = isGearUpgrade(id, eqNow, state.toolbelt);
           const topBadge = mw ? '★' : (it.tier ? `T${it.tier}` : '');
           const tagCorner = tag === 'keep'
             ? `<span class="stash-tile-lock" title="Tagged Keep">🔒</span>`
-            : (tag === 'sell' ? `<span class="stash-tile-sell" title="Tagged Sell">🪙</span>` : '');
+            : (tag === 'sell'
+                ? `<span class="stash-tile-sell" title="Tagged Sell">🪙</span>`
+                : (isTrash ? `<span class="stash-tile-trash" title="Trash">🗑️</span>` : ''));
           return `
             <button class="stash-tile ${isSel ? 'selected' : ''} ${mw ? 'is-mw' : ''}" data-action="select-stash-item" data-id="${id}" title="${esc(it.name)} (×${qty})">
               ${tagCorner}
@@ -2823,7 +2841,10 @@ window.Eldervale = window.Eldervale || {};
         <div class="card">
           <div class="card-header">
             <div class="card-title">📦 Strongbox Vault (${bankIds.length}/${allBankIds.length})</div>
-            <button type="button" class="btn btn-xs btn-danger" data-action="stash-sell-tagged-prompt" ${taggedSellIds.length <= 0 ? 'disabled' : ''}>🪙 Sell Tagged (${taggedSellIds.length})</button>
+            <div class="stash-header-actions">
+              ${sellableTrashIds.length > 0 ? `<button type="button" class="btn btn-xs btn-trash" data-action="stash-sell-trash-prompt">🗑️ Sell Trash (${sellableTrashIds.length})</button>` : ''}
+              <button type="button" class="btn btn-xs btn-danger" data-action="stash-sell-tagged-prompt" ${taggedSellIds.length <= 0 ? 'disabled' : ''}>🪙 Sell Tagged (${taggedSellIds.length})</button>
+            </div>
           </div>
           ${stashFilterBar}
           ${gearSubFilterBar}
@@ -3491,7 +3512,8 @@ window.Eldervale = window.Eldervale || {};
     }).join('');
 
     const allSellIds = Object.keys(state.bank).filter((id) => state.bank[id] > 0 && DH.Data.ITEMS[id]);
-    const merchantTaggedSellIds = allSellIds.filter((id) => id !== 'soul_heart' && DH.State.getItemTag(id) === 'sell' && !DH.State.isManualSellOnly(id));
+    const merchantTaggedSellIds = allSellIds.filter((id) => id !== 'soul_heart' && !DH.State.isTrashItem(id) && DH.State.getItemTag(id) === 'sell' && !DH.State.isManualSellOnly(id));
+    const merchantTrashIds = allSellIds.filter((id) => id !== 'soul_heart' && DH.State.isTrashItem(id) && DH.State.getItemTag(id) !== 'keep');
     const sellFilter = state.ui.sellFilter || 'all';
     const sellIds = sellFilter === 'all' ? allSellIds : allSellIds.filter((id) => DH.Data.hasTag(id, sellFilter));
     const sellFilterBar = renderTagFilterStrip(allSellIds, sellFilter, 'set-sell-filter');
@@ -3508,9 +3530,10 @@ window.Eldervale = window.Eldervale || {};
       const sTag = DH.State.getItemTag(selSellId);
       const sKeep = sTag === 'keep';
       const sManual = DH.State.isManualSellOnly(selSellId);
-      const sBadge = sKeep
+      const sTrash = DH.State.isTrashItem(selSellId);
+      const sBadge = `${sTrash ? ' <span class="badge badge-trash-tag">🗑️ Trash</span>' : ''}${sKeep
         ? ' <span class="badge">🔒 Keep</span>'
-        : (sTag === 'sell' ? ' <span class="badge badge-sell-tag">🪙 Sell</span>' : '');
+        : (sTag === 'sell' ? ' <span class="badge badge-sell-tag">🪙 Sell</span>' : '')}`;
       sellInspectHtml = `
         <div class="inline-inspect-bar">
           <div class="stash-info-top" style="margin-bottom:6px">
@@ -3536,10 +3559,13 @@ window.Eldervale = window.Eldervale || {};
           const mw = DH.Data.isMasterworkId(id);
           const isSel = id === selSellId;
           const tag = DH.State.getItemTag(id);
+          const isTrash = DH.State.isTrashItem(id);
           const topBadge = mw ? '★' : (it.tier ? `T${it.tier}` : '');
           const tagCorner = tag === 'keep'
             ? `<span class="stash-tile-lock" title="Tagged Keep">🔒</span>`
-            : (tag === 'sell' ? `<span class="stash-tile-sell" title="Tagged Sell">🪙</span>` : '');
+            : (tag === 'sell'
+                ? `<span class="stash-tile-sell" title="Tagged Sell">🪙</span>`
+                : (isTrash ? `<span class="stash-tile-trash" title="Trash">🗑️</span>` : ''));
           return `
             <button class="stash-tile ${isSel ? 'selected' : ''} ${mw ? 'is-mw' : ''}" data-action="select-sell-item" data-id="${id}" title="${esc(it.name)} (×${qty})">
               ${tagCorner}
@@ -3567,7 +3593,10 @@ window.Eldervale = window.Eldervale || {};
           <div class="card">
             <div class="card-header">
               <div class="card-title">💰 Sell Items from Strongbox (${sellIds.length}/${allSellIds.length})</div>
-              <button type="button" class="btn btn-xs btn-danger" data-action="stash-sell-tagged-prompt" ${merchantTaggedSellIds.length <= 0 ? 'disabled' : ''}>🪙 Sell Tagged (${merchantTaggedSellIds.length})</button>
+              <div class="stash-header-actions">
+                ${merchantTrashIds.length > 0 ? `<button type="button" class="btn btn-xs btn-trash" data-action="stash-sell-trash-prompt">🗑️ Sell Trash (${merchantTrashIds.length})</button>` : ''}
+                <button type="button" class="btn btn-xs btn-danger" data-action="stash-sell-tagged-prompt" ${merchantTaggedSellIds.length <= 0 ? 'disabled' : ''}>🪙 Sell Tagged (${merchantTaggedSellIds.length})</button>
+              </div>
             </div>
             ${sellInspectHtml}
             ${sellFilterBar}
@@ -6438,6 +6467,7 @@ window.Eldervale = window.Eldervale || {};
           state.bank[id] > 0 &&
           DH.Data.ITEMS[id] &&
           id !== 'soul_heart' &&
+          !DH.State.isTrashItem(id) &&
           DH.State.getItemTag(id) === 'sell' &&
           !DH.State.isManualSellOnly(id)
         ));
@@ -6452,7 +6482,7 @@ window.Eldervale = window.Eldervale || {};
           <div class="card-sub" style="margin-bottom:10px">
             Sell all <strong>${totalQty}</strong> item${totalQty === 1 ? '' : 's'} tagged 'Sell' (${tagged.length} stack${tagged.length === 1 ? '' : 's'}) for <strong>${formatMoneyText(totalGold)}</strong>?
           </div>
-          <div class="card-sub" style="margin-bottom:12px">🔒 Keep items, untagged items, Soul Hearts, and all Crafting/Gardening resources are untouched.</div>
+          <div class="card-sub" style="margin-bottom:12px">🔒 Keep items, untagged items, Trash items, Soul Hearts, and all Crafting/Gardening resources are untouched.</div>
           <div style="display:flex;gap:8px">
             <button class="btn btn-danger" style="flex:1" data-action="stash-sell-tagged-confirm">Confirm Sell</button>
             <button class="btn" style="flex:1" data-action="close-sheet">Cancel</button>
@@ -6466,6 +6496,39 @@ window.Eldervale = window.Eldervale || {};
         delete state.ui._pendingSellIds;
         closeSheet();
         DH.Dungeon.sellAllTaggedFromBank(ids);
+        render();
+        break;
+      }
+      case 'stash-sell-trash-prompt': {
+        const trashIds = Object.keys(state.bank).filter((id) => (
+          state.bank[id] > 0 &&
+          DH.Data.ITEMS[id] &&
+          id !== 'soul_heart' &&
+          DH.State.isTrashItem(id) &&
+          DH.State.getItemTag(id) !== 'keep' &&
+          !DH.State.isManualSellOnly(id)
+        ));
+        const totalQty = trashIds.reduce((sum, id) => sum + (state.bank[id] || 0), 0);
+        const totalGold = trashIds.reduce((sum, id) => sum + DH.Dungeon.getBankSellUnitPrice(id) * (state.bank[id] || 0), 0);
+        if (trashIds.length === 0) {
+          toast('No Trash items to sell.', 'info');
+          break;
+        }
+        openSheet('Sell All Trash?', `
+          <div class="card-sub" style="margin-bottom:10px">
+            Are you sure you want to sell all <strong>${totalQty}</strong> Trash item${totalQty === 1 ? '' : 's'} for <strong>${formatMoneyText(totalGold)}</strong>? This cannot be reversed.
+          </div>
+          <div class="card-sub" style="margin-bottom:12px">🔒 Trash items tagged Keep and all non-Trash items are untouched.</div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-danger" style="flex:1" data-action="stash-sell-trash-confirm">Sell Trash</button>
+            <button class="btn" style="flex:1" data-action="close-sheet">Cancel</button>
+          </div>
+        `);
+        break;
+      }
+      case 'stash-sell-trash-confirm': {
+        closeSheet();
+        DH.Dungeon.sellAllTrashFromBank();
         render();
         break;
       }

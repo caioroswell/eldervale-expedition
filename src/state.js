@@ -929,8 +929,17 @@ window.Eldervale = window.Eldervale || {};
     return MAX_LOADOUT_PRESETS;
   }
 
+  function isTrashItem(itemId) {
+    if (!itemId) return false;
+    const baseId = DH.Data.baseItemId ? DH.Data.baseItemId(itemId) : itemId;
+    const item = DH.Data.getItem ? DH.Data.getItem(baseId) : DH.Data.ITEMS[baseId];
+    if (!item) return false;
+    return item.category === 'trash' || item.type === 'trash';
+  }
+
   function isManualSellOnly(itemId) {
     if (!itemId) return false;
+    if (isTrashItem(itemId)) return false;
     const baseId = DH.Data.baseItemId ? DH.Data.baseItemId(itemId) : itemId;
     const item = DH.Data.getItem ? DH.Data.getItem(baseId) : DH.Data.ITEMS[baseId];
     if (!item) return false;
@@ -1802,6 +1811,7 @@ window.Eldervale = window.Eldervale || {};
     getMaxPackStack,
     getPackStackLimit,
     getMaxLoadoutPresets,
+    isTrashItem,
     isManualSellOnly,
     getItemTag,
     setItemTag,

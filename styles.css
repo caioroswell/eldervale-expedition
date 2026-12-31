@@ -8044,6 +8044,42 @@ body[data-mode="day"] .badge-sell-tag {
   color: #8A2018;
 }
 
+.stash-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.badge-trash-tag {
+  border-color: rgba(148, 163, 184, 0.45);
+  background: rgba(100, 116, 139, 0.22);
+  color: #CBD5E1;
+}
+
+.stash-tile-trash {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  font-size: 8.5px;
+  line-height: 1;
+  pointer-events: none;
+  opacity: 0.85;
+}
+
+.btn-trash {
+  border-color: rgba(200, 155, 84, 0.45);
+  background: rgba(100, 116, 139, 0.24);
+  color: var(--text);
+}
+
+body[data-mode="day"] .badge-trash-tag {
+  border-color: rgba(100, 116, 139, 0.45);
+  background: rgba(100, 116, 139, 0.16);
+  color: #334155;
+}
+
+
 
 
 
