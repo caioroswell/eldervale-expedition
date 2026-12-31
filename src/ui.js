@@ -4265,11 +4265,21 @@ window.Eldervale = window.Eldervale || {};
     const enemyXp = Math.round(m.combatXp || 0);
     const enemyCoins = Math.round(m.coins || 0);
 
+    const mechMaxWin = (DH.Balance && DH.Balance.combat && DH.Balance.combat.bossMechWindowSec) || 6.0;
+    const mechPct = m.isBoss && m.mechanicActive
+      ? Math.max(0, Math.min(100, (m.mechanicWindow / Math.max(0.1, mechMaxWin)) * 100))
+      : 0;
     const mechAlert = m.isBoss && m.mechanicActive
-      ? `<div class="boss-mechanic-alert">
-           <div class="boss-mech-title">🚨 ${esc(m.mechanicName)} (<span id="live-mech-win">${m.mechanicWindow.toFixed(1)}</span>s!)</div>
+      ? `<div class="boss-mechanic-alert is-overlay" role="alertdialog" aria-label="${esc(m.mechanicName)}">
+           <div class="boss-mech-head">
+             <span class="boss-mech-title">🚨 ${esc(m.mechanicName)}</span>
+             <span class="boss-mech-timer"><span id="live-mech-win">${m.mechanicWindow.toFixed(1)}</span>s</span>
+           </div>
            <div class="boss-mech-desc">${esc(m.mechanicPrompt)}</div>
-           <button class="btn btn-gold btn-block" data-action="counter-boss">${esc(m.mechanicAction)}</button>
+           <div class="bar-track boss-mech-track">
+             <div id="live-mech-fill" class="bar-fill bar-boss" style="width:${mechPct.toFixed(1)}%"></div>
+           </div>
+           <button type="button" class="btn btn-gold boss-mech-btn" data-action="counter-boss">${esc(m.mechanicAction)}</button>
          </div>`
       : '';
 
@@ -4278,7 +4288,7 @@ window.Eldervale = window.Eldervale || {};
       : `Enemy ${defeatedCount + 1} of ${totalCount}`;
 
     const singleCard = `
-      <div class="melvor-enemy-box ${m.isBoss ? 'is-boss' : ''}" data-action="target-enemy" data-uid="${m.uid}">
+      <div class="melvor-enemy-box ${m.isBoss ? 'is-boss' : ''} ${m.isBoss && m.mechanicActive ? 'has-mech-alert' : ''}" data-action="target-enemy" data-uid="${m.uid}">
         <div class="monster-box-main">
           <div class="monster-box-info">
             <div class="monster-box-head">
@@ -5794,6 +5804,11 @@ window.Eldervale = window.Eldervale || {};
           if (m.isBoss && m.mechanicActive) {
             const mw = document.getElementById('live-mech-win');
             if (mw) mw.textContent = m.mechanicWindow.toFixed(1);
+            const mf = document.getElementById('live-mech-fill');
+            if (mf) {
+              const mechMax = (DH.Balance && DH.Balance.combat && DH.Balance.combat.bossMechWindowSec) || 6.0;
+              mf.style.width = `${Math.max(0, Math.min(100, (m.mechanicWindow / Math.max(0.1, mechMax)) * 100)).toFixed(1)}%`;
+            }
           }
         }
       }
