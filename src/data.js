@@ -560,7 +560,7 @@ window.Eldervale = window.Eldervale || {};
     const meleeLateAtk = Math.floor(lateStatBonus / 2);
 
     const melee2hMult = 1.90 + Math.max(0, t.tier - 2) * 0.14;
-    const melee1hMult = 1.32 + Math.max(0, t.tier - 2) * 0.12;
+    const melee1hMult = 1.44 + Math.max(0, t.tier - 2) * 0.12;
 
     // 1. WEAPONS (2H Burst & 1H Fast/Offhand-Compatible across Melee, Ranged & Magic)
     regItem({
@@ -634,7 +634,7 @@ window.Eldervale = window.Eldervale || {};
       speedMult: 0.94,
       tier: t.tier,
       req: t.req,
-      power: Math.round(atkPower * 0.90),
+      power: Math.round(atkPower * 1.08),
       armour: 0,
       statBonus: { atk: mainStat, per: secStat },
       bindable: true,
@@ -676,7 +676,7 @@ window.Eldervale = window.Eldervale || {};
       runeSaveBonus: Number(((runeSavePct * 0.6) / 100).toFixed(2)),
       tier: t.tier,
       req: t.req,
-      power: Math.round(atkPower * 0.88),
+      power: Math.round(atkPower * 1.00),
       armour: 0,
       statBonus: { atk: mainStat, int: secStat },
       bindable: true,
@@ -1853,7 +1853,7 @@ window.Eldervale = window.Eldervale || {};
   });
 
   DH.Data = {
-    APP_VERSION: 'v0.7.17',
+    APP_VERSION: 'v0.7.18',
     XP_TABLE,
     levelForXp,
     xpForLevel,
