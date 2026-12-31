@@ -2196,7 +2196,7 @@ window.Eldervale = window.Eldervale || {};
           <div class="stash-info-ic">${itemIcon(out.id)}</div>
           <div style="min-width:0;flex:1">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-              <div class="item-title" style="min-width:0">${isMw ? '★ ' : ''}${batchQty > 1 ? `${batchQty}× ` : ''}${out.name} <span class="badge">${tagBadge}</span></div>
+              <div class="item-title" style="min-width:0">${batchQty > 1 ? `${batchQty}× ` : ''}${out.name} <span class="badge">${tagBadge}</span></div>
               <span class="chip" style="flex-shrink:0">×${inStash}</span>
             </div>
             <div class="item-meta"><span class="${reqBadgeCls}">Art Lv.${recipe.req}</span> • +${recipe.xp} XP • ⏱ ${finalTime.toFixed(1)}s${reqPart}</div>
