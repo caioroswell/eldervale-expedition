@@ -887,7 +887,7 @@ window.Eldervale = window.Eldervale || {};
     return true;
   }
 
-  const TELEPORT_MAX_CHARGES = 10;
+  const TELEPORT_MAX_CHARGES = DH.Balance.economy.teleportMaxCharges;
 
   function getMaxTeleportCharges() {
     return TELEPORT_MAX_CHARGES;
@@ -906,8 +906,8 @@ window.Eldervale = window.Eldervale || {};
   }
 
   // --- Floors, Prestige & Ring ---
-  const PACK_STACK_LIMIT = 25;
-  const MAX_LOADOUT_PRESETS = 6;
+  const PACK_STACK_LIMIT = DH.Balance.economy.packStackLimit;
+  const MAX_LOADOUT_PRESETS = DH.Balance.economy.maxLoadoutPresets;
 
   function getMaxPackSlots() {
     const r = state.rewards || {};
@@ -1056,7 +1056,7 @@ window.Eldervale = window.Eldervale || {};
     if (!def) return 0;
     const tier = getBlessingTier(id);
     if (tier >= (def.maxTier || 5)) return 0;
-    return Math.round(def.cost * Math.pow(3.0, tier));
+    return Math.round(def.cost * Math.pow(DH.Balance.economy.blessingUpgradeGrowth, tier));
   }
 
   function getBlessingBonus(id, ignoreActive = false) {

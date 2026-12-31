@@ -15,7 +15,8 @@ window.Eldervale = window.Eldervale || {};
   ];
 
   function create(type, dungeonLevel) {
-    const xpReward = Math.round(70 + dungeonLevel * 22);
+    const bp = DH.Balance.puzzles;
+    const xpReward = Math.round(bp.baseXp + dungeonLevel * bp.xpPerDungeonLv);
 
     switch (type) {
       case 'sliding_tiles': {
@@ -138,7 +139,7 @@ window.Eldervale = window.Eldervale || {};
   function applyTrapDamage(run, basePct, label) {
     const trapRed = DH.State.getStatBonuses().trapReduction;
     const raw = Math.max(8, Math.round(run.maxHp * basePct));
-    const dmg = Math.max(2, Math.round(raw * (1 - trapRed)));
+    const dmg = Math.max(DH.Balance.puzzles.trapMinDmg, Math.round(raw * (1 - trapRed)));
     run.hp = Math.max(1, run.hp - dmg);
     DH.UI.toast(`💥 ${label} Took ${dmg} trap dmg (CON mitigated ${Math.round(trapRed * 100)}%)!`, 'danger');
   }
@@ -156,7 +157,7 @@ window.Eldervale = window.Eldervale || {};
     state.records.puzzlesSolved += 1;
     if (state.run) state.run.puzzlesSolved += 1;
     DH.State.addSkillXp(p.skill || 'gathering', p.xpReward);
-    DH.State.addSkillXp('dungeoneering', Math.round(p.xpReward * 0.4));
+    DH.State.addSkillXp('dungeoneering', Math.round(p.xpReward * DH.Balance.puzzles.dungeonXpRatio));
     DH.UI.toast(`✨ Puzzle Solved: ${p.title}! Doors unlocked (+${p.xpReward} ${p.skill} XP)`, 'success');
     DH.State.save();
   }

@@ -24,6 +24,10 @@ window.Eldervale = window.Eldervale || {};
       abandonGoldRetention: 0.60,
       ringUpgradeBaseCost: 400,
       ringUpgradeGrowth: 1.95,
+      blessingUpgradeGrowth: 3.0,
+      teleportMaxCharges: 10,
+      packStackLimit: 25,
+      maxLoadoutPresets: 6,
     },
 
     // ------------------------------------------------------------------------
@@ -288,6 +292,16 @@ window.Eldervale = window.Eldervale || {};
       guardianDoorChance: 0.55,
       roomNodeChance: 0.68,
       critPathLootChance: 0.58,
+    },
+
+    // ------------------------------------------------------------------------
+    // 7. PUZZLES (puzzles.js)
+    // ------------------------------------------------------------------------
+    puzzles: {
+      baseXp: 70,
+      xpPerDungeonLv: 22,
+      dungeonXpRatio: 0.4,
+      trapMinDmg: 2,
     },
 
     // Helper functions used across modules
