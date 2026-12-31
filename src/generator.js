@@ -84,7 +84,6 @@ window.Eldervale = window.Eldervale || {};
       rareMat: theme ? theme.rareMat : 'frost_shard',
       attackCd: isBoss ? bc.bossAttackIntervalSec : bc.mobAttackIntervalSec + Math.random() * 0.5,
       stunTimer: 0,
-      weakenTimer: 0,
       mechanicName: template.mechanicName || null,
       mechanicPrompt: template.mechanicPrompt || null,
       mechanicAction: template.mechanicAction || null,

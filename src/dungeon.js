@@ -569,7 +569,7 @@ window.Eldervale = window.Eldervale || {};
 
       const bd = DH.Balance.drops;
       const bonusRoll = isStrDisc ? b.bonusOreLogChance : (DH.State.getRingBonus('gatherer') / 100);
-      if (Math.random() < bonusRoll + (run.familiar === 'forager' ? bd.foragerFamiliarBonusChance : 0)) qty += 1;
+      if (Math.random() < bonusRoll) qty += 1;
       addBagItem(run, node.itemId, qty);
 
       // PER rare drop bonus: chance to unearth rare dungeon crafting material!
@@ -657,7 +657,7 @@ window.Eldervale = window.Eldervale || {};
       return false;
     }
     if (!removeBagItem(run, itemId, 1)) return false;
-    run.mealCdTotal = 3000;
+    run.mealCdTotal = DH.Balance.combat.mealCooldownMs;
     run.mealCdUntil = now + run.mealCdTotal;
 
     const b = DH.State.getStatBonuses();
@@ -727,7 +727,7 @@ window.Eldervale = window.Eldervale || {};
       run.healCdUntil = now + run.healCdTotal;
     }
     if (isManaPot) {
-      run.manaCdTotal = 3000;
+      run.manaCdTotal = DH.Balance.combat.manaPotCooldownMs;
       run.manaCdUntil = now + run.manaCdTotal;
     }
 
@@ -1984,8 +1984,8 @@ window.Eldervale = window.Eldervale || {};
     DH.State.addBankItem(seed.yieldId, qty);
     DH.State.addSkillXp('gathering', seed.xp || 35);
 
-    // Seed recovery chance on harvest: 20% base + 5% per Scarecrow tier (up to 35% at T3)
-    const seedReturnChance = 0.20 + (scDef.seedReturnBonus || 0);
+    // Seed recovery chance on harvest: baseSeedRecoveryChance (20%) + 5% per Scarecrow tier (up to 35% at T3)
+    const seedReturnChance = DH.Balance.economy.baseSeedRecoveryChance + (scDef.seedReturnBonus || 0);
     const savedSeed = Math.random() < seedReturnChance;
     if (savedSeed) {
       DH.State.addBankItem(plot.seedId, 1);

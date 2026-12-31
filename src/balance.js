@@ -28,6 +28,7 @@ window.Eldervale = window.Eldervale || {};
       teleportMaxCharges: 10,
       packStackLimit: 25,
       maxLoadoutPresets: 6,
+      baseSeedRecoveryChance: 0.20,
     },
 
     // ------------------------------------------------------------------------
@@ -49,9 +50,7 @@ window.Eldervale = window.Eldervale || {};
       utilityRingXpMult: 1.05,
       cookXpMult: 0.72,
       mealCookXpMult: 1.15,
-      alchemyBaseXp: 36,
       alchemyXpMult: 0.85,
-      alchemyReqMult: 1.0, // Scales with tierXpGrowth by herbTier
 
       // Expedition Floor XP: smooth progression across F1..F60 without F7 stall
       floorBaseMinXp: 240,
@@ -157,6 +156,13 @@ window.Eldervale = window.Eldervale || {};
       twoHandedDmgMult: 1.14,     // +14% power multiplier for 2H weapons so 2H holds ~10–15% sustained DPS lead over 1H + Off-hand
       noAmmoFallbackMult: 0.55,   // Weak basic shot / cantrip when out of Arrows or Runes
       autoEatCooldownSec: 3.0,    // Shared cooldown (seconds) for Healing Potions & Auto-Heal triggers
+      mealCooldownMs: 3000,       // Cooldown (ms) for Camp Kitchen meals / food buffs
+      manaPotCooldownMs: 3000,    // Cooldown (ms) for Mana Potions
+      familiars: {
+        bloodragerPowerMult: 1.14,
+        titanArmourMult: 1.18,
+        titanHpMult: 1.12,
+      },
 
       // Monster scaling (Regular: DLv - 2 .. DLv + 1 | Boss: DLv + 2 .. DLv + 4)
       mobHpBase: 840,
@@ -280,8 +286,7 @@ window.Eldervale = window.Eldervale || {};
         },
       },
 
-      // Secondary Gathering Drops & Familiar Bonus (dungeon.js)
-      foragerFamiliarBonusChance: 0.2,
+      // Secondary Gathering Drops (dungeon.js)
       miningGemShardChance: 0.65,
       foragingSeedChance: 0.55,
       foragingHerbSeedRatio: 0.55,

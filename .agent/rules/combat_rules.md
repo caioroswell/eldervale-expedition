@@ -59,7 +59,7 @@
   - `armour = (6 + round(CON * 1.45) + 1.15 * CombatLv + sum(gear.armour)) * cloak(1.12) * combatPot(1.15) * titan(1.18) * stanceArm`
   - `dmgReduction = Math.min(0.72, (armour / (armour + 360)) * 0.58 + getRingBonus('tank') / 100 + stanceDrBonus + ringEffects.drBonus)`
   - `dodgeChance = Math.min(0.65, DR(PER, 0.42, 52) + stanceDodgeBonus)`
-  - Enemy hit: `Math.max(1, Math.round((0.40 + rand(0..0.65)) * foe.maxHit * tri * (weakenTimer > 0 ? 0.85 : 1.0) * (1 - dmgReduction)))` (UI preview unified at `0.85`, `ui.js:4247`).
+  - Enemy hit: `Math.max(1, Math.round((0.40 + rand(0..0.65)) * foe.maxHit * tri * (1 - dmgReduction)))`.
 - **HP, Mana & Regen (`combat.js:75-76, 771-787`):**
   - `maxHp = Math.round((100 + CON * 10 + (ringActiveClass === 'tank' ? ringTiers.tank * 20 : 0) + sum(gear.hpBonus)) * wardHP * cloak(1.12) * titan(1.12))`
   - `maxMana = 20 + INT * 5`; passive regen `0.25 MP/s * (1 + ward.manaRegenPct)`; Home Room `25% HP/s` & `35% MP/s`.
@@ -69,15 +69,15 @@
   - Bonus dmg: `8 + (T - 1) * 2`% (`+8%` T1 → `+22%` T8). T5–T8 also add `+(T-4)*2` `PER`/`INT`.
   - Salvage rate: `Math.min(0.92, 0.84 + (T - 1) * 0.01)` (`84%` T1 → `91%` T8).
   - Consumption roll/swing: `(1 - salvageRate) * (1 - (style === 'magic' ? wep.runeSaveBonus : 0))`. At `0` ammo → `0.55×` power fallback.
-- **Potions & Meals (`dungeon.js:631-770`):**
+- **Potions & Meals (`dungeon.js:631-770`, `balance.js:158-160`):**
   - Healing (`effect: 'heal'`): `round(healFlat * (1 + foodHealBonus) * (1 + getRingBonus('medic') / 100))`, shared `autoEatCooldownSec` (`3.0s`) CD.
   - Rejuv (`effect: 'rejuv'`): `healPct%` HP & `manaPct%` MP (flat %, no CON/Medic mult), shared `autoEatCooldownSec` (`3.0s`) CD.
-  - Mana (`effect: 'mana'`): `round(manaFlat * (1 + foodHealBonus * 0.5))`, `3.0s` CD.
+  - Mana (`effect: 'mana'`): `round(manaFlat * (1 + foodHealBonus * 0.5))`, `manaPotCooldownMs` (`3000ms`) CD.
   - Buff potions (`combat`, `skill_boost`, `artisan_boost`): duration × `(1 + potionDurationBonus)`.
-  - Food/Meals (`category: 'food'`): **Stat buff only** (`+stat` all stats + `conExtra`, duration × `1 + potionDurationBonus`), `3.0s` CD, **zero HP heal**.
+  - Food/Meals (`category: 'food'`): **Stat buff only** (`+stat` all stats + `conExtra`, duration × `1 + potionDurationBonus`), `mealCooldownMs` (`3000ms`) CD, **zero HP heal**.
 - **Auto-Heal (`combat.js:703-726`):** Triggers when `hp / maxHp < autoEatThreshold` (default `0.35`, `0` = off); respects `run.healCdUntil` and shared `autoEatCooldownSec` (`3.0s`); picks best `heal`/`rejuv` potion by `healFlat || healPct * 8`.
 - **Eldervale Relic Passive (`state.js:1082-1088`):** Active class `100%`, inactive classes `35%` (`Math.round(tier * bonusPerTier * mult)`). Tank `+20 HP/tier` applies only while `ringActiveClass === 'tank'`; Sniper crit (`+1.6%/tier` active) applies only to Ranged and respects the `0.85` crit cap.
-- **Summoning Familiars (`C6`, `150c` run coins, `dungeon.js:3103-3117`, `combat.js:122-126`):**
+- **Summoning Familiars (`C6`, `150c` run coins, `balance.js:161-165`, `combat.js:123-128`):**
   - `bloodrager` (Ember Wolf): `1.14×` power.
   - `titan` (Stone Golem): `1.18×` armour, `1.12×` maxHp.
 
@@ -102,5 +102,4 @@
 | Rift Abyss | Malakor the Warlord | Melee | Warlord's Arsenal | `both` |
 
 ## 6. Risks & TODOs
-- `RISK:` **Hardcoded Outside `balance.js`:** Power Strike (`15 MP`, `2.5s CD`, `1.85×`, `+12% crit` at `combat.js:890-912`), death penalty (`6%/24%` at `combat.js:603`), `3000ms` meal/mana potion CDs (`dungeon.js:658, 728`), and `bloodrager`/`titan` multipliers (`combat.js:122-126`).
-- `TODO:` Wire or remove unused `foe.weakenTimer` (`0.85` in both `combat.js:856` and `ui.js:4247`) and unreachable `forager` familiar (`dungeon.js:569`).
+- *(All Batch C combat constant and dead-hook items resolved in `src/balance.js` and `src/combat.js`.)*

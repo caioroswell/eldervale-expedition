@@ -1618,7 +1618,7 @@ window.Eldervale = window.Eldervale || {};
                 <span class="farm-station-ic is-purple" aria-hidden="true">${SVG.shield}</span>
                 <div class="farm-station-meta">
                   <div class="farm-station-name">Scarecrow ${renderTierPips(scDef.tier, 3)}</div>
-                  <div class="farm-plot-sub">${scDef.yieldBonus > 0 ? `+${Math.round(scDef.yieldBonus * 100)}% yield • ${Math.round((0.20 + (scDef.seedReturnBonus || 0)) * 100)}% seed save` : '20% base seed save'}</div>
+                  <div class="farm-plot-sub">${scDef.yieldBonus > 0 ? `+${Math.round(scDef.yieldBonus * 100)}% yield • ${Math.round((DH.Balance.economy.baseSeedRecoveryChance + (scDef.seedReturnBonus || 0)) * 100)}% seed save` : `${Math.round(DH.Balance.economy.baseSeedRecoveryChance * 100)}% base seed save`}</div>
                 </div>
               </div>
               ${nextSc
@@ -4243,9 +4243,8 @@ window.Eldervale = window.Eldervale || {};
     const statusTags = [];
     if (m.stunTimer > 0) statusTags.push(`💫 Stunned`);
     if (m.vulnerableTimer > 0) statusTags.push(`🎯 +40% Vuln`);
-    if (m.weakenTimer > 0) statusTags.push(`🛡️ Weakened`);
 
-    const enemyRawMaxHit = Math.max(1, Math.round((m.maxHit || 12) * (m.weakenTimer > 0 ? 0.85 : 1)));
+    const enemyRawMaxHit = Math.max(1, Math.round(m.maxHit || 12));
     const enemyMitMaxHit = Math.max(1, Math.round(enemyRawMaxHit * (1 - (pStats.dmgReduction || 0))));
     const enemyHitPct = Math.round((1 - (pStats.dodgeChance || 0)) * 100);
     const yourHitPct = Math.round((pStats.hitChance || 0.75) * 100);

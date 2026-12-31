@@ -120,10 +120,11 @@ window.Eldervale = window.Eldervale || {};
       power *= 1.18;
       armour *= 1.15;
     }
-    if (run.familiar === 'bloodrager') power *= 1.14;
+    const bf = bc.familiars;
+    if (run.familiar === 'bloodrager') power *= bf.bloodragerPowerMult;
     if (run.familiar === 'titan') {
-      armour *= 1.18;
-      maxHp = Math.round(maxHp * 1.12);
+      armour *= bf.titanArmourMult;
+      maxHp = Math.round(maxHp * bf.titanHpMult);
     }
 
     // Style-Specific Combat Stances (auto-matched to Melee / Ranged / Magic weapon!)
@@ -593,7 +594,7 @@ window.Eldervale = window.Eldervale || {};
       run.mana = run.maxMana;
       run.currentKey = run.map.homeKey;
 
-      const totalPenalty = Math.min(24, run.deaths * 6);
+      const totalPenalty = Math.min(DH.Balance.xp.deathPenaltyMaxPct, run.deaths * DH.Balance.xp.deathPenaltyPerDeathPct);
       if (DH.Audio) DH.Audio.play('death');
       DH.State.save();
       if (DH.UI && DH.UI.render) DH.UI.render();
@@ -796,7 +797,6 @@ window.Eldervale = window.Eldervale || {};
     for (const foe of alive) {
       if (foe.hp <= 0) continue;
       if (foe.stunTimer > 0) foe.stunTimer = Math.max(0, foe.stunTimer - dt);
-      if (foe.weakenTimer > 0) foe.weakenTimer = Math.max(0, foe.weakenTimer - dt);
       if (foe.vulnerableTimer > 0) foe.vulnerableTimer = Math.max(0, foe.vulnerableTimer - dt);
 
       if (foe.isBoss && foe.mechanicName) {
@@ -847,10 +847,9 @@ window.Eldervale = window.Eldervale || {};
             continue;
           }
           const tri = styleMultiplier(foe.style, pStats.style);
-          const weakMult = foe.weakenTimer > 0 ? 0.85 : 1.0;
           const hit = Math.max(
             1,
-            Math.round((0.4 + Math.random() * 0.65) * foe.maxHit * tri * weakMult * (1 - pStats.dmgReduction))
+            Math.round((0.4 + Math.random() * 0.65) * foe.maxHit * tri * (1 - pStats.dmgReduction))
           );
           if (pStats.manaShieldActive && run.mana >= 2) {
             run.mana = Math.max(0, run.mana - 2);

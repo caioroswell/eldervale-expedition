@@ -92,5 +92,4 @@
 | **Artisan Base XP** | `48` | `166` | `571` | `1,971` | `6,800` | `23,460` | `80,939` | `279,238` |
 
 ## 7. Risks & TODOs
-- `RISK:` **Dead/Hardcoded Constants:** `balance.js` `alchemyBaseXp` (`36`) & `alchemyReqMult` (`1.0`) are unused (`dungeon.js` uses `getTierArtisanXp(herbTier, DH.Balance.xp.alchemyXpMult)`); `0.20` seed recovery lives outside `balance.js`.
 - `RISK:` **Global Per-`itemId` Masterwork/Quality Flags:** Forging one Masterwork flags every copy of that `itemId` globally (including bought/dropped units and `1.25×` sell prices).
