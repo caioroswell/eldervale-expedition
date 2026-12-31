@@ -4840,12 +4840,89 @@ window.Eldervale = window.Eldervale || {};
     return `<div class="list-stack">${rows.join('')}</div>`;
   }
 
+  function formatPuzzleMetaText(p) {
+    const parts = [`T${p.tier || 1}`];
+    if (p.mistakeLimit) parts.push(`❌ ${p.mistakes || 0}/${p.mistakeLimit}`);
+    if (p.moveLimit) parts.push(`👣 ${Math.max(0, p.moveLimit - (p.moves || 0))}/${p.moveLimit}`);
+    if (typeof p.timeLeft === 'number' && p.timerSec) parts.push(`⏱️ ${Math.ceil(p.timeLeft)}s`);
+    return parts.join(' • ');
+  }
+
+  function syncPuzzleLiveDom(room, isPractice) {
+    const p = room && room.puzzle;
+    if (!p || p.solved) return false;
+    if (p._needsRender) {
+      p._needsRender = false;
+      return false;
+    }
+    const idPrefix = isPractice ? 'practice-puzzle' : 'live-puzzle';
+    const metaEl = document.getElementById(`${idPrefix}-meta`);
+    if (metaEl) {
+      const nextMeta = formatPuzzleMetaText(p);
+      if (metaEl.textContent !== nextMeta) metaEl.textContent = nextMeta;
+    }
+
+    if (p.type === 'seeker_sentinel') {
+      const eyeEl = document.getElementById(`${idPrefix}-sentinel-eye`);
+      const stepsEl = document.getElementById(`${idPrefix}-sentinel-steps`);
+      const btnEl = document.getElementById(`${idPrefix}-sentinel-btn`);
+      if (eyeEl && stepsEl && btnEl) {
+        const eyeText = p.eyeState === 'watch'
+          ? '👁️🔴 WATCHING!'
+          : p.eyeState === 'warn'
+            ? '⚠️🟡 TURNING...'
+            : '😌🟢 SAFE';
+        if (eyeEl.textContent !== eyeText) eyeEl.textContent = eyeText;
+        const stepsText = `${Array.from({ length: p.goal }, (_, i) => (i < p.progress ? '🟢' : '⚪')).join(' ')} (${p.progress}/${p.goal})`;
+        if (stepsEl.textContent !== stepsText) stepsEl.textContent = stepsText;
+        const waitingNext = p.eyeState !== 'watch' && p.steppedThisWindow;
+        const btnCls = `btn ${p.eyeState === 'watch' ? 'btn-danger' : waitingNext ? '' : p.eyeState === 'warn' ? 'btn-gold' : 'btn-success'} btn-block`;
+        if (btnEl.className !== btnCls) btnEl.className = btnCls;
+        const btnText = p.eyeState === 'watch'
+          ? '⚠️ Wait for Green...'
+          : waitingNext
+            ? '⏳ Step Taken — Wait for Next Green'
+            : p.eyeState === 'warn'
+              ? '⚡ Turning! Sneak Now!'
+              : '💨 Sneak Step!';
+        if (btnEl.textContent !== btnText) btnEl.textContent = btnText;
+        return true;
+      }
+      return false;
+    }
+
+    if (p.type === 'unhappy_ghost') {
+      const statusEl = document.getElementById(`${idPrefix}-ghost-status`);
+      const flashId = p.showing ? p.sequence[p.flashPos] : -1;
+      if (statusEl) {
+        const stText = p.showing
+          ? `👁️ Watch the Spirit (${p.flashPos + 1}/${p.sequence.length})...`
+          : `🕯️ Repeat the Rites (${p.step}/${p.sequence.length})`;
+        if (statusEl.textContent !== stText) statusEl.textContent = stText;
+      }
+      let patchedAny = !!statusEl;
+      for (const b of (p.buttons || [])) {
+        const bEl = document.getElementById(`${idPrefix}-rite-${b.id}`);
+        if (!bEl) continue;
+        patchedAny = true;
+        const done = !p.showing && p.sequence.slice(0, p.step).includes(b.id);
+        const lit = p.showing && b.id === flashId;
+        const cls = `btn btn-sm ${lit ? 'btn-gold' : done ? 'btn-success' : ''}`;
+        if (bEl.className !== cls) bEl.className = cls;
+        bEl.disabled = !!(p.showing || done);
+      }
+      return patchedAny;
+    }
+
+    return !!metaEl;
+  }
+
   function renderPuzzleBody(room, opts = {}) {
     const p = room.puzzle;
     if (!p) return '';
     const isPractice = !!opts.isPractice;
     const act = isPractice ? 'practice-puzzle-act' : 'puzzle-act';
-    const idPrefix = isPractice ? 'practice-sentinel' : 'live-sentinel';
+    const idPrefix = isPractice ? 'practice-puzzle' : 'live-puzzle';
     if (p.solved) {
       if (isPractice) {
         return `<div class="puzzle-box"><div class="card-title text-pos">✅ ${p.icon} ${p.title} Solved! (Practice Mode)</div><div class="card-sub" style="margin-top:4px">No XP, HP, or save data was modified. Tap Reset Puzzle to replay.</div></div>`;
@@ -4858,28 +4935,65 @@ window.Eldervale = window.Eldervale || {};
 
     let boardHtml = '';
     if (p.type === 'sliding_tiles') {
-      boardHtml = `<div class="puzzle-grid-3">${p.board.map((val, i) => `<button class="puzzle-tile ${val === 0 ? 'empty' : (val === i + 1 ? 'correct' : '')}" data-action="${act}" data-pact="tap_tile" data-payload="${i}">${val === 0 ? '' : val}</button>`).join('')}</div>`;
+      const g = p.gridSize || 3;
+      const gridStyle = g > 3 ? ` style="grid-template-columns:repeat(${g},1fr)"` : '';
+      boardHtml = `<div class="puzzle-grid-3"${gridStyle}>${p.board.map((val, i) => `<button class="puzzle-tile ${val === 0 ? 'empty' : (!p.hideCorrectHighlight && val === i + 1 ? 'correct' : '')}" data-action="${act}" data-pact="tap_tile" data-payload="${i}">${val === 0 ? '' : val}</button>`).join('')}</div>`;
     } else if (p.type === 'sliding_statues') {
-      boardHtml = `<div class="puzzle-grid-3">${Array.from({ length: 9 }, (_, i) => {
+      const g = p.gridSize || 3;
+      const total = g * g;
+      const gridStyle = g > 3 ? ` style="grid-template-columns:repeat(${g},1fr)"` : '';
+      const walls = p.walls || [];
+      boardHtml = `<div class="puzzle-grid-3"${gridStyle}>${Array.from({ length: total }, (_, i) => {
+        const isWall = walls.includes(i);
         const sIdx = p.statues.indexOf(i);
         const isTarget = p.targets.includes(i);
+        if (isWall) return `<button class="puzzle-tile empty" disabled>🧱</button>`;
         return `<button class="puzzle-tile ${sIdx !== -1 && isTarget ? 'correct' : isTarget ? 'goal' : ''} ${sIdx !== -1 && p.selectedStatue === sIdx ? 'selected' : ''}" data-action="${act}" data-pact="tap_cell" data-payload="${i}">${sIdx !== -1 ? '🗿' : (isTarget ? '💠' : '')}</button>`;
       }).join('')}</div>`;
     } else if (p.type === 'sleeping_brutes') {
-      boardHtml = `<div class="puzzle-grid-3">${p.cells.map((kind, i) => {
+      const g = p.gridSize || 3;
+      const gridStyle = g > 3 ? ` style="grid-template-columns:repeat(${g},1fr)"` : '';
+      boardHtml = `<div class="puzzle-grid-3"${gridStyle}>${p.cells.map((kind, i) => {
+        const rev = !!(p.revealed && p.revealed[i]);
         const done = p.activated.includes(i);
-        return `<button class="puzzle-tile ${done ? 'correct' : (kind === 'brute' ? 'danger' : '')}" data-action="${act}" data-pact="tap_cell" data-payload="${i}">${done ? '✅' : kind === 'brute' ? '😴' : kind === 'switch' ? '🔔' : '·'}</button>`;
+        const adj = (p.adjBrutes && p.adjBrutes[i]) || 0;
+        let label = '❓';
+        let cls = '';
+        if (done) {
+          label = adj > 0 ? `✅${adj}` : '✅';
+          cls = 'correct';
+        } else if (rev) {
+          if (kind === 'brute') {
+            label = '😴';
+            cls = 'danger';
+          } else {
+            label = adj > 0 ? `${adj}` : '·';
+          }
+        }
+        return `<button class="puzzle-tile ${cls}" data-action="${act}" data-pact="tap_cell" data-payload="${i}">${label}</button>`;
       }).join('')}</div>`;
     } else if (p.type === 'seeker_sentinel') {
       const steps = Array.from({ length: p.goal }, (_, i) => (i < p.progress ? '🟢' : '⚪')).join(' ');
-      boardHtml = `<div style="text-align:center;margin:10px 0"><div id="${idPrefix}-eye" style="font-size:26px;margin-bottom:4px">${p.eyeWatching ? '👁️🔴 WATCHING!' : '😌🟢 SAFE'}</div><div id="${idPrefix}-steps" style="font-size:15px;margin-bottom:10px">${steps} (${p.progress}/${p.goal})</div><button id="${idPrefix}-btn" class="btn ${p.eyeWatching ? 'btn-danger' : 'btn-success'} btn-block" data-action="${act}" data-pact="sneak" data-payload="1">${p.eyeWatching ? '⚠️ Wait for Green...' : '💨 Sneak Step!'}</button></div>`;
+      const eyeText = p.eyeState === 'watch' ? '👁️🔴 WATCHING!' : p.eyeState === 'warn' ? '⚠️🟡 TURNING...' : '😌🟢 SAFE';
+      const waitingNext = p.eyeState !== 'watch' && p.steppedThisWindow;
+      const btnCls = p.eyeState === 'watch' ? 'btn-danger' : waitingNext ? '' : p.eyeState === 'warn' ? 'btn-gold' : 'btn-success';
+      const btnText = p.eyeState === 'watch' ? '⚠️ Wait for Green...' : waitingNext ? '⏳ Step Taken — Wait for Next Green' : p.eyeState === 'warn' ? '⚡ Turning! Sneak Now!' : '💨 Sneak Step!';
+      boardHtml = `<div style="text-align:center;margin:10px 0"><div id="${idPrefix}-sentinel-eye" style="font-size:26px;margin-bottom:4px">${eyeText}</div><div id="${idPrefix}-sentinel-steps" style="font-size:15px;margin-bottom:10px">${steps} (${p.progress}/${p.goal})</div><button id="${idPrefix}-sentinel-btn" class="btn ${btnCls} btn-block" data-action="${act}" data-pact="sneak" data-payload="1">${btnText}</button></div>`;
     } else if (p.type === 'unhappy_ghost') {
-      boardHtml = `<div class="list-stack" style="margin-top:8px">${p.steps.map((st, idx) => `<button class="btn btn-sm ${idx < p.step ? 'btn-success' : (idx === p.step ? 'btn-primary' : '')}" data-action="${act}" data-pact="rite" data-payload="${idx}" ${idx < p.step ? 'disabled' : ''}>${idx < p.step ? '✓ ' : `${idx + 1}. `}${st.label}</button>`).join('')}</div>`;
+      const flashId = p.showing ? p.sequence[p.flashPos] : -1;
+      const stText = p.showing ? `👁️ Watch the Spirit (${p.flashPos + 1}/${p.sequence.length})...` : `🕯️ Repeat the Rites (${p.step}/${p.sequence.length})`;
+      boardHtml = `<div id="${idPrefix}-ghost-status" class="card-sub" style="margin-top:6px;font-weight:700">${stText}</div><div class="list-stack" style="margin-top:6px">${(p.buttons || []).map((b) => {
+        const done = !p.showing && p.sequence.slice(0, p.step).includes(b.id);
+        const lit = p.showing && b.id === flashId;
+        return `<button id="${idPrefix}-rite-${b.id}" class="btn btn-sm ${lit ? 'btn-gold' : done ? 'btn-success' : ''}" data-action="${act}" data-pact="rite" data-payload="${b.id}" ${p.showing || done ? 'disabled' : ''}>${done ? '✓ ' : ''}${b.label}</button>`;
+      }).join('')}</div>`;
     } else {
-      boardHtml = `<div class="puzzle-grid-3">${p.tiles.map((t, i) => `<button class="puzzle-tile ${t.matched ? 'correct' : ''}" data-action="${act}" data-pact="tap_flower" data-payload="${i}">${t.matched || t.revealed ? t.sym : '🌿'}</button>`).join('')}</div>`;
+      const cols = p.gridCols || (p.tiles.length <= 6 ? 3 : 4);
+      const gridStyle = cols > 3 ? ` style="grid-template-columns:repeat(${cols},1fr)"` : '';
+      boardHtml = `<div class="puzzle-grid-3"${gridStyle}>${p.tiles.map((t, i) => `<button class="puzzle-tile ${t.matched ? 'correct' : ''}" data-action="${act}" data-pact="tap_flower" data-payload="${i}" ${p.locked && !t.matched && !t.revealed ? 'disabled' : ''}>${t.matched || t.revealed ? t.sym : '🌿'}</button>`).join('')}</div>`;
     }
 
-    return `<div class="puzzle-box"><div class="card-header" style="margin-bottom:4px"><div class="card-title">${p.icon} ${p.title}</div><span class="badge badge-puzzle">${isPractice ? 'Practice' : `+${p.xpReward} XP`}</span></div><div class="card-sub">${p.hint}</div>${boardHtml}</div>`;
+    return `<div class="puzzle-box"><div class="card-header" style="margin-bottom:4px"><div class="card-title">${p.icon} ${p.title}</div><span class="badge badge-puzzle">${isPractice ? 'Practice' : `+${p.xpReward} XP`}</span></div><div id="${idPrefix}-meta" class="card-sub" style="margin-bottom:4px;font-weight:600">${formatPuzzleMetaText(p)}</div><div class="card-sub">${p.hint}</div>${boardHtml}</div>`;
   }
 
   function openPuzzlePickerSheet() {
@@ -4923,21 +5037,8 @@ window.Eldervale = window.Eldervale || {};
   function tickPractice(dt) {
     if (!practiceRoom || !practiceRoom.puzzle || practiceRoom.puzzle.solved) return;
     if (!DH.Puzzles.tick(practiceRoom, dt)) return;
-    const p = practiceRoom.puzzle;
-    if (p.type === 'seeker_sentinel') {
-      const eyeEl = document.getElementById('practice-sentinel-eye');
-      const stepsEl = document.getElementById('practice-sentinel-steps');
-      const btnEl = document.getElementById('practice-sentinel-btn');
-      if (eyeEl && stepsEl && btnEl) {
-        const eyeText = p.eyeWatching ? '👁️🔴 WATCHING!' : '😌🟢 SAFE';
-        if (eyeEl.textContent !== eyeText) eyeEl.textContent = eyeText;
-        const stepsText = `${Array.from({ length: p.goal }, (_, i) => (i < p.progress ? '🟢' : '⚪')).join(' ')} (${p.progress}/${p.goal})`;
-        if (stepsEl.textContent !== stepsText) stepsEl.textContent = stepsText;
-        const btnCls = `btn ${p.eyeWatching ? 'btn-danger' : 'btn-success'} btn-block`;
-        if (btnEl.className !== btnCls) btnEl.className = btnCls;
-        const btnText = p.eyeWatching ? '⚠️ Wait for Green...' : '💨 Sneak Step!';
-        if (btnEl.textContent !== btnText) btnEl.textContent = btnText;
-      }
+    if (!syncPuzzleLiveDom(practiceRoom, true)) {
+      renderPracticePuzzle();
     }
   }
 
@@ -5749,22 +5850,8 @@ window.Eldervale = window.Eldervale || {};
     if (state.ui.runTab === 'room') {
       const room = run.map.rooms[run.currentKey];
       const enemiesEl = document.getElementById('live-enemies');
-      if (room && room.kind === 'puzzle' && room.puzzle && room.puzzle.type === 'seeker_sentinel' && !room.puzzle.solved) {
-        const p = room.puzzle;
-        const eyeEl = document.getElementById('live-sentinel-eye');
-        const stepsEl = document.getElementById('live-sentinel-steps');
-        const btnEl = document.getElementById('live-sentinel-btn');
-        if (eyeEl && stepsEl && btnEl) {
-          const eyeText = p.eyeWatching ? '👁️🔴 WATCHING!' : '😌🟢 SAFE';
-          if (eyeEl.textContent !== eyeText) eyeEl.textContent = eyeText;
-          const stepsText = `${Array.from({ length: p.goal }, (_, i) => (i < p.progress ? '🟢' : '⚪')).join(' ')} (${p.progress}/${p.goal})`;
-          if (stepsEl.textContent !== stepsText) stepsEl.textContent = stepsText;
-          const btnCls = `btn ${p.eyeWatching ? 'btn-danger' : 'btn-success'} btn-block`;
-          if (btnEl.className !== btnCls) btnEl.className = btnCls;
-          const btnText = p.eyeWatching ? '⚠️ Wait for Green...' : '💨 Sneak Step!';
-          if (btnEl.textContent !== btnText) btnEl.textContent = btnText;
-          return;
-        }
+      if (room && room.kind === 'puzzle' && room.puzzle && !room.puzzle.solved) {
+        if (syncPuzzleLiveDom(room, false)) return;
         render();
         return;
       }

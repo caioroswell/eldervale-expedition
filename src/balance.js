@@ -388,6 +388,23 @@ window.Eldervale = window.Eldervale || {};
       xpPerDungeonLv: 22,
       dungeonXpRatio: 0.4,
       trapMinDmg: 2,
+      getPuzzleDifficulty(tier = 1) {
+        const t = Math.max(1, Math.min(8, Math.round(tier || 1)));
+        const d = t - 1;
+        const gridSize = t >= 6 ? 4 : 3;
+        return {
+          tier: t,
+          gridSize,
+          sequenceLen: Math.min(8, 4 + Math.floor(d / 2)),
+          pairCount: Math.min(8, 3 + Math.floor((d + 1) / 2)),
+          shuffleSteps: 14 + d * 5,
+          moveLimit: gridSize === 4 ? Math.max(30, 44 - d * 2) : Math.max(10, 22 - d),
+          timerSec: Math.max(18, 45 - d * 3),
+          windowSec: +(Math.max(0.65, 1.45 - d * 0.11)).toFixed(2),
+          mistakeLimit: Math.max(2, 5 - Math.floor(d / 2)),
+          trapDmgPct: +(0.10 + d * 0.02).toFixed(2),
+        };
+      },
     },
 
     // ------------------------------------------------------------------------

@@ -483,11 +483,12 @@ window.Eldervale = window.Eldervale || {};
           ? randInt(2, 4)
           : randInt(4, 6);
 
+      const puzzleTier = getTierForFloor(effectiveFloor, false);
       const puzzleTypes = shuffle(DH.Puzzles.TYPES);
       for (let i = 0; i < Math.min(puzzleTarget, puzzleCandidates.length); i++) {
         const rk = puzzleCandidates[i];
         rooms[rk].kind = 'puzzle';
-        rooms[rk].puzzle = DH.Puzzles.create(puzzleTypes[i % puzzleTypes.length], dungeonLevel);
+        rooms[rk].puzzle = DH.Puzzles.create(puzzleTypes[i % puzzleTypes.length], dungeonLevel, puzzleTier);
       }
     }
 
