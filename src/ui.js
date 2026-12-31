@@ -377,7 +377,7 @@ window.Eldervale = window.Eldervale || {};
         <div class="hud-row">
           <div class="bar-wrap" style="flex:1">
             <div class="bar-meta">
-              <span>Combat Lv.${combatLvl} XP (+3 Stat Pts/lv)</span>
+              <span>Combat Lv.${combatLvl} XP (+${DH.Balance.economy.statPointsPerCombatLevel} Stat Pts/lv)</span>
               <span>${cXp.toLocaleString()} / ${cNext.toLocaleString()}</span>
             </div>
             <div class="bar-track"><div class="bar-fill bar-xp" style="width:${cPct.toFixed(1)}%"></div></div>
@@ -389,7 +389,7 @@ window.Eldervale = window.Eldervale || {};
     }
 
     const theme = DH.Data.getThemeForFloor(run.floor);
-    const deathPen = Math.min(24, run.deaths * 6);
+    const deathPen = Math.min(DH.Balance.xp.deathPenaltyMaxPct, run.deaths * DH.Balance.xp.deathPenaltyPerDeathPct);
     const offRoomHpChip = state.ui.runTab !== 'room'
       ? `<div class="chip chip-danger" title="Current HP">❤️ <span id="live-hp-txt">${Math.ceil(run.hp)}/${run.maxHp}</span></div>`
       : '';
@@ -629,7 +629,8 @@ window.Eldervale = window.Eldervale || {};
       if (it.effect === 'rejuv') rejuvCount += qty;
     }
 
-    const canStrike = inDanger && run.mana >= 15 && (!run.specialCdUntil || Date.now() >= run.specialCdUntil);
+    const ps = DH.Balance.combat.powerStrike;
+    const canStrike = inDanger && run.mana >= ps.manaCost && (!run.specialCdUntil || Date.now() >= run.specialCdUntil);
     const ammoShort = (pStats.style === 'ranged' || pStats.style === 'magic')
       ? `<span id="live-ammo-chip" class="dock-mini-pill ${pStats.noAmmo ? 'is-neg' : ''}">${pStats.style === 'magic' ? '✨' : '➶'} ${pStats.ammoId ? (run.bag[pStats.ammoId] || 0) : 0}</span>`
       : '';
@@ -707,7 +708,7 @@ window.Eldervale = window.Eldervale || {};
               <span class="cw-sub">${inDanger ? 'Retreat' : 'Safe'}</span>
             </button>
 
-            <button id="live-special-btn" class="cw-hub ${canStrike ? 'is-charged' : ''}" data-action="cast-special" ${!canStrike ? 'disabled' : ''} title="Power Strike: 1.85× heavy hit (15 MP)">
+            <button id="live-special-btn" class="cw-hub ${canStrike ? 'is-charged' : ''}" data-action="cast-special" ${!canStrike ? 'disabled' : ''} title="Power Strike: ${ps.dmgMult}× heavy hit (${ps.manaCost} MP)">
               <svg class="cw-cd-svg" viewBox="0 0 80 80" aria-hidden="true">
                 <circle class="cw-cd-track" cx="40" cy="40" r="36"/>
                 <circle id="live-special-ring" class="cw-cd-ring" cx="40" cy="40" r="36" stroke-dasharray="226.19" stroke-dashoffset="${canStrike ? '0' : '226.19'}" style="stroke:${canStrike ? '#22c55e' : '#ef4444'}"/>
@@ -715,7 +716,7 @@ window.Eldervale = window.Eldervale || {};
               <span class="cw-hub-ring" aria-hidden="true"></span>
               <span class="cw-hub-ic">⚡</span>
               <span class="cw-hub-lbl">Strike</span>
-              <span id="live-special-cost" class="cw-hub-cost">15 MP</span>
+              <span id="live-special-cost" class="cw-hub-cost">${ps.manaCost} MP</span>
             </button>
           </div>
 
@@ -946,7 +947,7 @@ window.Eldervale = window.Eldervale || {};
       : 100;
     const now = Date.now();
     const freeRefresh = now >= (board.nextFreeRefreshAt || 0);
-    const rerollFee = Math.max(1, DH.State.getHighestUnlockedMaterialTier()) * 150;
+    const rerollFee = Math.max(1, DH.State.getHighestUnlockedMaterialTier()) * DH.Balance.contracts.rerollFeePerTier;
     const remRefresh = Math.max(0, (board.nextFreeRefreshAt || 0) - now);
 
     const slotMeta = {
@@ -3361,7 +3362,7 @@ window.Eldervale = window.Eldervale || {};
       const it = DH.Data.ITEMS[selSellId];
       const qty = state.bank[selSellId] || 0;
       const mw = !!state.masterwork[selSellId];
-      const val = Math.max(5, Math.round((it.price || 20) * 0.55 * (mw ? 1.35 : 1)));
+      const val = DH.Dungeon.getBankSellUnitPrice(selSellId);
       sellInspectHtml = `
         <div class="inline-inspect-bar">
           <div class="stash-info-top" style="margin-bottom:6px">
@@ -5480,11 +5481,12 @@ window.Eldervale = window.Eldervale || {};
     if (specBtn) {
       const curR = run.map && run.map.rooms[run.currentKey];
       const hasAlive = !!(curR && curR.monsters && curR.monsters.some((m) => m.hp > 0));
+      const ps = DH.Balance.combat.powerStrike;
       const nowMs = Date.now();
       const remMs = run.specialCdUntil ? Math.max(0, run.specialCdUntil - nowMs) : 0;
-      const cdTotal = run.specialCdTotal || 2500;
+      const cdTotal = run.specialCdTotal || ps.cooldownMs;
       const cdReady = remMs <= 0;
-      const canUse = hasAlive && run.mana >= 15 && cdReady;
+      const canUse = hasAlive && run.mana >= ps.manaCost && cdReady;
       specBtn.disabled = !canUse;
       specBtn.classList.toggle('is-charged', canUse);
 
@@ -5508,7 +5510,7 @@ window.Eldervale = window.Eldervale || {};
         }
       }
       if (costEl) {
-        costEl.textContent = !cdReady ? `${(remMs / 1000).toFixed(1)}s` : '15 MP';
+        costEl.textContent = !cdReady ? `${(remMs / 1000).toFixed(1)}s` : `${ps.manaCost} MP`;
       }
     }
 
