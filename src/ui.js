@@ -2057,7 +2057,7 @@ window.Eldervale = window.Eldervale || {};
     if (isTool && out.toolType) {
       const slotDef = DH.Data.TOOL_SLOTS.find((t) => t.key === out.toolType);
       const curId = state.toolbelt && state.toolbelt[out.toolType];
-      const curItem = curId ? DH.Data.ITEMS[curId] : null;
+      const curItem = curId ? DH.Data.getItem(curId) : null;
       const curTs = DH.State.getToolEffectiveStats(curId);
       const newTs = DH.State.getToolEffectiveStats(recipe.outId);
       const isArtTool = out.toolKind === 'artisan';
@@ -2093,7 +2093,7 @@ window.Eldervale = window.Eldervale || {};
     } else if (isGear && out.slot) {
       const eq = DH.State.getEquippedGearIds();
       const curId = eq[out.slot];
-      const curItem = curId ? DH.Data.ITEMS[curId] : null;
+      const curItem = curId ? DH.Data.getItem(curId) : null;
       const curEs = curId
         ? DH.Combat.getItemEffectiveStats(curId)
         : { power: 0, armour: 0, hpBonus: 0, isMasterwork: false, gearStats: { atk: 0, str: 0, con: 0, int: 0, per: 0, gatherMultBonus: 0 } };
@@ -2101,7 +2101,7 @@ window.Eldervale = window.Eldervale || {};
       const mwMult = 1.0;
       const effQual = Math.max((state.craftQuality && state.craftQuality[recipe.outId]) || 0, DH.State.getArtisanCraftQuality(recipe.req || 1));
       const qualMult = 1 + effQual;
-      const effStrBonus = Math.max(state.craftPowerBonus[recipe.outId] || 0, b.craftGearPowerBonus);
+      const effStrBonus = Math.max((state.craftPowerBonus && state.craftPowerBonus[recipe.outId]) || 0, b.craftGearPowerBonus);
       const newPwr = Math.round(((out.power || 0) + effStrBonus) * mwMult * qualMult);
       const newArm = Math.round((out.armour || 0) * mwMult * qualMult);
       const newHp = Math.round((out.hpBonus || 0) * mwMult * qualMult);
