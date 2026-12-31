@@ -206,7 +206,6 @@ window.Eldervale = window.Eldervale || {};
       overchargeCost,
       manaShieldCost,
       manaCostCut,
-      gatherYieldMult: b.gatherYieldMult,
       dmgReduction,
       attackInterval,
       ammoId,

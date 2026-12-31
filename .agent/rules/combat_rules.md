@@ -40,6 +40,7 @@
   - `artQual = Math.min(0.20, Math.round(Math.max(0, artLv - req) * 20) / 1000)` (`+2.0%/lv`, cap `+20%`)
   - `power = Math.round((item.power + craftPowerBonus) * mwMult * (1 + artQual))`
   - `armour / hpBonus = Math.round(item.stat * mwMult * (1 + artQual))`
+  - Combat gear grants **no `gatherMultBonus`** (including Masterwork copies); Gathering yield/speed comes strictly from Toolbelt Tools, the Gatherer Relic, and the non-combat `ring_gather_t1..t3` utility ring.
 - **Player Power Stack (`combat.js:73-176`, multiplicative order):**
   1. Base: `12 + 2.6 * CombatLv + round(primaryStat * 1.90) + sum(gear.power)` (`STR` melee, `PER` ranged, `INT` magic).
   2. 2H Bonus: `1.14×` (`twoHandedDmgMult = 1.14`) when wielding a `2h` weapon (~10–15% sustained Raw DPS lead over equivalent `1h` + off-hand).

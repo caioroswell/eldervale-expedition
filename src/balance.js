@@ -254,14 +254,7 @@ window.Eldervale = window.Eldervale || {};
       secStatPerTier: 2.1,
       allStatBase: 1,
       allStatPerTier: 1.5,
-      wepGatherBase: 0.08,
-      wepGatherPerTier: 0.08,
-      armGatherBase: 0.06,
-      armGatherPerTier: 0.07,
-      neckGatherBase: 0.10,
-      neckGatherPerTier: 0.09,
       masterworkStatMult: 1.15,
-      masterworkExtraGather: 0.15,
       setSynergyPerPiecePct: 4, // +4% accuracy & damage per matching-style armour piece
       defaultAmmoSalvageRate: 0.85, // 85% salvage chance per shot/cast
     },

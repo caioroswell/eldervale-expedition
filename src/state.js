@@ -533,7 +533,7 @@ window.Eldervale = window.Eldervale || {};
       con: Math.round((sb.con || 0) * mult),
       int: Math.round((sb.int || 0) * mult),
       per: Math.round((sb.per || 0) * mult),
-      gatherMultBonus: Number((((it.gatherMultBonus || 0) * mult) + (isMw ? DH.Balance.gear.masterworkExtraGather : 0)).toFixed(2)),
+      gatherMultBonus: Number(((it.gatherMultBonus || 0) * mult).toFixed(2)),
       isMasterwork: isMw,
     };
   }

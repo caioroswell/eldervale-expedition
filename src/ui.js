@@ -1721,7 +1721,6 @@ window.Eldervale = window.Eldervale || {};
                 ? `<span class="readiness-row-val"><strong>${activeBlessing.icon} ${activeBlessing.name} (T${blessTier}) ›</strong>${blessShortDetail ? `<span class="readiness-row-sub">${blessShortDetail}</span>` : ''}</span>`
                 : `<span class="chip chip-gold" style="padding:2px 8px;font-size:10.5px">🗿 Pick a Blessing ›</span>`}
             </button>
-            <div class="breakdown-row" style="padding:4px 8px"><span>Gear Gather Yield</span><strong class="text-pos">⛏️ ${b.gatherYieldMult}×</strong></div>
           </div>
         </div>
 
@@ -3183,7 +3182,6 @@ window.Eldervale = window.Eldervale || {};
             <div class="card-header" style="margin-bottom:4px">
               <div class="card-title">🛡️ Loadout</div>
               <div style="display:flex;align-items:center;gap:4px">
-                <span class="chip chip-accent">⛏️ ${b.gatherYieldMult}× Gather</span>
                 ${activeIdx !== null
                   ? `<button class="btn btn-xs" data-action="open-preset-icons" data-idx="${activeIdx}" title="Change Loadout Style Icon">${activeIcon}</button>
                      <button class="btn btn-xs" data-action="rename-preset" data-idx="${activeIdx}" title="Rename Loadout">✏️</button>`
@@ -4920,7 +4918,6 @@ window.Eldervale = window.Eldervale || {};
           <div class="card card-themed">
             <div class="card-header" style="margin-bottom:4px">
               <div class="card-title">🛡️ Loadout</div>
-              <span class="chip chip-accent">⛏️ ${pStats.gatherYieldMult}× Gather</span>
             </div>
             <div class="loadout-split-row">
               <div class="loadout-stats-col">
