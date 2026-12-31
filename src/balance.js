@@ -177,6 +177,18 @@ window.Eldervale = window.Eldervale || {};
       bossCounterVulnMult: 1.40,
       bossFailHealPct: 0.16,
       bossFailNukeMult: 1.75,
+
+      // Power Strike active ability (combat.js)
+      powerStrike: {
+        manaCost: 15,
+        cooldownMs: 2500,
+        dmgMult: 1.85,
+        critBonus: 0.12,
+        varianceMin: 0.94,
+        varianceRange: 0.18,
+        defFactor: 0.7,
+        minDmg: 8,
+      },
     },
 
     // ------------------------------------------------------------------------

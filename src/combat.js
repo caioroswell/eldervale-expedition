@@ -872,7 +872,9 @@ window.Eldervale = window.Eldervale || {};
       DH.UI.toast('No active enemy to strike!', 'info');
       return false;
     }
-    const cost = 15;
+    const bc = DH.Balance.combat;
+    const ps = bc.powerStrike;
+    const cost = ps.manaCost;
     if (run.mana < cost) {
       DH.UI.toast(`Need ${cost} MP for Power Strike!`, 'danger');
       return false;
@@ -885,16 +887,15 @@ window.Eldervale = window.Eldervale || {};
     }
 
     run.mana = Math.max(0, run.mana - cost);
-    run.specialCdTotal = 2500;
+    run.specialCdTotal = ps.cooldownMs;
     run.specialCdUntil = now + run.specialCdTotal;
     const pStats = getPlayerStats(run);
-    const bc = DH.Balance.combat;
     const tri = styleMultiplier(pStats.style, target.style);
     const vulnMult = target.vulnerableTimer > 0 ? bc.bossCounterVulnMult : 1.0;
-    const variance = 0.94 + Math.random() * 0.18;
-    const isCrit = Math.random() < (pStats.critChance + 0.12);
-    const rawDmg = pStats.power * 1.85 * tri * vulnMult * variance * (isCrit ? DH.Balance.stats.atk.critDmgMult : 1.0);
-    const mitigated = Math.max(8, Math.round(rawDmg * (100 / (100 + target.defence * 0.7))));
+    const variance = ps.varianceMin + Math.random() * ps.varianceRange;
+    const isCrit = Math.random() < (pStats.critChance + ps.critBonus);
+    const rawDmg = pStats.power * ps.dmgMult * tri * vulnMult * variance * (isCrit ? DH.Balance.stats.atk.critDmgMult : 1.0);
+    const mitigated = Math.max(ps.minDmg, Math.round(rawDmg * (100 / (100 + target.defence * ps.defFactor))));
 
     target.hp = Math.max(0, target.hp - mitigated);
     pushSplat(`⚡${isCrit ? '💥' : ''}${mitigated}`, 'crit');
