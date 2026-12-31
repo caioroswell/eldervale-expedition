@@ -29,7 +29,8 @@
 - **Roll 2 — Weighted Table (weights sum to `100`):**
   - Regular Mob trigger: `Math.min(0.95, 0.48 + rareDropBonus * 0.20)`.
   - Boss trigger: **Guaranteed `100%`**.
-- **Bracket Helpers:** `ringTier = T >= 7 ? 3 : (T >= 4 ? 2 : 1)` (matches Utility Ring reqs Lv.1/35/75); Melee `potId`: `T1 heal_pot_1 | T2 heal_pot_2 | T3 heal_pot_t3 | T4 heal_pot_3 | T5 heal_pot_t5 | T6 heal_pot_4 | T7 heal_pot_t7 | T8 heal_pot_t8`.
+- **Bracket Helpers:** `ringTier = T >= 7 ? 3 : (T >= 4 ? 2 : 1)` (matches Utility Ring reqs Lv.1/36/80); Melee `potId`: `T1 heal_pot_1 | T2 heal_pot_2 | T3 heal_pot_t3 | T4 heal_pot_3 | T5 heal_pot_t5 | T6 heal_pot_4 | T7 heal_pot_t7 | T8 heal_pot_t8`.
+- **Coin Drop (`combat.js:483-490`, `generator.js:68`):** Every killed mob/boss drops `Math.max(1, Math.round(enemy.coins * (1 + ring.goldFindBonus)))` as `type: 'coins'` into `room.loot`, where `enemy.coins = randInt(18 + 6*lv, 40 + 13*lv) * (isBoss ? 3.0 : 1)`.
 
 | Source | Rarity | Weight | Qty | Item Pool |
 | :--- | :--- | :---: | :---: | :--- |
@@ -61,13 +62,13 @@
 
 ## 4. Room Floor Loot, Puzzle Rooms & Keys (`generator.js:99-172, 360-426, 491-530`)
 - **Room Spawn Chance:** `100%` bonus rooms & puzzle rooms, `58%` crit-path normal rooms, `0%` home/boss rooms.
-- **Rare Mat Bonus Roll:** `(isBonus ? 0.55 : 0.28) + rareDropBonus * 0.35` → `1–2×` (bonus) or `1×` (crit). Under Safe Farm, capped to `dropTheme.rareMat`.
+- **Rare Mat Bonus Roll:** `(isBonus ? 0.25 : 0.12) + rareDropBonus * 0.35` → `1×` zone `rareMat`. Under Safe Farm, capped to `dropTheme.rareMat`.
 - **Main Loot Roll:** `42%` `1–2× raw_fish_tT` | `30%` `{melee|ranged|magic}_{wep|arm}_tT` | `18%` style-balanced armour/off-hand/accessory pool (`melee`/`ranged`/`magic` equal chance, including `head`, `legs`, off-hand, `gloves`, `boots`, `cape`, `neck`, `ring`, plus `10%` neutral `neck_tT`) | `10%` potion (`herbTier <= T`; heals/mana require `herbTier >= max(1, T-2)`).
 - **C3+ (`hasSkilling`) Extra Roll (`35%`):** `3–6× law_rune`, `15–30× runes_tT`, or `15–30× arrows_tT`.
 - **Keys (`C2+`):** Reusable Color Keys (`1` key opens all doors of that color on the floor): Small `2–3` doors (`max 2` colors), Medium `4–6` (`max 4`), Large `7–10` (`max 6`). Placed via BFS reachability (`getReachable`), preferring non-crit rooms.
 
 ## 5. Gathering Node Bonus Drops (`dungeon.js:572-605`)
-- **Zone Rare Mat (every swing):** `0.18 + rareDropBonus * 0.35` → `1×` zone `rareMat` (capped to `dropTheme.rareMat` under Safe Farm).
+- **Zone Rare Mat (every swing):** `0.07 + rareDropBonus * 0.20` → `1×` zone `rareMat` (capped to `dropTheme.rareMat` under Safe Farm).
 - **Discipline Bonus (rolled per swing, guaranteed `100%` on final charge):**
   - **Mining:** `65%`/swing → `1 + Math.floor(nodeTier / 2)` `gem_shard` (`1` at T1 → `5` at T8).
   - **Foraging:** `55%`/swing → `1×` seed (`55%` `seed_herb_tT`, `45%` `seed_crop_tT`).
@@ -75,15 +76,12 @@
   - **Fishing:** None beyond zone `rareMat`.
 
 ## 6. Contract Caches & Craft-Only Items
-- **Contract Caches (`dungeon.js:2623-2820`):**
+- **Contract Caches (`dungeon.js:2155-2255`):**
   - **Harvest:** `[1 or 2× matching seed (2 at T4+)]` + `[3× herb_tT or 4× empty_vial]`.
-  - **Artisan:** `[4–6× ore_tT or log_tT]` + `[45% rareMat (caps at occult_essence) or 3× gem_shard]`.
+  - **Artisan:** `[4–6× ore_tT or log_tT]` + `[45% rareMat (T2–3 frost_shard, T4–5 dungeon_core, T6 occult_essence, T7–8 warped_crystal) or 3× gem_shard]`.
   - **Bounty:** `[1 or 2× random T seed (2 at T4+)]` + `[3 + min(5, T)× ore_tT or log_tT]`.
   - **Guild Scaling:** `extraCache` (`+1` at R4–5, `+2` at R6) added to `cache[0].qty`; Elite (`15%` R5, `30%` R6) doubles all rewards/cache.
 - **Craft-Only (Zero-Drop) Items:** All `1h` weapons (`melee_1h`, `ranged_1h`, `magic_1h`) and all 7 Toolbelt tools.
 
 ## 7. Risks & TODOs
-- `RISK:` **Rare Material Skew (Rooms/Nodes >> Mobs):** Bonus rooms (`55%` for `1–2×`) and nodes (`18%`/swing × `2–3` swings) vastly out-drop regular mobs (`4%` base).
-- `RISK:` **Artisan Caches Cap at `occult_essence` (`dungeon.js:2758`):** `warped_crystal` is excluded from Artisan Contract rewards.
-- `RISK:` **Dead Coin Drop Config:** `mobCoins*` / `bossCoinsMult` (`balance.js:156-165`) and `enemy.coins` (`generator.js:66`) are computed but never added to loot.
 - `TODO:` Confirm whether `1h` weapons are intentionally craft-only.

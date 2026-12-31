@@ -239,11 +239,11 @@ window.Eldervale = window.Eldervale || {};
       mobLootBaseChance: 0.48,
       mobLootMaxChance: 0.95,
       mobLootPerScale: 0.2,
-      roomRareMatBonusChance: 0.55,
-      roomRareMatCritChance: 0.28,
+      roomRareMatBonusChance: 0.25,
+      roomRareMatCritChance: 0.12,
       roomRareMatPerScale: 0.35,
-      nodeRareMatBaseChance: 0.18,
-      nodeRareMatPerScale: 0.35,
+      nodeRareMatBaseChance: 0.07,
+      nodeRareMatPerScale: 0.20,
 
       // Monster & Boss Drop Table weights and quantities (combat.js)
       monsterTables: {
@@ -315,13 +315,12 @@ window.Eldervale = window.Eldervale || {};
     // ------------------------------------------------------------------------
     contracts: {
       rerollFeePerTier: 150,
-      xpTierScaleStep: 0.25,
       harvest: {
         minGold: 120,
         fallbackItemPrice: 15,
         goldPriceMult: 1.5,
         goldTierStipend: 90,
-        xpBasePerTier: 45,
+        xpGatherMult: 1.5,
         cacheHerbChance: 0.5,
         cacheQtyLowChance: 0.5,
       },
@@ -330,7 +329,7 @@ window.Eldervale = window.Eldervale || {};
         fallbackItemPrice: 40,
         goldPriceMult: 1.35,
         goldTierStipend: 140,
-        xpBasePerTier: 60,
+        xpArtisanMult: 1.25,
         cacheOreChance: 0.5,
         cacheRareMatChance: 0.45,
       },
@@ -339,7 +338,7 @@ window.Eldervale = window.Eldervale || {};
         goldTierScaleStep: 0.35,
         tokenBase: 15,
         tokenPerTier: 12,
-        xpBasePerTier: 70,
+        xpGatherMult: 2.5,
         bossRollThreshold: 0.45,
         clearRollThreshold: 0.75,
         cacheOreChance: 0.5,

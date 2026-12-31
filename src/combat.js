@@ -480,6 +480,15 @@ window.Eldervale = window.Eldervale || {};
 
     DH.State.addCombatXp(enemy.combatXp);
 
+    if (enemy.coins > 0) {
+      const goldMult = 1 + ((DH.State.getEquippedRingEffects && DH.State.getEquippedRingEffects().goldFindBonus) || 0);
+      room.loot.push({
+        uid: `coins_${Math.random().toString(36).slice(2, 8)}`,
+        type: 'coins',
+        amount: Math.max(1, Math.round(enemy.coins * goldMult)),
+      });
+    }
+
     const tier = DH.Generator.getTierForLevel(enemy.level, room.isCritPath);
     const dt = getMonsterDropTable(enemy, tier);
 

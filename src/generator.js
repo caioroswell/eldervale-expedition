@@ -109,7 +109,7 @@ window.Eldervale = window.Eldervale || {};
         uid: `loot_${Math.random().toString(36).slice(2, 9)}`,
         type: 'item',
         itemId: theme.rareMat,
-        qty: randInt(1, isBonus ? 2 : 1),
+        qty: 1,
       });
     }
 
@@ -456,9 +456,10 @@ window.Eldervale = window.Eldervale || {};
         if (targetRoom.kind === 'boss') continue;
         const sDef = pick(DH.Data.SKILL_DOORS);
         const playerLvl = DH.State.getSkillLevel(sDef.skill);
-        const req = targetRoom.isCritPath
-          ? Math.max(1, Math.min(99, playerLvl + randInt(-2, 1)))
-          : Math.max(1, Math.min(99, playerLvl + randInt(0, 5)));
+        const rawReq = targetRoom.isCritPath
+          ? playerLvl + randInt(-2, 1)
+          : playerLvl + randInt(0, 5);
+        const req = Math.max(1, Math.min(99, sDef.skill === 'combat' ? Math.min(playerLvl, rawReq) : rawReq));
 
         edge.door.type = 'skill';
         edge.door.unlocked = false;

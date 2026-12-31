@@ -69,20 +69,20 @@
 | 5 | Warden | `45` | `3` | `+35%` | `3m` | `+1` | `15%` |
 | 6 | Guildmaster | `75` | `3` | `+50%` | `3m` | `+2` | `30%` |
 
-- **Paid Reroll (`dungeon.js:2936`):** `Math.max(1, highestUnlockedMatTier) * 150c`. Cancel active contract: `-1 completedCount` (can demote rank, `dungeon.js:2867-2873`).
-- **Base Rewards (before Guild `coinBonus` & Elite `2×`, `dungeon.js:2703-2822`):**
-  - **Harvest Delivery (`gathTier`, 6–10 crops / 5–8 herbs / 8–12 logs):** Gold `max(120, round(qty * price * 1.5 + t * 90))`; XP `round(45 * t * (1 + (t-1)*0.25))` Gathering.
-  - **Artisan Order (`artTier`, 3–5 meals / 4–6 fish / 2–3 pots / 1 gear):** Gold `max(180, round(qty * price * 1.35 + t * 140))`; XP `round(60 * t * (1 + (t-1)*0.25))` Artisan.
-  - **Expedition Bounty (`matTier`, slay `6+2t` mobs / 1 boss / 1 floor):** Gold `round(320 * t * (1 + (t-1)*0.35))`; Tokens `15 + 12 * t`; XP `round(70 * t * (1 + (t-1)*0.25))` Expedition.
+- **Paid Reroll (`dungeon.js:2373`, `balance.js:317`):** `Math.max(1, highestUnlockedMatTier) * 150c`. Cancel active contract: `-1 completedCount` (can demote rank, `dungeon.js:2295-2301`).
+- **Base Rewards (before Guild `coinBonus` & Elite `2×`, `dungeon.js:2150-2258`, `balance.js:316-346`):**
+  - **Harvest Delivery (`gathTier`, 6–10 crops / 5–8 herbs / 8–12 logs):** Gold `max(120, round(qty * price * 1.5 + t * 90))`; XP `round(getTierGatherXp(t) * 1.5)` Gathering (`42` T1 → `244,334` T8).
+  - **Artisan Order (`artTier`, 3–5 meals / 4–6 fish / 2–3 pots / 1 gear):** Gold `max(180, round(qty * price * 1.35 + t * 140))`; XP `getTierArtisanXp(t, 1.25)` Artisan (`60` T1 → `349,048` T8).
+  - **Expedition Bounty (`matTier`, slay `6+2t` mobs / 1 boss / 1 floor):** Gold `round(320 * t * (1 + (t-1)*0.35))`; Tokens `15 + 12 * t`; XP `round(getTierGatherXp(t) * 2.5)` Expedition (`70` T1 → `407,223` T8).
 
 ## 5. Progression Gold & Token Sinks
 - **Monolith Blessings (Gold, `state.js:1053-1059`, `data.js:1563-1568`):** `cost = Math.round(base * 3.0^tier)` (`T1–T5`, free swap once unlocked).
   - Valor / Vitality (`base = 2,500c`): `2.5k / 7.5k / 22.5k / 67.5k / 202.5k` (`302.5g` each).
   - Fortune / Forge (`base = 3,500c`): `3.5k / 10.5k / 31.5k / 94.5k / 283.5k` (`423.5g` each). All 4 maxed = **`1,452g`**.
 - **Eldervale Relic (Tokens, `state.js:1090-1094`):** 7 classes, `T0–T10`, `cost = Math.round(400 * 1.95^tier)` (`400 → 163,069`; `334,300` per class).
-- **Quartermaster Orin (Tokens, `data.js:1690-1707`, `dungeon.js:3363-3377`):** 16 permanent upgrades (`150` to `450,000` Tokens, total `585,450`, Exp Lv.1–99) + `soul_heart` (`2,500` ×1 / `6,800` ×3).
+- **Quartermaster Orin (Tokens, `data.js:1690-1707`, `dungeon.js:2790-2805`):** 16 permanent upgrades (`150` to `450,000` Tokens, total `585,450`, Exp Lv.1–99) + `soul_heart` (`2,500` ×1 / `6,800` ×3).
 
-## 6. Gathering & Artisan XP Rates (`balance.js:36-42, 219-224`)
+## 6. Gathering & Artisan XP Rates (`balance.js:36-53, 349-354`)
 - `getTierGatherXp(T) = Math.round(28 * 3.45^(T-1))` (Fishing `0.95×`; Farming `1.4×` herb/crop, `1.8×` tree). Multiplied by `1 + INT.gatherXpBonus + getRingBonus('gatherer') / 100`.
 - `getTierArtisanXp(T, mult) = Math.round(48 * 3.45^(T-1) * mult)` (Body `1.12×`, Alchemy `0.85×`, Fish `0.72×`, Meal `0.828×`, Ammo `0.65×`). No passive Artisan XP multiplier.
 
@@ -92,8 +92,5 @@
 | **Artisan Base XP** | `48` | `166` | `571` | `1,971` | `6,800` | `23,460` | `80,939` | `279,238` |
 
 ## 7. Risks & TODOs
-- `RISK:` **Peddler & Summoning Obelisk Coin Starvation:** Raw monster coin drops were removed (`run.coins` starts at `0`), so the Peddler and `150c` Obelisk can only be funded by selling bag loot to the Peddler.
-- `RISK:` **Contract XP Collapse at High Tiers:** T8 contract XP (`990–1,540`) is `<1%` of a single T8 gathering swing (`162,889` XP).
-- `RISK:` **Dead/Hardcoded Constants:** `balance.js` `alchemyBaseXp` (`36`) & `alchemyReqMult` (`1.0`) are unused (`dungeon.js:1990` uses `getTierArtisanXp(herbTier, 0.85)`); Blessing growth (`3.0^tier`), Contract formulas, and `0.20` seed recovery live outside `balance.js`.
-- `RISK:` **Global Per-`itemId` Masterwork/Quality Flags:** Forging one Masterwork flags every copy of that `itemId` globally (including bought/dropped units and `1.35×` sell prices).
-- `TODO:` `equipToolFromRun()` (`dungeon.js:1104`) checks `gathering` for all tools including artisan tools; verify if artisan tools should check `artisan`.
+- `RISK:` **Dead/Hardcoded Constants:** `balance.js` `alchemyBaseXp` (`36`) & `alchemyReqMult` (`1.0`) are unused (`dungeon.js` uses `getTierArtisanXp(herbTier, DH.Balance.xp.alchemyXpMult)`); `0.20` seed recovery lives outside `balance.js`.
+- `RISK:` **Global Per-`itemId` Masterwork/Quality Flags:** Forging one Masterwork flags every copy of that `itemId` globally (including bought/dropped units and `1.25×` sell prices).

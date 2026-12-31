@@ -1103,9 +1103,11 @@ window.Eldervale = window.Eldervale || {};
     if (!run) return false;
     const item = DH.Data.ITEMS[itemId];
     if (!item || !item.toolType) return false;
-    const gatherLvl = DH.State.getEffectiveSkillLevel('gathering');
-    if (gatherLvl < (item.req || 1)) {
-      DH.UI.toast(`Requires Gathering Lv.${item.req} to equip ${item.name}!`, 'danger');
+    const isArt = item.toolKind === 'artisan';
+    const reqSkill = isArt ? 'artisan' : 'gathering';
+    const curLvl = DH.State.getEffectiveSkillLevel(reqSkill);
+    if (curLvl < (item.req || 1)) {
+      DH.UI.toast(`Requires ${isArt ? 'Artisan' : 'Gathering'} Lv.${item.req} to equip ${item.name}!`, 'danger');
       return false;
     }
     if (!removeBagItem(run, itemId, 1)) return false;
@@ -2170,7 +2172,7 @@ window.Eldervale = window.Eldervale || {};
         goldReward,
         tokenReward: 0,
         xpSkill: 'gathering',
-        xpReward: Math.round(bh.xpBasePerTier * t * (1 + (t - 1) * bc.xpTierScaleStep)),
+        xpReward: Math.round(DH.Balance.getTierGatherXp(t) * bh.xpGatherMult),
         cache,
       });
     }
@@ -2190,7 +2192,7 @@ window.Eldervale = window.Eldervale || {};
       const pick = candidates[Math.floor(Math.random() * candidates.length)] || { id: 'heal_pot_1', qty: 3 };
       const reqItem = DH.Data.ITEMS[pick.id];
       const goldReward = Math.max(ba.minGold, Math.round(pick.qty * (reqItem.price || ba.fallbackItemPrice) * ba.goldPriceMult + t * ba.goldTierStipend));
-      const rareMat = t >= 6 ? 'occult_essence' : t >= 4 ? 'dungeon_core' : t >= 2 ? 'frost_shard' : null;
+      const rareMat = t >= 7 ? 'warped_crystal' : t >= 6 ? 'occult_essence' : t >= 4 ? 'dungeon_core' : t >= 2 ? 'frost_shard' : null;
       const cache = [
         { id: Math.random() < ba.cacheOreChance ? `ore_t${t}` : `log_t${t}`, qty: 4 + Math.floor(Math.random() * 3) },
         { id: rareMat && Math.random() < ba.cacheRareMatChance ? rareMat : 'gem_shard', qty: rareMat ? 1 : 3 },
@@ -2207,7 +2209,7 @@ window.Eldervale = window.Eldervale || {};
         goldReward,
         tokenReward: 0,
         xpSkill: 'artisan',
-        xpReward: Math.round(ba.xpBasePerTier * t * (1 + (t - 1) * bc.xpTierScaleStep)),
+        xpReward: DH.Balance.getTierArtisanXp(t, ba.xpArtisanMult),
         cache,
       });
     }
@@ -2253,7 +2255,7 @@ window.Eldervale = window.Eldervale || {};
       goldReward,
       tokenReward,
       xpSkill: 'dungeoneering',
-      xpReward: Math.round(bb.xpBasePerTier * t * (1 + (t - 1) * bc.xpTierScaleStep)),
+      xpReward: Math.round(DH.Balance.getTierGatherXp(t) * bb.xpGatherMult),
       cache,
     });
   }

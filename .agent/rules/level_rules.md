@@ -33,10 +33,10 @@
 | **T8** | `95` | Grimsteel / Hollowwood / Voidweave / Leviathan Fin / Grimbloom / Hollow Fig | `warped_crystal` | `3,000` | `354 / 269 / 256` | `29/18/13` | `162,889 / 279,238` |
 
 - **Non-Standard Level Reqs:**
-  - **Potions (`artisanReq`, `data.js:1541-1558`):** `heal_pot_1` (`1`), `pot_mana` (`5`), `pot_combat` (`12`), `pot_gatherer`/`pot_artisan` (`14`), `heal_pot_2` (`15`), `heal_pot_t3`/`pot_rejuv` (`25`), `pot_mana_2` (`28`), `heal_pot_3` (`40`), `pot_mana_3` (`52`), `heal_pot_t5` (`55`), `heal_pot_4` (`70`), `pot_mana_4` (`80`), `heal_pot_t7` (`82`), `heal_pot_t8` (`95`).
-  - **Utility Rings (`data.js:1493-1509`):** `t1 → Lv.1`, `t2 → Lv.35`, `t3 → Lv.75`.
-  - **Skill Doors (`generator.js:440-442`):** Crit-path `clamp(1..99, playerLvl + randInt(-2, 1))`; Bonus `clamp(1..99, playerLvl + randInt(0, 5))`.
-- **Skill Gate Matrix:** Equip Gear (`Combat Lv`) | Equip Tool in Stash (`Gathering`/`Artisan` raw Lv) | Camp Craft (`Artisan` raw Lv) | Home Craft (`Artisan` eff Lv >= `req`) | Gather Node (`Gathering` eff Lv) | Plant Seed (`Gathering` raw Lv) | Skill Doors (`effectiveSkillLevel`) | Orin Rewards (`Expedition` raw Lv).
+  - **Potions (`artisanReq`, `data.js:1541-1558`):** `heal_pot_1` (`1`), `pot_mana` (`5`), `heal_pot_2` (`10`), `pot_combat` (`12`), `pot_gatherer`/`pot_artisan` (`14`), `heal_pot_t3`/`pot_rejuv` (`25`), `pot_mana_2` (`28`), `heal_pot_3` (`36`), `pot_mana_3` (`52`), `heal_pot_t5` (`55`), `heal_pot_4` (`65`), `pot_mana_4` (`80`), `heal_pot_t7` (`82`), `heal_pot_t8` (`95`).
+  - **Utility Rings (`data.js:1493-1509`):** `t1 → Lv.1` (T1), `t2 → Lv.36` (T4), `t3 → Lv.80` (T7).
+  - **Skill Doors (`generator.js:458-462`):** Crit-path `clamp(1..99, playerLvl + randInt(-2, 1))`; Bonus `clamp(1..99, playerLvl + randInt(0, 5))`; `combat` doors (`Barred Iron Gate`) are capped at `<= playerLvl` (`+0` above Combat Lv).
+- **Skill Gate Matrix:** Equip Gear (`Combat Lv`) | Equip Tool in Stash (`Gathering`/`Artisan` raw Lv) | Equip Tool in Run (`Gathering`/`Artisan` eff Lv) | Camp Craft (`Artisan` raw Lv) | Home Craft (`Artisan` eff Lv >= `req`) | Gather Node (`Gathering` eff Lv) | Plant Seed (`Gathering` raw Lv) | Skill Doors (`effectiveSkillLevel`) | Orin Rewards (`Expedition` raw Lv).
 
 ## 3. XP Curves for All 4 Skills
 - **Combat (`1–999`, `data.js:31-35`):** `XP(L) = Math.floor(65 * Math.pow(L - 1, 2.05) + 45 * (L - 1))`
@@ -86,6 +86,4 @@
 ## 6. Risks & TODOs
 - `RISK:` **Floor Number Does Not Scale Combat or Room Loot Tier (Auto Mode):** Under Auto scaling (`safeFarmLevel === null`), enemies & room loot still scale solely from `DLv` (Combat Lv), and nodes from Gathering Lv.
 - `RISK:` **Combat vs RS3 Curve Gap:** At `Lv.99`, Combat requires `789,513 XP` vs `13,034,431 XP` for Gathering/Artisan/Expedition (`16.5×` gap).
-- `RISK:` **Unboostable Combat Skill Doors:** Bonus-room `Barred Iron Gate` (`combat` door) can roll `+1..+5` above Combat Lv (`generator.js:442`), and Combat has no level-boost potion or Aura bonus.
-- `RISK:` **Potion & Utility Ring Req Drift:** e.g. `heal_pot_2` (`Lv.15` vs T2 `10`), `heal_pot_3` (`Lv.40` vs T4 `36`), `heal_pot_4` (`Lv.70` vs T6 `65`), Utility Rings (`35/75` vs T4 `36`/T7 `80`).
 - `TODO:` Decide whether non-Safe-Farm high floors should also enforce a minimum `DLv` floor.
