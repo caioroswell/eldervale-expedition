@@ -1997,8 +1997,7 @@ window.Eldervale = window.Eldervale || {};
     const speedBonus = cb.speed;
     const speedStat = cb.toolSpeed > 0 ? `${cb.speedStat} + Tool` : cb.speedStat;
     const finalTime = DH.State.getActionTime(recipe.baseTime, speedBonus);
-    const isMw = !!state.masterwork[recipe.outId];
-    const inStash = state.bank[recipe.outId] || 0;
+    const inStash = (state.bank[recipe.outId] || 0) + (state.bank[DH.Data.toMasterworkId(recipe.outId)] || 0);
     const batchQty = recipe.outQty || 1;
 
     const bonusChips = [];
@@ -2006,10 +2005,10 @@ window.Eldervale = window.Eldervale || {};
     b.saveMatChance = cb.saveMat;
 
     if (isTool) {
-      bonusChips.push(`<span class="recipe-bonus-chip">★ ${isMw ? 'MW' : pctStr(b.masterworkChance) + ' MW'}</span>`);
+      bonusChips.push(`<span class="recipe-bonus-chip">★ ${pctStr(b.masterworkChance)} MW</span>`);
       bonusChips.push(`<span class="recipe-bonus-chip">✨ ${pctStr(b.saveMatChance)} Save</span>`);
     } else if (isGear) {
-      bonusChips.push(`<span class="recipe-bonus-chip">★ ${isMw ? 'MW' : pctStr(b.masterworkChance) + ' MW'}</span>`);
+      bonusChips.push(`<span class="recipe-bonus-chip">★ ${pctStr(b.masterworkChance)} MW</span>`);
       bonusChips.push(`<span class="recipe-bonus-chip">✨ ${pctStr(b.saveMatChance)} Save</span>`);
     } else {
       if (recipe.category === 'arrows' || recipe.category === 'runes' || recipe.category === 'ammo') {
@@ -2078,7 +2077,7 @@ window.Eldervale = window.Eldervale || {};
         ? DH.Combat.getItemEffectiveStats(curId)
         : { power: 0, armour: 0, hpBonus: 0, isMasterwork: false, gearStats: { atk: 0, str: 0, con: 0, int: 0, per: 0, gatherMultBonus: 0 } };
 
-      const mwMult = isMw ? 1.15 : 1.0;
+      const mwMult = 1.0;
       const effQual = Math.max((state.craftQuality && state.craftQuality[recipe.outId]) || 0, DH.State.getArtisanCraftQuality(recipe.req || 1));
       const qualMult = 1 + effQual;
       const effStrBonus = Math.max(state.craftPowerBonus[recipe.outId] || 0, b.craftGearPowerBonus);
@@ -2271,7 +2270,7 @@ window.Eldervale = window.Eldervale || {};
           const out = DH.Data.ITEMS[r.outId];
           const unlocked = artLvl >= r.req;
           const canCraft = unlocked && DH.Dungeon.hasRecipeInputs(r);
-          const isMw = !!state.masterwork[r.outId];
+          const isMw = false;
           const isSel = selectedRecipe && selectedRecipe.id === r.id;
           const topBadge = isMw ? '★' : (out.tier ? `T${out.tier}` : '');
           const botBadge = !unlocked ? `🔒${r.req}` : (r.outQty > 1 ? `${r.outQty}×` : `Lv.${r.req}`);
@@ -2450,7 +2449,7 @@ window.Eldervale = window.Eldervale || {};
             <div class="item-left" style="min-width:0">
               <div class="item-ic">${itemIcon(id)}</div>
               <div style="min-width:0;flex:1">
-                <div class="item-title" style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${state.masterwork[id] ? '★ ' : ''}${it.name}</div>
+                <div class="item-title" style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${DH.Data.isMasterworkId(id) ? '★ ' : ''}${it.name}</div>
                 <div class="item-meta">Slot ${s + 1} • <span class="badge">${qty}/${packLimit}</span></div>
               </div>
             </div>
@@ -2536,7 +2535,7 @@ window.Eldervale = window.Eldervale || {};
       : (bankIds[0] || null);
     const selItem = selId ? DH.Data.ITEMS[selId] : null;
     const selQty = selId ? (state.bank[selId] || 0) : 0;
-    const selMw = selId ? !!state.masterwork[selId] : false;
+    const selMw = selId ? DH.Data.isMasterworkId(selId) : false;
     const selLocked = selId ? DH.State.isItemLocked(selId) : false;
     const selSellUnit = selId && DH.Dungeon.getBankSellUnitPrice ? DH.Dungeon.getBankSellUnitPrice(selId) : 0;
 
@@ -2611,7 +2610,7 @@ window.Eldervale = window.Eldervale || {};
       ? `<div class="stash-grid">${bankIds.map((id) => {
           const it = DH.Data.ITEMS[id];
           const qty = state.bank[id];
-          const mw = !!state.masterwork[id];
+          const mw = DH.Data.isMasterworkId(id);
           const isSel = id === selId;
           const isLocked = DH.State.isItemLocked(id);
           const isUpg = isGearUpgrade(id, eqNow, state.toolbelt);
@@ -2733,7 +2732,7 @@ window.Eldervale = window.Eldervale || {};
         `;
       }
 
-      const isMw = !!state.masterwork[id];
+      const isMw = DH.Data.isMasterworkId(id);
       const badgeTxt = m.key === 'ammo'
         ? `×${inv[id] || 0}`
         : `${isMw ? '★' : ''}T${it.tier || 1}`;
@@ -2765,7 +2764,7 @@ window.Eldervale = window.Eldervale || {};
     const miniSummary = gathSlots.map((ts) => {
       const id = belt[ts.key];
       const it = id ? DH.Data.ITEMS[id] : null;
-      const isMw = it && state.masterwork && state.masterwork[id];
+      const isMw = !!(it && DH.Data.isMasterworkId(id));
       return `<span>${ts.icon}${it ? `${isMw ? '★' : ''}T${it.tier}` : '—'}</span>`;
     }).join('') + `<span style="opacity:0.75">• 3🔨</span>`;
 
@@ -3361,7 +3360,7 @@ window.Eldervale = window.Eldervale || {};
     if (selSellId) {
       const it = DH.Data.ITEMS[selSellId];
       const qty = state.bank[selSellId] || 0;
-      const mw = !!state.masterwork[selSellId];
+      const mw = DH.Data.isMasterworkId(selSellId);
       const val = DH.Dungeon.getBankSellUnitPrice(selSellId);
       sellInspectHtml = `
         <div class="inline-inspect-bar">
@@ -3385,7 +3384,7 @@ window.Eldervale = window.Eldervale || {};
       ? `<div class="stash-grid">${sellIds.map((id) => {
           const it = DH.Data.ITEMS[id];
           const qty = state.bank[id];
-          const mw = !!state.masterwork[id];
+          const mw = DH.Data.isMasterworkId(id);
           const isSel = id === selSellId;
           const topBadge = mw ? '★' : (it.tier ? `T${it.tier}` : '');
           return `
@@ -4864,7 +4863,7 @@ window.Eldervale = window.Eldervale || {};
     if (selBagId) {
       const it = DH.Data.ITEMS[selBagId];
       const qty = run.bag[selBagId] || 0;
-      const mw = !!state.masterwork[selBagId];
+      const mw = DH.Data.isMasterworkId(selBagId);
       const locked = DH.State.isItemLocked(selBagId);
       const actions = [];
       if (it.toolType) actions.push(`<button class="btn btn-xs btn-success" data-action="run-equip-tool" data-id="${selBagId}">🧰 Toolbelt</button>`);
@@ -4894,7 +4893,7 @@ window.Eldervale = window.Eldervale || {};
       ? `<div class="stash-grid">${bagIds.map((id) => {
           const it = DH.Data.ITEMS[id];
           const qty = run.bag[id];
-          const mw = !!state.masterwork[id];
+          const mw = DH.Data.isMasterworkId(id);
           const isSel = id === selBagId;
           const isLocked = DH.State.isItemLocked(id);
           const isUpg = isGearUpgrade(id, run.equipment, state.toolbelt);

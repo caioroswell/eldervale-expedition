@@ -92,4 +92,4 @@
 | **Artisan Base XP** | `48` | `166` | `571` | `1,971` | `6,800` | `23,460` | `80,939` | `279,238` |
 
 ## 7. Risks & TODOs
-- `RISK:` **Global Per-`itemId` Masterwork/Quality Flags:** Forging one Masterwork flags every copy of that `itemId` globally (including bought/dropped units and `1.25×` sell prices).
+- *(Global per-`itemId` Masterwork risk resolved: crafted Masterwork copies now use `<baseId>__mw` suffixed stack keys; drops and Merchant/Peddler purchases always spawn plain `baseId`. `craftPowerBonus` and `craftQuality` remain per-`baseItemId` craft mastery.)*

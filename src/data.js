@@ -1853,6 +1853,36 @@ window.Eldervale = window.Eldervale || {};
     rareQty: 1,
   };
 
+  // --- Per-Instance Masterwork Key Helpers (<baseId>__mw) ---
+  const MW_SUFFIX = '__mw';
+  function isMasterworkId(id) {
+    return typeof id === 'string' && id.endsWith(MW_SUFFIX);
+  }
+  function baseItemId(id) {
+    return isMasterworkId(id) ? id.slice(0, -MW_SUFFIX.length) : id;
+  }
+  function toMasterworkId(id) {
+    return `${baseItemId(id)}${MW_SUFFIX}`;
+  }
+  function getItem(id) {
+    if (!id) return null;
+    return ITEMS[baseItemId(id)] || null;
+  }
+  const ITEMS_PROXY = new Proxy(ITEMS, {
+    get(target, prop, receiver) {
+      if (typeof prop === 'string' && prop.endsWith(MW_SUFFIX) && !(prop in target)) {
+        return target[prop.slice(0, -MW_SUFFIX.length)];
+      }
+      return Reflect.get(target, prop, receiver);
+    },
+    has(target, prop) {
+      if (typeof prop === 'string' && prop.endsWith(MW_SUFFIX) && !(prop in target)) {
+        return prop.slice(0, -MW_SUFFIX.length) in target;
+      }
+      return Reflect.has(target, prop);
+    },
+  });
+
   DH.Data = {
     APP_VERSION: 'v0.7.4',
     XP_TABLE,
@@ -1875,7 +1905,11 @@ window.Eldervale = window.Eldervale || {};
     KEY_BY_ID,
     TIERS,
     ITEM_FILTER_GROUPS,
-    ITEMS,
+    ITEMS: ITEMS_PROXY,
+    isMasterworkId,
+    baseItemId,
+    toMasterworkId,
+    getItem,
     hasTag,
     UTILITY_RINGS,
     RARE_MATERIALS,

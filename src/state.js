@@ -362,6 +362,7 @@ window.Eldervale = window.Eldervale || {};
 
       // Crafted Masterwork tracking (+15% stats on itemId), STR craft power bonus & Artisan Craft Quality (+2.5%/lvl over req, max +30%)
       masterwork: {},
+      mwInstanceMigrated: true,
       craftPowerBonus: {},
       craftQuality: {},
 
@@ -520,11 +521,11 @@ window.Eldervale = window.Eldervale || {};
   }
 
   function getItemGearBonus(itemId) {
-    const it = DH.Data.ITEMS[itemId];
+    const it = DH.Data.getItem(itemId);
     if (!it) {
       return { atk: 0, str: 0, con: 0, int: 0, per: 0, gatherMultBonus: 0, isMasterwork: false };
     }
-    const isMw = !!state.masterwork[itemId];
+    const isMw = DH.Data.isMasterworkId(itemId);
     const mult = isMw ? DH.Balance.gear.masterworkStatMult : 1.0;
     const sb = it.statBonus || {};
     return {
@@ -577,9 +578,9 @@ window.Eldervale = window.Eldervale || {};
   function getEquippedRingEffects() {
     const eq = getEquippedGearIds();
     const ringId = eq && eq.ring;
-    const it = ringId ? DH.Data.ITEMS[ringId] : null;
+    const it = ringId ? DH.Data.getItem(ringId) : null;
     const eff = (it && it.ringEffect) || {};
-    const mwMult = (ringId && state.masterwork && state.masterwork[ringId]) ? DH.Balance.gear.masterworkStatMult : 1.0;
+    const mwMult = DH.Data.isMasterworkId(ringId) ? DH.Balance.gear.masterworkStatMult : 1.0;
     return {
       critBonus: Number(((eff.critBonus || 0) * mwMult).toFixed(4)),
       goldFindBonus: Number(((eff.goldFindBonus || 0) * mwMult).toFixed(4)),
@@ -783,12 +784,12 @@ window.Eldervale = window.Eldervale || {};
     if (!toolId) {
       return { speedBonus: 0, yieldBonus: 0, artisanSpeedBonus: 0, masterworkBonus: 0, saveMatBonus: 0, isMasterwork: false, tier: 0, kind: 'gathering' };
     }
-    const it = DH.Data.ITEMS[toolId];
+    const it = DH.Data.getItem(toolId);
     if (!it || !it.toolType) {
       return { speedBonus: 0, yieldBonus: 0, artisanSpeedBonus: 0, masterworkBonus: 0, saveMatBonus: 0, isMasterwork: false, tier: 0, kind: 'gathering' };
     }
-    const isMw = !!(state.masterwork && state.masterwork[toolId]);
-    const mwMult = isMw ? 1.15 : 1.0;
+    const isMw = DH.Data.isMasterworkId(toolId);
+    const mwMult = isMw ? DH.Balance.gear.masterworkStatMult : 1.0;
     return {
       speedBonus: Number(((it.gatherSpeedBonus || 0) * mwMult).toFixed(3)),
       yieldBonus: Number(((it.gatherYieldBonus || 0) * mwMult).toFixed(3)),
@@ -1288,6 +1289,45 @@ window.Eldervale = window.Eldervale || {};
       if (!state.equipment) {
         state.equipment = createEmptyEquipment();
       }
+      if (!parsed.mwInstanceMigrated) {
+        const mwSet = new Set(Object.keys(state.masterwork || {}).filter((k) => !!state.masterwork[k]));
+        if (mwSet.size > 0 && DH.Data && DH.Data.toMasterworkId) {
+          const remapSlots = (obj) => {
+            if (!obj || typeof obj !== 'object') return;
+            for (const slot of Object.keys(obj)) {
+              const id = obj[slot];
+              if (id && mwSet.has(id)) obj[slot] = DH.Data.toMasterworkId(id);
+            }
+          };
+          const remapCountMap = (mapObj, isBool = false) => {
+            if (!mapObj || typeof mapObj !== 'object') return;
+            for (const id of Object.keys(mapObj)) {
+              if (!mwSet.has(id)) continue;
+              const val = mapObj[id];
+              const mwId = DH.Data.toMasterworkId(id);
+              delete mapObj[id];
+              if (isBool) mapObj[mwId] = !!(mapObj[mwId] || val);
+              else mapObj[mwId] = (mapObj[mwId] || 0) + (Number(val) || 0);
+            }
+          };
+          remapSlots(state.equipment);
+          remapSlots(state.toolbelt);
+          if (Array.isArray(state.loadouts)) {
+            for (const p of state.loadouts) {
+              if (p && p.equipment) remapSlots(p.equipment);
+            }
+          }
+          remapCountMap(state.bank, false);
+          remapCountMap(state.dungeonPack, false);
+          remapCountMap(state.lockedItems, true);
+          if (state.run) {
+            remapSlots(state.run.equipment);
+            remapCountMap(state.run.bag, false);
+          }
+        }
+        state.masterwork = {};
+      }
+      state.mwInstanceMigrated = true;
       if (state.equipment.ammo === 'law_rune') {
         state.equipment.ammo = null;
       }

@@ -1231,10 +1231,10 @@ window.Eldervale = window.Eldervale || {};
 
   function getBankSellUnitPrice(itemId) {
     const state = DH.State.get();
-    const item = DH.Data.ITEMS[itemId];
+    const item = DH.Data.getItem(itemId);
     if (!item) return 0;
     const ec = DH.Balance.economy;
-    const mwMult = state.masterwork && state.masterwork[itemId] ? ec.masterworkSellMult : 1.0;
+    const mwMult = DH.Data.isMasterworkId(itemId) ? ec.masterworkSellMult : 1.0;
     const sellBonus = (state.rewards && state.rewards.charming_imp ? 0.15 : 0) + (DH.State.getEquippedRingEffects().goldFindBonus || 0);
     const maxRatio = ec.merchantSellMaxRatio || 0.42;
     const effectiveRatio = Math.min(maxRatio, ec.merchantSellRatio * mwMult * (1 + sellBonus));
@@ -1613,11 +1613,11 @@ window.Eldervale = window.Eldervale || {};
       const baseQty = recipe.outQty || 1;
       const extraOut = !recipe.isGear && Math.random() < b.extraOutputChance;
       const outQty = extraOut ? baseQty * 2 : baseQty;
-      DH.State.addBankItem(recipe.outId, outQty);
 
-      // ATK Masterwork (+15% stats), STR Bonus Power & Artisan Craft Quality (+2.5%/lvl over req, max +30%) on crafted gear!
+      // ATK Masterwork (+15% stats, per-instance __mw), STR Bonus Power & Artisan Craft Quality on crafted gear!
       let mwMsg = '';
       let qualMsg = '';
+      let isMw = false;
       if (recipe.isGear) {
         if (!recipe.isTool && b.craftGearPowerBonus > 0) {
           state.craftPowerBonus[recipe.outId] = Math.max(
@@ -1635,11 +1635,13 @@ window.Eldervale = window.Eldervale || {};
           }
         }
         if (Math.random() < cb.masterwork) {
-          state.masterwork[recipe.outId] = true;
+          isMw = true;
           state.records.masterworksForged += 1;
           mwMsg = ' ★MASTERWORK (+15%)!';
         }
       }
+      const grantedId = isMw ? DH.Data.toMasterworkId(recipe.outId) : recipe.outId;
+      DH.State.addBankItem(grantedId, outQty);
 
       state.records.itemsCrafted += outQty;
       DH.State.addSkillXp('artisan', recipe.xp);
@@ -2504,7 +2506,6 @@ window.Eldervale = window.Eldervale || {};
         if (tierDef.rareReq) removeBagItem(run, tierDef.rareReq, 1);
       }
       const outId = recipeType === 'smith_wep' ? `melee_wep_t${t}` : `melee_arm_t${t}`;
-      addBagItem(run, outId, 1);
       if (b.craftGearPowerBonus > 0) {
         state.craftPowerBonus[outId] = Math.max(state.craftPowerBonus[outId] || 0, b.craftGearPowerBonus);
       }
@@ -2516,10 +2517,13 @@ window.Eldervale = window.Eldervale || {};
         qualMsg = ` [+${Math.round(artQual * 100)}% Quality!]`;
       }
       let mw = '';
+      let isMw = false;
       if (Math.random() < b.masterworkChance) {
-        state.masterwork[outId] = true;
+        isMw = true;
+        state.records.masterworksForged += 1;
         mw = ' ★MASTERWORK!';
       }
+      addBagItem(run, isMw ? DH.Data.toMasterworkId(outId) : outId, 1);
       const xp = DH.Balance.getTierArtisanXp(t, recipeType === 'smith_arm' ? 1.12 : 1.0);
       DH.State.addSkillXp('artisan', xp);
       DH.UI.toast(`🔨 Forged ${DH.Data.ITEMS[outId].name}${mw}${qualMsg} (+${xp} Artisan XP)!`, (mw || qualMsg) ? 'gold' : 'success');
@@ -2549,7 +2553,6 @@ window.Eldervale = window.Eldervale || {};
         if (tierDef.rareReq) removeBagItem(run, tierDef.rareReq, 1);
       }
       const outId = recipeType === 'fletch_bow' ? `ranged_wep_t${t}` : `magic_wep_t${t}`;
-      addBagItem(run, outId, 1);
       if (b.craftGearPowerBonus > 0) {
         state.craftPowerBonus[outId] = Math.max(state.craftPowerBonus[outId] || 0, b.craftGearPowerBonus);
       }
@@ -2561,10 +2564,13 @@ window.Eldervale = window.Eldervale || {};
         qualMsg = ` [+${Math.round(artQual * 100)}% Quality!]`;
       }
       let mw = '';
+      let isMw = false;
       if (Math.random() < b.masterworkChance) {
-        state.masterwork[outId] = true;
+        isMw = true;
+        state.records.masterworksForged += 1;
         mw = ' ★MASTERWORK!';
       }
+      addBagItem(run, isMw ? DH.Data.toMasterworkId(outId) : outId, 1);
       const xp = DH.Balance.getTierArtisanXp(t, 1.0);
       DH.State.addSkillXp('artisan', xp);
       DH.UI.toast(`🏹 Crafted ${DH.Data.ITEMS[outId].name}${mw}${qualMsg} (+${xp} Artisan XP)!`, (mw || qualMsg) ? 'gold' : 'success');

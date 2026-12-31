@@ -17,15 +17,16 @@ window.Eldervale = window.Eldervale || {};
 
   function getItemEffectiveStats(itemId) {
     const state = DH.State.get();
-    const item = DH.Data.ITEMS[itemId];
+    const item = DH.Data.getItem(itemId);
     if (!item) {
       return { power: 0, armour: 0, hpBonus: 0, isMasterwork: false, artQual: 0, gearStats: { atk: 0, str: 0, con: 0, int: 0, per: 0, gatherMultBonus: 0 } };
     }
-    const isMw = !!state.masterwork[itemId];
-    const mwMult = isMw ? 1.15 : 1.0;
-    const artQual = (state.craftQuality && state.craftQuality[itemId]) || 0;
+    const baseId = DH.Data.baseItemId(itemId);
+    const isMw = DH.Data.isMasterworkId(itemId);
+    const mwMult = isMw ? DH.Balance.gear.masterworkStatMult : 1.0;
+    const artQual = (state.craftQuality && state.craftQuality[baseId]) || 0;
     const qualMult = 1 + artQual;
-    const strBonus = state.craftPowerBonus[itemId] || 0;
+    const strBonus = (state.craftPowerBonus && state.craftPowerBonus[baseId]) || 0;
     const gearStats = DH.State.getItemGearBonus(itemId);
     return {
       power: Math.round(((item.power || 0) + strBonus) * mwMult * qualMult),
