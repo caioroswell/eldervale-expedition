@@ -1259,8 +1259,8 @@ window.Eldervale = window.Eldervale || {};
   function sellFromBank(itemId, qty = 1) {
     const state = DH.State.get();
     const item = DH.Data.ITEMS[itemId];
-    if (DH.State.isItemLocked && DH.State.isItemLocked(itemId)) {
-      DH.UI.toast('🔒 Item is locked! Unlock it in Item Info before selling.', 'danger');
+    if (DH.State.getItemTag && DH.State.getItemTag(itemId) === 'keep') {
+      DH.UI.toast('🔒 Item is tagged Keep! Clear Keep in Item Info before selling.', 'danger');
       return false;
     }
     const avail = state.bank[itemId] || 0;
@@ -1274,13 +1274,17 @@ window.Eldervale = window.Eldervale || {};
     return true;
   }
 
-  function sellAllUnlockedInFilter(itemIds) {
+  function sellAllTaggedFromBank(itemIds) {
     const state = DH.State.get();
+    const candidates = Array.isArray(itemIds)
+      ? itemIds
+      : Object.keys(state.bank || {});
     let totalCount = 0;
     let totalGold = 0;
-    for (const id of (itemIds || [])) {
+    for (const id of candidates) {
       if (id === 'soul_heart') continue;
-      if (DH.State.isItemLocked && DH.State.isItemLocked(id)) continue;
+      if (!DH.State.getItemTag || DH.State.getItemTag(id) !== 'sell') continue;
+      if (DH.State.isManualSellOnly && DH.State.isManualSellOnly(id)) continue;
       const qty = state.bank[id] || 0;
       if (qty <= 0 || !DH.Data.ITEMS[id]) continue;
       const unit = getBankSellUnitPrice(id);
@@ -1290,12 +1294,16 @@ window.Eldervale = window.Eldervale || {};
     }
     if (totalCount > 0) {
       state.gold += totalGold;
-      DH.UI.toast(`🪙 Sold ${totalCount} unlocked items for ${DH.UI.formatMoneyText(totalGold)}!`, 'gold');
+      DH.UI.toast(`🪙 Sold ${totalCount} tagged item${totalCount === 1 ? '' : 's'} for ${DH.UI.formatMoneyText(totalGold)}!`, 'gold');
       DH.State.save();
     } else {
-      DH.UI.toast('Nothing unlocked to sell in this view.', 'info');
+      DH.UI.toast('No items tagged "Sell" to sell.', 'info');
     }
     return { count: totalCount, gold: totalGold };
+  }
+
+  function sellAllUnlockedInFilter(itemIds) {
+    return sellAllTaggedFromBank(itemIds);
   }
 
   function activateAltarBlessing(blessingId) {
@@ -2953,6 +2961,7 @@ window.Eldervale = window.Eldervale || {};
     buyFromMarket,
     getBankSellUnitPrice,
     sellFromBank,
+    sellAllTaggedFromBank,
     sellAllUnlockedInFilter,
     activateAltarBlessing,
     upgradeAltarBlessing,

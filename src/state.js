@@ -358,6 +358,8 @@ window.Eldervale = window.Eldervale || {};
       },
       // Strongbox item protection locks & last packed Dungeon Pack template for 1-click Refill
       lockedItems: {},
+      itemTags: {},
+      itemTagsMigrated: true,
       lastPackTemplate: {},
 
       // Crafted Masterwork tracking (+15% stats on itemId), STR craft power bonus & Artisan Craft Quality (+2.5%/lvl over req, max +30%)
@@ -927,21 +929,51 @@ window.Eldervale = window.Eldervale || {};
     return MAX_LOADOUT_PRESETS;
   }
 
+  function isManualSellOnly(itemId) {
+    if (!itemId) return false;
+    const baseId = DH.Data.baseItemId ? DH.Data.baseItemId(itemId) : itemId;
+    const item = DH.Data.getItem ? DH.Data.getItem(baseId) : DH.Data.ITEMS[baseId];
+    if (!item) return false;
+    if (item.category === 'material' || item.category === 'dungeon_mat' || item.category === 'seed') return true;
+    if (DH.Data.hasTag && (DH.Data.hasTag(baseId, 'material') || DH.Data.hasTag(baseId, 'seed'))) return true;
+    return false;
+  }
+
+  function getItemTag(itemId) {
+    if (!itemId || !state || !state.itemTags) return null;
+    const tag = state.itemTags[itemId];
+    if (tag === 'sell' && isManualSellOnly(itemId)) return null;
+    return (tag === 'keep' || tag === 'sell') ? tag : null;
+  }
+
+  function setItemTag(itemId, tag) {
+    if (!itemId) return null;
+    if (!state.itemTags || typeof state.itemTags !== 'object') state.itemTags = {};
+    if (!state.lockedItems || typeof state.lockedItems !== 'object') state.lockedItems = {};
+    if (tag === 'sell' && isManualSellOnly(itemId)) {
+      return getItemTag(itemId);
+    }
+    const cur = getItemTag(itemId);
+    if (!tag || tag === cur) {
+      delete state.itemTags[itemId];
+      delete state.lockedItems[itemId];
+      save();
+      return null;
+    }
+    if (tag !== 'keep' && tag !== 'sell') return cur;
+    state.itemTags[itemId] = tag;
+    if (tag === 'keep') state.lockedItems[itemId] = true;
+    else delete state.lockedItems[itemId];
+    save();
+    return tag;
+  }
+
   function isItemLocked(itemId) {
-    return !!(state && state.lockedItems && state.lockedItems[itemId]);
+    return getItemTag(itemId) === 'keep';
   }
 
   function toggleItemLock(itemId) {
-    if (!itemId) return false;
-    if (!state.lockedItems || typeof state.lockedItems !== 'object') state.lockedItems = {};
-    if (state.lockedItems[itemId]) {
-      delete state.lockedItems[itemId];
-      save();
-      return false;
-    }
-    state.lockedItems[itemId] = true;
-    save();
-    return true;
+    return setItemTag(itemId, 'keep') === 'keep';
   }
 
   function savePackTemplate() {
@@ -1335,6 +1367,8 @@ window.Eldervale = window.Eldervale || {};
         loadouts: migratedLoadouts,
         activeLoadoutIndex: typeof parsed.activeLoadoutIndex === 'number' ? parsed.activeLoadoutIndex : null,
         lockedItems: (parsed.lockedItems && typeof parsed.lockedItems === 'object') ? { ...parsed.lockedItems } : {},
+        itemTags: (parsed.itemTags && typeof parsed.itemTags === 'object') ? { ...parsed.itemTags } : {},
+        itemTagsMigrated: !!parsed.itemTagsMigrated,
         lastPackTemplate: (parsed.lastPackTemplate && typeof parsed.lastPackTemplate === 'object') ? { ...parsed.lastPackTemplate } : {},
         setup: { ...fresh.setup, ...(parsed.setup || {}), partySize: 1 },
         ui: { ...fresh.ui, ...(parsed.ui || {}) },
@@ -1410,6 +1444,23 @@ window.Eldervale = window.Eldervale || {};
         state.masterwork = {};
       }
       state.mwInstanceMigrated = true;
+      if (!parsed.itemTagsMigrated) {
+        if (!state.itemTags || typeof state.itemTags !== 'object') state.itemTags = {};
+        for (const k of Object.keys(state.lockedItems || {})) {
+          if (state.lockedItems[k] && !state.itemTags[k]) {
+            state.itemTags[k] = 'keep';
+          }
+        }
+        state.itemTagsMigrated = true;
+      }
+      if (state.itemTags && typeof state.itemTags === 'object') {
+        for (const k of Object.keys(state.itemTags)) {
+          const v = state.itemTags[k];
+          if ((v !== 'keep' && v !== 'sell') || (v === 'sell' && isManualSellOnly(k))) {
+            delete state.itemTags[k];
+          }
+        }
+      }
       if (state.equipment.ammo === 'law_rune') {
         state.equipment.ammo = null;
       }
@@ -1751,6 +1802,9 @@ window.Eldervale = window.Eldervale || {};
     getMaxPackStack,
     getPackStackLimit,
     getMaxLoadoutPresets,
+    isManualSellOnly,
+    getItemTag,
+    setItemTag,
     isItemLocked,
     toggleItemLock,
     savePackTemplate,

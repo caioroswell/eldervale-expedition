@@ -2627,6 +2627,12 @@ window.Eldervale = window.Eldervale || {};
     const packLimit = DH.State.getPackStackLimit();
     const packIds = Object.keys(state.dungeonPack || {}).filter((id) => state.dungeonPack[id] > 0 && DH.Data.ITEMS[id]);
 
+    const isSellTaggedEligible = (id) => (
+      id !== 'soul_heart' &&
+      DH.State.getItemTag(id) === 'sell' &&
+      !DH.State.isManualSellOnly(id)
+    );
+
     const getVisibleBankIds = () => {
       const allIds = Object.keys(state.bank).filter((id) => state.bank[id] > 0 && DH.Data.ITEMS[id]);
       const filter = state.ui.stashFilter || 'all';
@@ -2635,7 +2641,11 @@ window.Eldervale = window.Eldervale || {};
       const sortMode = state.ui.stashSort || 'tier';
       const SLOT_ORDER = { weapon: 1, shield: 2, head: 3, body: 4, legs: 5, gloves: 6, boots: 7, cape: 8, neck: 9, ring: 10, ammo: 11 };
 
-      let ids = filter === 'all' ? allIds : allIds.filter((id) => DH.Data.hasTag(id, filter));
+      let ids = filter === 'all'
+        ? allIds
+        : (filter === 'tagged_sell'
+            ? allIds.filter((id) => isSellTaggedEligible(id))
+            : allIds.filter((id) => DH.Data.hasTag(id, filter)));
       if (filter === 'equipment' && gearStyle !== 'all') {
         ids = ids.filter((id) => DH.Data.hasTag(id, gearStyle));
       }
@@ -2658,11 +2668,16 @@ window.Eldervale = window.Eldervale || {};
     };
 
     const { allIds: allBankIds, ids: bankIds } = getVisibleBankIds();
+    const taggedSellIds = allBankIds.filter((id) => isSellTaggedEligible(id));
     const stashFilter = state.ui.stashFilter || 'all';
     const stashGearStyle = state.ui.stashGearStyle || 'all';
     const stashSort = state.ui.stashSort || 'tier';
     const stashSearch = state.ui.stashSearch || '';
-    const stashFilterBar = renderTagFilterStrip(allBankIds, stashFilter, 'set-stash-filter', null, 'is-scrollable');
+    const baseFilterBar = renderTagFilterStrip(allBankIds, stashFilter, 'set-stash-filter', null, 'is-scrollable');
+    const taggedSellPill = `<button class="filter-pill filter-pill-sell ${stashFilter === 'tagged_sell' ? 'active' : ''}" data-action="set-stash-filter" data-filter="tagged_sell">🪙 Tagged: Sell (${taggedSellIds.length})</button>`;
+    const stashFilterBar = baseFilterBar
+      ? baseFilterBar.replace('</div>', `${taggedSellPill}</div>`)
+      : `<div class="filter-strip is-scrollable">${taggedSellPill}</div>`;
     const gearSubFilterBar = stashFilter === 'equipment'
       ? `<div class="stash-subfilter-strip">${[
           { id: 'all', label: 'All Gear', icon: '📦' },
@@ -2690,7 +2705,9 @@ window.Eldervale = window.Eldervale || {};
     const selItem = selId ? DH.Data.ITEMS[selId] : null;
     const selQty = selId ? (state.bank[selId] || 0) : 0;
     const selMw = selId ? DH.Data.isMasterworkId(selId) : false;
-    const selLocked = selId ? DH.State.isItemLocked(selId) : false;
+    const selTag = selId ? DH.State.getItemTag(selId) : null;
+    const selKeep = selTag === 'keep';
+    const selManualOnly = selId ? DH.State.isManualSellOnly(selId) : false;
     const selSellUnit = selId && DH.Dungeon.getBankSellUnitPrice ? DH.Dungeon.getBankSellUnitPrice(selId) : 0;
 
     let infoCardHtml = `
@@ -2732,11 +2749,24 @@ window.Eldervale = window.Eldervale || {};
           }
         }
       }
-      actionBtns += `<button class="btn btn-xs ${selLocked ? 'btn-gold' : ''}" data-action="stash-toggle-lock" data-id="${selId}">${selLocked ? '🔓 Unlock' : '🔒 Lock'}</button>`;
-      actionBtns += `<button class="btn btn-xs btn-danger" data-action="stash-quick-sell" data-id="${selId}" data-qty="1" ${selLocked ? 'disabled' : ''} title="${selLocked ? 'Unlock item first' : 'Quick-sell 1'}">🪙 Sell 1 (${formatMoneyText(selSellUnit)})</button>`;
+      actionBtns += `<button class="btn btn-xs btn-danger" data-action="stash-quick-sell" data-id="${selId}" data-qty="1" ${selKeep ? 'disabled' : ''} title="${selKeep ? 'Clear Keep tag first' : 'Quick-sell 1'}">🪙 Sell 1 (${formatMoneyText(selSellUnit)})</button>`;
       if (selQty > 1) {
-        actionBtns += `<button class="btn btn-xs btn-danger" data-action="stash-quick-sell" data-id="${selId}" data-qty="${selQty}" ${selLocked ? 'disabled' : ''}>Sell All (${selQty})</button>`;
+        actionBtns += `<button class="btn btn-xs btn-danger" data-action="stash-quick-sell" data-id="${selId}" data-qty="${selQty}" ${selKeep ? 'disabled' : ''}>Sell All (${selQty})</button>`;
       }
+
+      const tagToggleHtml = selManualOnly
+        ? `<div class="stash-tag-row">
+            <button class="stash-tag-btn is-keep ${selKeep ? 'active' : ''}" data-action="stash-set-tag" data-id="${selId}" data-tag="keep">🔒 Keep</button>
+            <span class="tag-manual-note">Manual sell only</span>
+          </div>`
+        : `<div class="stash-tag-row">
+            <button class="stash-tag-btn is-keep ${selKeep ? 'active' : ''}" data-action="stash-set-tag" data-id="${selId}" data-tag="keep">🔒 Keep</button>
+            <button class="stash-tag-btn is-sell ${selTag === 'sell' ? 'active' : ''}" data-action="stash-set-tag" data-id="${selId}" data-tag="sell">🪙 Sell</button>
+          </div>`;
+
+      const tagStatusBadge = selKeep
+        ? ' <span class="badge">🔒 Keep</span>'
+        : (selTag === 'sell' ? ' <span class="badge badge-sell-tag">🪙 Sell</span>' : '');
 
       const compareGridHtml = renderItemCompareGrid(selId, eqNow, state.toolbelt);
       const tagBadge = selItem.toolType
@@ -2746,7 +2776,7 @@ window.Eldervale = window.Eldervale || {};
       infoCardHtml = `
         <div class="inline-inspect-bar" style="margin-bottom:10px">
           <div class="card-header" style="margin-bottom:6px">
-            <div class="card-title">🔍 Item Info${selLocked ? ' <span class="badge">🔒 Locked</span>' : ''}</div>
+            <div class="card-title">🔍 Item Info${tagStatusBadge}</div>
             <span class="chip">×${selQty} in Strongbox</span>
           </div>
           <div class="stash-info-top">
@@ -2757,6 +2787,7 @@ window.Eldervale = window.Eldervale || {};
               ${statLine}
             </div>
           </div>
+          ${tagToggleHtml}
           ${compareGridHtml}
           <div class="stash-info-actions" style="margin-top:8px">${actionBtns}</div>
         </div>
@@ -2769,12 +2800,15 @@ window.Eldervale = window.Eldervale || {};
           const qty = state.bank[id];
           const mw = DH.Data.isMasterworkId(id);
           const isSel = id === selId;
-          const isLocked = DH.State.isItemLocked(id);
+          const tag = DH.State.getItemTag(id);
           const isUpg = isGearUpgrade(id, eqNow, state.toolbelt);
           const topBadge = mw ? '★' : (it.tier ? `T${it.tier}` : '');
+          const tagCorner = tag === 'keep'
+            ? `<span class="stash-tile-lock" title="Tagged Keep">🔒</span>`
+            : (tag === 'sell' ? `<span class="stash-tile-sell" title="Tagged Sell">🪙</span>` : '');
           return `
             <button class="stash-tile ${isSel ? 'selected' : ''} ${mw ? 'is-mw' : ''}" data-action="select-stash-item" data-id="${id}" title="${esc(it.name)} (×${qty})">
-              ${isLocked ? `<span class="stash-tile-lock" title="Locked">🔒</span>` : ''}
+              ${tagCorner}
               ${topBadge ? `<span class="stash-tile-tier ${mw ? 'mw' : ''}">${topBadge}</span>` : ''}
               ${isUpg ? `<span class="stash-tile-upg" title="Upgrade over equipped">↑</span>` : ''}
               <span class="stash-tile-ic">${itemIcon(id)}</span>
@@ -2782,15 +2816,14 @@ window.Eldervale = window.Eldervale || {};
             </button>
           `;
         }).join('')}</div>`
-      : `<div class="empty-state">${allBankIds.length > 0 ? 'No items match this filter.' : 'Your Strongbox is empty. Buy supplies from the Merchant or delve the Dungeon!'}</div>`;
+      : `<div class="empty-state">${allBankIds.length > 0 ? (stashFilter === 'tagged_sell' ? 'No items tagged "Sell". Tap an item and press 🪙 Sell to mark it.' : 'No items match this filter.') : 'Your Strongbox is empty. Buy supplies from the Merchant or delve the Dungeon!'}</div>`;
 
-    const unlockedCountInView = bankIds.filter((id) => id !== 'soul_heart' && !DH.State.isItemLocked(id)).length;
     return `
       <div class="split-single">
         <div class="card">
           <div class="card-header">
             <div class="card-title">📦 Strongbox Vault (${bankIds.length}/${allBankIds.length})</div>
-            <button type="button" class="btn btn-xs btn-danger" data-action="stash-sell-unlocked-prompt" ${unlockedCountInView <= 0 ? 'disabled' : ''}>🪙 Sell Unlocked</button>
+            <button type="button" class="btn btn-xs btn-danger" data-action="stash-sell-tagged-prompt" ${taggedSellIds.length <= 0 ? 'disabled' : ''}>🪙 Sell Tagged (${taggedSellIds.length})</button>
           </div>
           ${stashFilterBar}
           ${gearSubFilterBar}
@@ -3458,6 +3491,7 @@ window.Eldervale = window.Eldervale || {};
     }).join('');
 
     const allSellIds = Object.keys(state.bank).filter((id) => state.bank[id] > 0 && DH.Data.ITEMS[id]);
+    const merchantTaggedSellIds = allSellIds.filter((id) => id !== 'soul_heart' && DH.State.getItemTag(id) === 'sell' && !DH.State.isManualSellOnly(id));
     const sellFilter = state.ui.sellFilter || 'all';
     const sellIds = sellFilter === 'all' ? allSellIds : allSellIds.filter((id) => DH.Data.hasTag(id, sellFilter));
     const sellFilterBar = renderTagFilterStrip(allSellIds, sellFilter, 'set-sell-filter');
@@ -3471,19 +3505,25 @@ window.Eldervale = window.Eldervale || {};
       const qty = state.bank[selSellId] || 0;
       const mw = DH.Data.isMasterworkId(selSellId);
       const val = DH.Dungeon.getBankSellUnitPrice(selSellId);
+      const sTag = DH.State.getItemTag(selSellId);
+      const sKeep = sTag === 'keep';
+      const sManual = DH.State.isManualSellOnly(selSellId);
+      const sBadge = sKeep
+        ? ' <span class="badge">🔒 Keep</span>'
+        : (sTag === 'sell' ? ' <span class="badge badge-sell-tag">🪙 Sell</span>' : '');
       sellInspectHtml = `
         <div class="inline-inspect-bar">
           <div class="stash-info-top" style="margin-bottom:6px">
             <div class="stash-info-ic">${it.icon}</div>
             <div style="min-width:0;flex:1">
-              <div class="item-title">${mw ? '★ ' : ''}${it.name} <span class="badge">×${qty}</span></div>
-              <div class="item-meta">Sell value: ${formatMoney(val)} each${qty > 1 ? ` • Stack: ${formatMoney(val * qty)}` : ''}</div>
+              <div class="item-title">${mw ? '★ ' : ''}${it.name} <span class="badge">×${qty}</span>${sBadge}</div>
+              <div class="item-meta">Sell value: ${formatMoney(val)} each${qty > 1 ? ` • Stack: ${formatMoney(val * qty)}` : ''}${sManual ? ' • Manual sell only' : ''}</div>
             </div>
           </div>
           <div class="stash-info-actions" style="margin-top:0">
-            <button class="btn btn-xs" data-action="market-sell" data-id="${selSellId}" data-qty="1">Sell 1 (${formatMoneyText(val)})</button>
-            ${qty >= 5 ? `<button class="btn btn-xs" data-action="market-sell" data-id="${selSellId}" data-qty="5">Sell 5</button>` : ''}
-            ${qty > 1 ? `<button class="btn btn-xs btn-gold" data-action="market-sell" data-id="${selSellId}" data-qty="${qty}">Sell All (${formatMoneyText(val * qty)})</button>` : ''}
+            <button class="btn btn-xs" data-action="market-sell" data-id="${selSellId}" data-qty="1" ${sKeep ? 'disabled' : ''} title="${sKeep ? 'Clear Keep tag in Strongbox first' : 'Sell 1'}">Sell 1 (${formatMoneyText(val)})</button>
+            ${qty >= 5 ? `<button class="btn btn-xs" data-action="market-sell" data-id="${selSellId}" data-qty="5" ${sKeep ? 'disabled' : ''}>Sell 5</button>` : ''}
+            ${qty > 1 ? `<button class="btn btn-xs btn-gold" data-action="market-sell" data-id="${selSellId}" data-qty="${qty}" ${sKeep ? 'disabled' : ''}>Sell All (${formatMoneyText(val * qty)})</button>` : ''}
           </div>
         </div>
       `;
@@ -3495,9 +3535,14 @@ window.Eldervale = window.Eldervale || {};
           const qty = state.bank[id];
           const mw = DH.Data.isMasterworkId(id);
           const isSel = id === selSellId;
+          const tag = DH.State.getItemTag(id);
           const topBadge = mw ? '★' : (it.tier ? `T${it.tier}` : '');
+          const tagCorner = tag === 'keep'
+            ? `<span class="stash-tile-lock" title="Tagged Keep">🔒</span>`
+            : (tag === 'sell' ? `<span class="stash-tile-sell" title="Tagged Sell">🪙</span>` : '');
           return `
             <button class="stash-tile ${isSel ? 'selected' : ''} ${mw ? 'is-mw' : ''}" data-action="select-sell-item" data-id="${id}" title="${esc(it.name)} (×${qty})">
+              ${tagCorner}
               ${topBadge ? `<span class="stash-tile-tier ${mw ? 'mw' : ''}">${topBadge}</span>` : ''}
               <span class="stash-tile-ic">${itemIcon(id)}</span>
               <span class="stash-tile-qty">${qty > 999 ? Math.floor(qty / 1000) + 'k' : qty}</span>
@@ -3522,7 +3567,7 @@ window.Eldervale = window.Eldervale || {};
           <div class="card">
             <div class="card-header">
               <div class="card-title">💰 Sell Items from Strongbox (${sellIds.length}/${allSellIds.length})</div>
-              <span class="card-sub">Tap tile to sell</span>
+              <button type="button" class="btn btn-xs btn-danger" data-action="stash-sell-tagged-prompt" ${merchantTaggedSellIds.length <= 0 ? 'disabled' : ''}>🪙 Sell Tagged (${merchantTaggedSellIds.length})</button>
             </div>
             ${sellInspectHtml}
             ${sellFilterBar}
@@ -6365,7 +6410,21 @@ window.Eldervale = window.Eldervale || {};
         break;
       case 'stash-toggle-lock': {
         const nowLocked = DH.State.toggleItemLock(target.dataset.id);
-        toast(nowLocked ? '🔒 Item locked (protected from selling).' : '🔓 Item unlocked.', 'info');
+        toast(nowLocked ? '🔒 Tagged Keep (protected from selling).' : '🔓 Keep tag cleared.', 'info');
+        render();
+        break;
+      }
+      case 'stash-set-tag': {
+        const id = target.dataset.id;
+        const reqTag = target.dataset.tag || null;
+        if (reqTag === 'sell' && DH.State.isManualSellOnly(id)) {
+          toast('Manual sell only — Crafting & Gardening resources cannot be bulk-sold.', 'info');
+          break;
+        }
+        const nextTag = DH.State.setItemTag(id, reqTag);
+        if (nextTag === 'keep') toast('🔒 Tagged Keep (protected from selling).', 'info');
+        else if (nextTag === 'sell') toast('🪙 Tagged Sell (queued for bulk sell).', 'info');
+        else toast('Tag cleared.', 'info');
         render();
         break;
       }
@@ -6373,39 +6432,40 @@ window.Eldervale = window.Eldervale || {};
         DH.Dungeon.sellFromBank(target.dataset.id, Number(target.dataset.qty || 1));
         render();
         break;
-      case 'stash-sell-unlocked-prompt': {
-        const allIds = Object.keys(state.bank).filter((id) => state.bank[id] > 0 && DH.Data.ITEMS[id]);
-        const filter = state.ui.stashFilter || 'all';
-        const gearStyle = state.ui.stashGearStyle || 'all';
-        const q = (state.ui.stashSearch || '').trim().toLowerCase();
-        let ids = filter === 'all' ? allIds : allIds.filter((id) => DH.Data.hasTag(id, filter));
-        if (filter === 'equipment' && gearStyle !== 'all') ids = ids.filter((id) => DH.Data.hasTag(id, gearStyle));
-        if (q) ids = ids.filter((id) => (DH.Data.ITEMS[id].name || '').toLowerCase().includes(q));
-        const unlocked = ids.filter((id) => id !== 'soul_heart' && !DH.State.isItemLocked(id));
-        const totalQty = unlocked.reduce((sum, id) => sum + (state.bank[id] || 0), 0);
-        const totalGold = unlocked.reduce((sum, id) => sum + DH.Dungeon.getBankSellUnitPrice(id) * (state.bank[id] || 0), 0);
-        if (unlocked.length === 0) {
-          toast('No unlocked items to sell in this view.', 'info');
+      case 'stash-sell-unlocked-prompt':
+      case 'stash-sell-tagged-prompt': {
+        const tagged = Object.keys(state.bank).filter((id) => (
+          state.bank[id] > 0 &&
+          DH.Data.ITEMS[id] &&
+          id !== 'soul_heart' &&
+          DH.State.getItemTag(id) === 'sell' &&
+          !DH.State.isManualSellOnly(id)
+        ));
+        const totalQty = tagged.reduce((sum, id) => sum + (state.bank[id] || 0), 0);
+        const totalGold = tagged.reduce((sum, id) => sum + DH.Dungeon.getBankSellUnitPrice(id) * (state.bank[id] || 0), 0);
+        if (tagged.length === 0) {
+          toast('No items tagged "Sell".', 'info');
           break;
         }
-        state.ui._pendingSellIds = unlocked;
-        openSheet('🪙 Sell All Unlocked', `
+        state.ui._pendingSellIds = tagged;
+        openSheet('🪙 Sell Tagged Items', `
           <div class="card-sub" style="margin-bottom:10px">
-            Sell <strong>${totalQty}</strong> unlocked item${totalQty === 1 ? '' : 's'} across <strong>${unlocked.length}</strong> stack${unlocked.length === 1 ? '' : 's'} in the current filter for <strong>${formatMoneyText(totalGold)}</strong>?
+            Sell all <strong>${totalQty}</strong> item${totalQty === 1 ? '' : 's'} tagged 'Sell' (${tagged.length} stack${tagged.length === 1 ? '' : 's'}) for <strong>${formatMoneyText(totalGold)}</strong>?
           </div>
-          <div class="card-sub" style="margin-bottom:12px">🔒 Locked items and Soul Hearts are always kept safe.</div>
+          <div class="card-sub" style="margin-bottom:12px">🔒 Keep items, untagged items, Soul Hearts, and all Crafting/Gardening resources are untouched.</div>
           <div style="display:flex;gap:8px">
-            <button class="btn btn-danger" style="flex:1" data-action="stash-sell-unlocked-confirm">Confirm Sell</button>
+            <button class="btn btn-danger" style="flex:1" data-action="stash-sell-tagged-confirm">Confirm Sell</button>
             <button class="btn" style="flex:1" data-action="close-sheet">Cancel</button>
           </div>
         `);
         break;
       }
-      case 'stash-sell-unlocked-confirm': {
+      case 'stash-sell-unlocked-confirm':
+      case 'stash-sell-tagged-confirm': {
         const ids = Array.isArray(state.ui._pendingSellIds) ? state.ui._pendingSellIds : [];
         delete state.ui._pendingSellIds;
         closeSheet();
-        DH.Dungeon.sellAllUnlockedInFilter(ids);
+        DH.Dungeon.sellAllTaggedFromBank(ids);
         render();
         break;
       }

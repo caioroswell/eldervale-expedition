@@ -7974,6 +7974,77 @@ body[data-mode="day"] .bottom-subbar-btn.active {
   color: #5C3D10;
 }
 
+/* ==========================================================================
+   STRONGBOX ITEM TAG SYSTEM (Keep / Sell + Manual-Sell-Only Guardrails)
+   ========================================================================== */
+.stash-tag-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 2px;
+}
+
+.stash-tag-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel-2);
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s, color 0.12s;
+}
+
+.stash-tag-btn.is-keep.active {
+  border-color: #C89B54;
+  background: rgba(200, 155, 84, 0.2);
+  color: #F4D9A0;
+}
+
+.stash-tag-btn.is-sell.active {
+  border-color: #B83B32;
+  background: rgba(184, 59, 50, 0.22);
+  color: #F5B4AD;
+}
+
+.tag-manual-note {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-dim);
+  font-style: italic;
+}
+
+.stash-tile-sell {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  font-size: 8.5px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.badge-sell-tag {
+  border-color: rgba(184, 59, 50, 0.6);
+  background: rgba(184, 59, 50, 0.2);
+  color: #F5B4AD;
+}
+
+body[data-mode="day"] .stash-tag-btn.is-keep.active {
+  color: #5C3D10;
+}
+
+body[data-mode="day"] .stash-tag-btn.is-sell.active,
+body[data-mode="day"] .badge-sell-tag {
+  color: #8A2018;
+}
+
+
 
 
 
