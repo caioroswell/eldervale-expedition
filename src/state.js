@@ -1071,8 +1071,12 @@ window.Eldervale = window.Eldervale || {};
         dmgPct: 0,
         cbtXpPct: 0,
         ammoSavePct: 0,
+        rageGainPct: 0,
         hpPct: 0,
+        resourceFlowPct: 0,
         manaRegenPct: 0,
+        focusFlowPct: 0,
+        rageDecayCutPct: 0,
         triangleWard: 0,
         rareDropPct: 0,
         gatherXpPct: 0,
@@ -1080,14 +1084,19 @@ window.Eldervale = window.Eldervale || {};
       };
     }
     const steps = Math.max(0, tier - 1);
+    const flowPct = def.baseResourceFlow ? Number((def.baseResourceFlow + steps * def.stepResourceFlow).toFixed(4)) : 0;
     return {
       active: isActive,
       tier,
       dmgPct: def.baseDmg ? Number((def.baseDmg + steps * def.stepDmg).toFixed(4)) : 0,
       cbtXpPct: def.baseCbtXp ? Number((def.baseCbtXp + steps * def.stepCbtXp).toFixed(4)) : 0,
       ammoSavePct: def.baseAmmoSave ? Number((def.baseAmmoSave + steps * def.stepAmmoSave).toFixed(4)) : 0,
+      rageGainPct: def.baseRageGain ? Number((def.baseRageGain + steps * def.stepRageGain).toFixed(4)) : 0,
       hpPct: def.baseHp ? Number((def.baseHp + steps * def.stepHp).toFixed(4)) : 0,
-      manaRegenPct: def.baseManaRegen ? Number((def.baseManaRegen + steps * def.stepManaRegen).toFixed(4)) : 0,
+      resourceFlowPct: flowPct,
+      manaRegenPct: flowPct,
+      focusFlowPct: Number((flowPct * (def.focusFlowRatio || 0)).toFixed(4)),
+      rageDecayCutPct: Number((flowPct * (def.rageDecayCutRatio || 0)).toFixed(4)),
       triangleWard: def.baseTriangleWard ? Number((def.baseTriangleWard + steps * def.stepTriangleWard).toFixed(4)) : 0,
       rareDropPct: def.baseRare ? Number((def.baseRare + steps * def.stepRare).toFixed(4)) : 0,
       gatherXpPct: def.baseGatherXp ? Number((def.baseGatherXp + steps * def.stepGatherXp).toFixed(4)) : 0,
@@ -1109,8 +1118,9 @@ window.Eldervale = window.Eldervale || {};
       return {
         tier: 0,
         powerPct: 0,
-        startMana: 0,
+        startRage: 0,
         critPct: 0,
+        focusRegenPct: 0,
         manaCostCut: 0,
         drPct: 0,
         hpBonus: 0,
@@ -1125,8 +1135,9 @@ window.Eldervale = window.Eldervale || {};
     return {
       tier,
       powerPct: Number(((cfg.powerPctPerTier || 0) * tier).toFixed(2)),
-      startMana: Number(((cfg.startManaPerTier || 0) * tier).toFixed(2)),
+      startRage: Number(((cfg.startRagePerTier || 0) * tier).toFixed(2)),
       critPct: Number(((cfg.critPctPerTier || 0) * tier).toFixed(2)),
+      focusRegenPct: Number(((cfg.focusRegenPctPerTier || 0) * tier).toFixed(2)),
       manaCostCut: Number((((cfg.manaCostCutPctPerTier || 0) * tier) / 100).toFixed(4)),
       drPct: Number(((cfg.drPctPerTier || 0) * tier).toFixed(2)),
       hpBonus: Math.round((cfg.hpPerTier || 0) * tier),

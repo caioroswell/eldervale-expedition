@@ -1540,10 +1540,10 @@ window.Eldervale = window.Eldervale || {};
   // --- Town Monolith Blessings (sourced from DH.Balance.blessings) ---
   const BB = DH.Balance.blessings;
   const ALTAR_BLESSINGS = [
-    { id: 'valor',   name: 'Blessing of Valor',     icon: '⚔️', cost: BB.valor.baseCost,   maxTier: BB.maxTier, ...BB.valor,   desc: 'Boosts Damage (+10% → +22%), Combat XP (+12% → +24%) & Ammo/Rune Saver (+15% → +35%).' },
-    { id: 'ward',    name: 'Blessing of Vitality',  icon: '❤️', cost: BB.ward.baseCost,    maxTier: BB.maxTier, ...BB.ward,    desc: 'Boosts Max HP (+15% → +35%), Mana Regen (+30% → +70%) & Triangle Ward (-0.04× → -0.12× wrong-style dmg).' },
-    { id: 'fortune', name: 'Blessing of Fortune',   icon: '💎', cost: BB.fortune.baseCost, maxTier: BB.maxTier, ...BB.fortune, desc: 'Boosts Rare Material drops (+20% → +40%) & Gathering XP (+15% → +35%).' },
-    { id: 'craft',   name: 'Blessing of the Forge', icon: '🔨', cost: BB.craft.baseCost,   maxTier: BB.maxTier, ...BB.craft,   desc: 'Boosts Masterwork gear & 2× Consumables (+12% → +28%) at Camp stations.' },
+    { id: 'valor',   name: 'Blessing of Valor',     icon: '⚔️', cost: BB.valor.baseCost,   maxTier: BB.maxTier, ...BB.valor,   desc: '+10% → +22% Damage, +12% → +24% Combat XP & +15% → +35% Ammo Saver / Rage Surge.' },
+    { id: 'ward',    name: 'Blessing of Flow',      icon: '❤️', cost: BB.ward.baseCost,    maxTier: BB.maxTier, ...BB.ward,    desc: '+15% → +35% Max HP, +30% → +70% Resource Flow (Mana/Focus/Rage) & -0.04× → -0.12× Triangle Ward.' },
+    { id: 'fortune', name: 'Blessing of Fortune',   icon: '💎', cost: BB.fortune.baseCost, maxTier: BB.maxTier, ...BB.fortune, desc: '+20% → +40% Rare Material drops & +15% → +35% Gathering XP.' },
+    { id: 'craft',   name: 'Blessing of the Forge', icon: '🔨', cost: BB.craft.baseCost,   maxTier: BB.maxTier, ...BB.craft,   desc: '+12% → +28% Masterwork gear & 2× Consumables at Camp stations.' },
   ];
 
   // --- Camp Farm Plot Upgrades (8 Patches across 2 Courtyards + 2 Center Trees + Perimeter Stations) ---
@@ -1657,13 +1657,13 @@ window.Eldervale = window.Eldervale || {};
   // --- Eldervale Relics (All 7 Permanently Active at 100%, sourced from DH.Balance.relics) ---
   const BR = DH.Balance.relics;
   const RING_CLASSES = [
-    { id: 'berserker', name: 'Berserker', icon: '⚔️', desc: '+2.5% Melee damage & +2.5 starting combat MP per tier.', bonusPerTier: BR.classes.berserker.powerPctPerTier, maxTier: BR.maxTier },
-    { id: 'sniper',    name: 'Sniper',    icon: '🏹', desc: '+2.5% Ranged damage & +1.2% Ranged crit per tier.', bonusPerTier: BR.classes.sniper.powerPctPerTier, maxTier: BR.maxTier },
-    { id: 'blazer',    name: 'Blazer',    icon: '🔥', desc: '+2.5% Magic damage & -1.5% Mana cost per tier.', bonusPerTier: BR.classes.blazer.powerPctPerTier, maxTier: BR.maxTier },
-    { id: 'tank',      name: 'Tank',      icon: '🛡️', desc: '+1.5% damage reduction & +15 Max HP per tier.', bonusPerTier: BR.classes.tank.drPctPerTier, maxTier: BR.maxTier },
-    { id: 'gatherer',  name: 'Gatherer',  icon: '⛏️', desc: '+4% Gathering XP & +4% extra resource yield (all 4 skills) per tier.', bonusPerTier: BR.classes.gatherer.xpPctPerTier, maxTier: BR.maxTier },
-    { id: 'artisan',   name: 'Artisan',   icon: '🔨', desc: '+3% Save Materials & Masterwork chance per tier.', bonusPerTier: BR.classes.artisan.saveMatPctPerTier, maxTier: BR.maxTier },
-    { id: 'medic',     name: 'Medic',     icon: '❤️', desc: '+4% Healing & Rejuv potion power & -0.05s Auto-Eat cooldown per tier.', bonusPerTier: BR.classes.medic.healPctPerTier, maxTier: BR.maxTier },
+    { id: 'berserker', name: 'Ravager',     icon: '⚔️', desc: '+2.5% Melee dmg & +3.5 starting combat Rage per tier.', bonusPerTier: BR.classes.berserker.powerPctPerTier, maxTier: BR.maxTier },
+    { id: 'sniper',    name: 'Ranger',      icon: '🏹', desc: '+2.5% Ranged dmg, +1.2% Ranged crit & +3% Focus regen per tier.', bonusPerTier: BR.classes.sniper.powerPctPerTier, maxTier: BR.maxTier },
+    { id: 'blazer',    name: 'Runecaster',  icon: '🔥', desc: '+2.5% Magic dmg & -1.5% Mana cost per tier.', bonusPerTier: BR.classes.blazer.powerPctPerTier, maxTier: BR.maxTier },
+    { id: 'tank',      name: 'Warden',      icon: '🛡️', desc: '+1.5% Damage Reduction & +15 Max HP per tier.', bonusPerTier: BR.classes.tank.drPctPerTier, maxTier: BR.maxTier },
+    { id: 'gatherer',  name: 'Harvester',   icon: '⛏️', desc: '+4% Gathering XP & +4% extra yield (all 4 skills) per tier.', bonusPerTier: BR.classes.gatherer.xpPctPerTier, maxTier: BR.maxTier },
+    { id: 'artisan',   name: 'Forgemaster', icon: '🔨', desc: '+3% Save Mats & +3% Masterwork chance per tier.', bonusPerTier: BR.classes.artisan.saveMatPctPerTier, maxTier: BR.maxTier },
+    { id: 'medic',     name: 'Healer',      icon: '❤️', desc: '+4% Healing/Rejuv pot power & -0.05s Auto-Eat CD per tier.', bonusPerTier: BR.classes.medic.healPctPerTier, maxTier: BR.maxTier },
   ];
 
   // --- Quartermaster Orin Rewards (Token costs scaled to match 20% floor XP curve!) ---
@@ -1713,9 +1713,9 @@ window.Eldervale = window.Eldervale || {};
       strike:   { id: 'strike',   icon: '⚔️', name: 'Strike',      desc: '+15% Power & +5% Crit, -15% Armour' },
     },
     ranged: {
-      defence:  { id: 'defence',  icon: '💨', name: 'Evade',       desc: '+14% Dodge & +15% Armour, -12% Power' },
-      balanced: { id: 'balanced', icon: '⚖️', name: 'Balanced',    desc: 'Standard Ranged Power & Evasion' },
-      strike:   { id: 'strike',   icon: '🏹', name: 'Quick Shot',  desc: '+18% Faster Shots & +6% Crit, -10% Armour' },
+      defence:  { id: 'defence',  icon: '💨', name: 'Evade',       desc: '+14% Dodge, +15% Armour & +55% Focus Regen, -12% Power' },
+      balanced: { id: 'balanced', icon: '⚖️', name: 'Balanced',    desc: 'Standard Ranged Power & +25% Focus Regen' },
+      strike:   { id: 'strike',   icon: '🏹', name: 'Quick Shot',  desc: '+18% Faster Shots & +6% Crit (costs 4 Focus/shot), -10% Armour' },
     },
     magic: {
       defence:  { id: 'defence',  icon: '🔮', name: 'Mana Shield', desc: '+14% DR (costs 2 MP/hit), -12% Power' },

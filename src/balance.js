@@ -37,8 +37,8 @@ window.Eldervale = window.Eldervale || {};
     relics: {
       maxTier: 10,
       classes: {
-        berserker: { powerPctPerTier: 2.5, startManaPerTier: 2.5 },
-        sniper:    { powerPctPerTier: 2.5, critPctPerTier: 1.2 },
+        berserker: { powerPctPerTier: 2.5, startRagePerTier: 3.5 },
+        sniper:    { powerPctPerTier: 2.5, critPctPerTier: 1.2, focusRegenPctPerTier: 3.0 },
         blazer:    { powerPctPerTier: 2.5, manaCostCutPctPerTier: 1.5 },
         tank:      { drPctPerTier: 1.5,    hpPerTier: 15 },
         gatherer:  { xpPctPerTier: 4.0,    yieldPctPerTier: 4.0 },
@@ -48,8 +48,8 @@ window.Eldervale = window.Eldervale || {};
     },
     blessings: {
       maxTier: 5,
-      valor:   { baseCost: 2500, baseDmg: 0.10, stepDmg: 0.03, baseCbtXp: 0.12, stepCbtXp: 0.03, baseAmmoSave: 0.15, stepAmmoSave: 0.05 },
-      ward:    { baseCost: 2500, baseHp: 0.15,  stepHp: 0.05,  baseManaRegen: 0.30, stepManaRegen: 0.10, baseTriangleWard: 0.04, stepTriangleWard: 0.02 },
+      valor:   { baseCost: 2500, baseDmg: 0.10, stepDmg: 0.03, baseCbtXp: 0.12, stepCbtXp: 0.03, baseAmmoSave: 0.15, stepAmmoSave: 0.05, baseRageGain: 0.15, stepRageGain: 0.05 },
+      ward:    { baseCost: 2500, baseHp: 0.15,  stepHp: 0.05,  baseResourceFlow: 0.30, stepResourceFlow: 0.10, focusFlowRatio: 0.5, rageDecayCutRatio: 0.5, baseTriangleWard: 0.04, stepTriangleWard: 0.02 },
       fortune: { baseCost: 3500, baseRare: 0.20, stepRare: 0.05, baseGatherXp: 0.15, stepGatherXp: 0.05 },
       craft:   { baseCost: 3500, baseCraft: 0.12, stepCraft: 0.04 },
     },

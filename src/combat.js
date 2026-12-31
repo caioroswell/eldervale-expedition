@@ -774,11 +774,12 @@ window.Eldervale = window.Eldervale || {};
     const rawDmg = pStats.power * bc.autoAttackMult * tri * vulnMult * variance * (isCrit ? DH.Balance.stats.atk.critDmgMult : 1.0);
     const mitigated = Math.max(4, Math.round(rawDmg * (100 / (100 + target.defence * 0.7))));
 
-    // Melee builds Rage when dealing hits
+    // Melee builds Rage when dealing hits (boosted by Valor Rage Surge)
     if (pStats.style === 'melee') {
       const mCfg = bc.resources && bc.resources.melee;
-      const gain = ((mCfg && mCfg.gainOnHit) || 14) + (isCrit ? ((mCfg && mCfg.gainOnCritBonus) || 6) : 0);
-      run.rage = Math.min(run.maxRage || 100, (run.rage || 0) + gain);
+      const baseGain = ((mCfg && mCfg.gainOnHit) || 10) + (isCrit ? ((mCfg && mCfg.gainOnCritBonus) || 4) : 0);
+      const rageMult = 1 + (DH.State.getBlessingBonus('valor').rageGainPct || 0);
+      run.rage = Math.min(run.maxRage || 100, (run.rage || 0) + Math.round(baseGain * rageMult));
     }
 
     target.hp = Math.max(0, target.hp - mitigated);
@@ -887,24 +888,26 @@ window.Eldervale = window.Eldervale || {};
     }
 
     const alive = room.monsters ? room.monsters.filter((m) => m.hp > 0) : [];
-    const wardRegenMult = 1 + DH.State.getBlessingBonus('ward').manaRegenPct;
+    const flowBless = DH.State.getBlessingBonus('ward');
     if (room.kind !== 'home') {
       if (run.mana < run.maxMana) {
         const baseRegen = mgCfg.passiveRegenPerSec || bc.manaPassiveRegenPerSec || 0.25;
-        run.mana = Math.min(run.maxMana, run.mana + baseRegen * wardRegenMult * dt);
+        run.mana = Math.min(run.maxMana, run.mana + baseRegen * (1 + flowBless.resourceFlowPct) * dt);
       }
       if (run.focus < run.maxFocus) {
         const stance = state.combatStance || 'balanced';
         const stanceMult = (rCfg.stanceRegenMult && rCfg.stanceRegenMult[stance]) || 1.0;
-        const focusRegen = (rCfg.regenPerSec || 5.5) * stanceMult * (1 + (wardRegenMult - 1) * 0.5);
+        const rangerFocusPct = (DH.State.getRingEffect('sniper').focusRegenPct || 0) / 100;
+        const focusRegen = (rCfg.regenPerSec || 4.5) * stanceMult * (1 + flowBless.focusFlowPct + rangerFocusPct);
         run.focus = Math.min(run.maxFocus, run.focus + focusRegen * dt);
       }
     }
 
     if (alive.length === 0) {
-      // Rage decays slowly outside combat
+      // Rage decays slowly outside combat (slowed by Blessing of Flow)
       if (run.rage > 0) {
-        run.rage = Math.max(0, run.rage - (mCfg.decayOutOfCombatPerSec || 4.0) * dt);
+        const decayRate = (mCfg.decayOutOfCombatPerSec || 4.0) * (1 - flowBless.rageDecayCutPct);
+        run.rage = Math.max(0, run.rage - decayRate * dt);
         dirty = true;
       }
       return dirty;
@@ -914,10 +917,10 @@ window.Eldervale = window.Eldervale || {};
     run.inCombat = true;
     const pStats = getPlayerStats(run);
 
-    // Berserker Relic: starting combat Rage on entering a fresh Melee encounter
+    // Ravager Relic: starting combat Rage on entering a fresh Melee encounter
     if (!wasInCombat && !room.combatStartBonusApplied && pStats.style === 'melee') {
       room.combatStartBonusApplied = true;
-      const startRage = Math.round(DH.State.getRingEffect('berserker').startMana);
+      const startRage = Math.round(DH.State.getRingEffect('berserker').startRage);
       if (startRage > 0 && run.rage < run.maxRage) {
         const beforeRage = run.rage;
         run.rage = Math.min(run.maxRage, run.rage + startRage);
@@ -986,7 +989,7 @@ window.Eldervale = window.Eldervale || {};
           }
           let tri = styleMultiplier(foe.style, pStats.style);
           if (tri > 1.0) {
-            const triWard = DH.State.getBlessingBonus('ward').triangleWard || 0;
+            const triWard = flowBless.triangleWard || 0;
             if (triWard > 0) tri = Math.max(1.0, Number((tri - triWard).toFixed(3)));
           }
           const hit = Math.max(
@@ -998,7 +1001,8 @@ window.Eldervale = window.Eldervale || {};
             run.mana = Math.max(0, run.mana - msCost);
           }
           if (pStats.style === 'melee') {
-            run.rage = Math.min(run.maxRage || 100, (run.rage || 0) + (mCfg.gainOnTakeHit || 10));
+            const rageMult = 1 + (DH.State.getBlessingBonus('valor').rageGainPct || 0);
+            run.rage = Math.min(run.maxRage || 100, (run.rage || 0) + Math.round((mCfg.gainOnTakeHit || 8) * rageMult));
           }
           run.hp = Math.max(0, run.hp - hit);
           pushSplat(`-${hit}`, 'boss');

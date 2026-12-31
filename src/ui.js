@@ -1717,8 +1717,8 @@ window.Eldervale = window.Eldervale || {};
 
     let blessShortDetail = '';
     if (activeBlessing && blessStats && blessStats.tier > 0) {
-      if (activeBlessing.id === 'valor') blessShortDetail = `+${Math.round(blessStats.dmgPct * 100)}% Dmg • +${Math.round(blessStats.cbtXpPct * 100)}% Cbt XP • +${Math.round(blessStats.ammoSavePct * 100)}% Ammo Save`;
-      else if (activeBlessing.id === 'ward') blessShortDetail = `+${Math.round(blessStats.hpPct * 100)}% HP • +${Math.round(blessStats.manaRegenPct * 100)}% MP Regen • -${blessStats.triangleWard.toFixed(2)}× Ward`;
+      if (activeBlessing.id === 'valor') blessShortDetail = `+${Math.round(blessStats.dmgPct * 100)}% Dmg • +${Math.round(blessStats.cbtXpPct * 100)}% Cbt XP • +${Math.round(blessStats.ammoSavePct * 100)}% Ammo/Rage`;
+      else if (activeBlessing.id === 'ward') blessShortDetail = `+${Math.round(blessStats.hpPct * 100)}% HP • +${Math.round(blessStats.resourceFlowPct * 100)}% Flow • -${blessStats.triangleWard.toFixed(2)}× Ward`;
       else if (activeBlessing.id === 'fortune') blessShortDetail = `+${Math.round(blessStats.rareDropPct * 100)}% Rare • +${Math.round(blessStats.gatherXpPct * 100)}% Gath XP`;
       else blessShortDetail = `+${Math.round(blessStats.craftPct * 100)}% MW & 2× Craft`;
     }
@@ -3455,7 +3455,7 @@ window.Eldervale = window.Eldervale || {};
     };
     const BLESS_SHORT = {
       valor: 'Valor',
-      ward: 'Vitality',
+      ward: 'Flow',
       fortune: 'Fortune',
       craft: 'Forge',
     };
@@ -3470,8 +3470,8 @@ window.Eldervale = window.Eldervale || {};
 
     const formatBlessingLive = (bl, st) => {
       if (st.tier <= 0) return bl.desc;
-      if (bl.id === 'valor') return `Current (T${st.tier}): +${Math.round(st.dmgPct * 100)}% Damage, +${Math.round(st.cbtXpPct * 100)}% Combat XP & +${Math.round(st.ammoSavePct * 100)}% Ammo/Rune Saver.`;
-      if (bl.id === 'ward') return `Current (T${st.tier}): +${Math.round(st.hpPct * 100)}% Max HP, +${Math.round(st.manaRegenPct * 100)}% Mana Regen & -${st.triangleWard.toFixed(2)}× Triangle Ward.`;
+      if (bl.id === 'valor') return `Current (T${st.tier}): +${Math.round(st.dmgPct * 100)}% Damage, +${Math.round(st.cbtXpPct * 100)}% Combat XP & +${Math.round(st.ammoSavePct * 100)}% Ammo Saver / Rage Surge.`;
+      if (bl.id === 'ward') return `Current (T${st.tier}): +${Math.round(st.hpPct * 100)}% Max HP, +${Math.round(st.resourceFlowPct * 100)}% Resource Flow (+${Math.round(st.focusFlowPct * 100)}% Focus, -${Math.round(st.rageDecayCutPct * 100)}% Rage decay) & -${st.triangleWard.toFixed(2)}× Triangle Ward.`;
       if (bl.id === 'fortune') return `Current (T${st.tier}): +${Math.round(st.rareDropPct * 100)}% Rare Drops & +${Math.round(st.gatherXpPct * 100)}% Gathering XP.`;
       return `Current (T${st.tier}): +${Math.round(st.craftPct * 100)}% Masterwork & 2× Consumables.`;
     };
@@ -3558,8 +3558,8 @@ window.Eldervale = window.Eldervale || {};
 
     const formatRelicLive = (cls, eff) => {
       if (eff.tier <= 0) return cls.desc;
-      if (cls.id === 'berserker') return `Current (T${eff.tier}): +${eff.powerPct}% Melee dmg & +${Math.round(eff.startMana)} starting combat Rage.`;
-      if (cls.id === 'sniper') return `Current (T${eff.tier}): +${eff.powerPct}% Ranged dmg & +${eff.critPct}% Ranged crit.`;
+      if (cls.id === 'berserker') return `Current (T${eff.tier}): +${eff.powerPct}% Melee dmg & +${Number(eff.startRage.toFixed(1))} starting combat Rage.`;
+      if (cls.id === 'sniper') return `Current (T${eff.tier}): +${eff.powerPct}% Ranged dmg, +${eff.critPct}% Ranged crit & +${eff.focusRegenPct}% Focus regen.`;
       if (cls.id === 'blazer') return `Current (T${eff.tier}): +${eff.powerPct}% Magic dmg & -${Number((eff.manaCostCut * 100).toFixed(1))}% Mana cost.`;
       if (cls.id === 'tank') return `Current (T${eff.tier}): +${eff.drPct}% DR & +${eff.hpBonus} Max HP.`;
       if (cls.id === 'gatherer') return `Current (T${eff.tier}): +${eff.xpPct}% Gathering XP & +${eff.yieldPct}% extra yield (all 4 skills).`;
