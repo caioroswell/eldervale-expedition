@@ -80,7 +80,7 @@ window.Eldervale = window.Eldervale || {};
     const startTpCharges = Math.max(0, Math.min(DH.State.getMaxTeleportCharges(), Number(state.teleportCharges) || 0));
 
     const bonuses = DH.State.getStatBonuses();
-    const baseMaxHp = bonuses.baseMaxHp + (state.ringActiveClass === 'tank' ? (state.ringTiers.tank || 0) * 20 : 0);
+    const baseMaxHp = bonuses.baseMaxHp + DH.State.getRingEffect('tank').hpBonus;
     const baseMaxMana = bonuses.maxMana;
 
     state.run = {
@@ -568,7 +568,8 @@ window.Eldervale = window.Eldervale || {};
       let qty = baseYield + (Math.random() < fracChance ? 1 : 0);
 
       const bd = DH.Balance.drops;
-      const bonusRoll = isStrDisc ? b.bonusOreLogChance : (DH.State.getRingBonus('gatherer') / 100);
+      const gathererYieldBonus = DH.State.getRingEffect('gatherer').yieldPct / 100;
+      const bonusRoll = Math.min(1, (isStrDisc ? b.bonusOreLogChance : 0) + gathererYieldBonus);
       if (Math.random() < bonusRoll) qty += 1;
       addBagItem(run, node.itemId, qty);
 
@@ -723,7 +724,7 @@ window.Eldervale = window.Eldervale || {};
     }
     if (!removeBagItem(run, itemId, 1)) return false;
     if (isHealPot) {
-      run.healCdTotal = Math.round(((DH.Balance.combat && DH.Balance.combat.autoEatCooldownSec) || 3.0) * 1000);
+      run.healCdTotal = Math.round(DH.State.getAutoEatCooldownSec() * 1000);
       run.healCdUntil = now + run.healCdTotal;
     }
     if (isManaPot) {
@@ -733,7 +734,8 @@ window.Eldervale = window.Eldervale || {};
 
     const b = DH.State.getStatBonuses();
     const durMult = 1 + b.potionDurationBonus; // CON lengthens potion duration!
-    const healMult = (1 + b.foodHealBonus) * (1 + DH.State.getRingBonus('medic') / 100);
+    const medicMult = 1 + DH.State.getRingEffect('medic').healPct / 100;
+    const healMult = (1 + b.foodHealBonus) * medicMult;
 
     if (item.effect === 'heal') {
       const heal = Math.round(item.healFlat * healMult);
@@ -760,7 +762,7 @@ window.Eldervale = window.Eldervale || {};
       run.buffs.artisanBoostAmt = item.boostAmount;
       DH.UI.toast(`🟣 Artisan's Potion active for ${sec}s (+${item.boostAmount} Artisan)!`, 'success');
     } else if (item.effect === 'rejuv') {
-      const heal = Math.round(run.maxHp * (item.healPct / 100));
+      const heal = Math.round(run.maxHp * (item.healPct / 100) * medicMult);
       const mana = Math.round(run.maxMana * ((item.manaPct || 50) / 100));
       run.hp = Math.min(run.maxHp, run.hp + heal);
       run.mana = Math.min(run.maxMana, run.mana + mana);
@@ -881,7 +883,6 @@ window.Eldervale = window.Eldervale || {};
       customName: !!(existing && existing.customName),
       customIcon: (existing && existing.customIcon) || null,
       style,
-      ringClass: state.ringActiveClass,
       equipment: { ...DH.State.createEmptyEquipment(), ...eq },
     };
   }
@@ -953,9 +954,6 @@ window.Eldervale = window.Eldervale || {};
     if (preset.equipment && preset.equipment.ammo) {
       state.equipment.ammo = preset.equipment.ammo;
     }
-    if (preset.ringClass) {
-      state.ringActiveClass = preset.ringClass;
-    }
 
     if (missing.length > 0) {
       DH.UI.toast(`⚡ Loadout #${idx + 1}: "${preset.name}" (${equippedCount} equipped; missing: ${missing.slice(0, 2).join(', ')})`, 'gold');
@@ -983,7 +981,6 @@ window.Eldervale = window.Eldervale || {};
       customName: !!(existing && existing.customName),
       customIcon: (existing && existing.customIcon) || null,
       style,
-      ringClass: state.ringActiveClass,
       equipment: { ...DH.State.createEmptyEquipment(), ...eq },
     };
     DH.UI.toast(`💾 Saved "${state.loadouts[idx].name}" to Slot ${idx + 1}!`, 'gold');
@@ -1041,15 +1038,10 @@ window.Eldervale = window.Eldervale || {};
       state.equipment.ammo = preset.equipment.ammo;
     }
 
-    // Restore active Ring of Kinship class
-    if (preset.ringClass) {
-      state.ringActiveClass = preset.ringClass;
-    }
-
     if (missing.length > 0) {
       DH.UI.toast(`⚡ Loaded "${preset.name}" (${equippedCount} equipped; missing: ${missing.slice(0, 2).join(', ')})`, 'gold');
     } else {
-      DH.UI.toast(`⚡ Loaded "${preset.name}" (${equippedCount} pieces + Ring)!`, 'success');
+      DH.UI.toast(`⚡ Loaded "${preset.name}" (${equippedCount} pieces)!`, 'success');
     }
     DH.State.save();
     return true;
@@ -2769,7 +2761,6 @@ window.Eldervale = window.Eldervale || {};
     }
     state.tokens -= cost;
     state.ringTiers[classId] = cur + 1;
-    state.ringActiveClass = classId;
     DH.UI.toast(`🔮 Upgraded Eldervale Relic: ${def.name} Tier ${cur + 1}!`, 'gold');
     DH.State.save();
   }
@@ -2797,10 +2788,12 @@ window.Eldervale = window.Eldervale || {};
       for (const r of DH.Data.MARMAROS_REWARDS) state.rewards[r.id] = true;
     }
     if (state.blessingTiers) {
-      for (const k of Object.keys(state.blessingTiers)) state.blessingTiers[k] = 5;
+      const bMax = (DH.Balance.blessings && DH.Balance.blessings.maxTier) || 5;
+      for (const k of Object.keys(state.blessingTiers)) state.blessingTiers[k] = bMax;
     }
     if (state.ringTiers) {
-      for (const k of Object.keys(state.ringTiers)) state.ringTiers[k] = 3;
+      const rMax = (DH.Balance.relics && DH.Balance.relics.maxTier) || 10;
+      for (const k of Object.keys(state.ringTiers)) state.ringTiers[k] = rMax;
     }
 
     // 3. Unlock Full Basecamp Garden + Max Stations + Compost

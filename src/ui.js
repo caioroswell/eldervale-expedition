@@ -839,7 +839,7 @@ window.Eldervale = window.Eldervale || {};
     if (!canUpgradeMonolith) {
       for (const c of DH.Data.RING_CLASSES || []) {
         const t = (state.ringTiers && state.ringTiers[c.id]) || 0;
-        if (t < (c.maxTier || 3) && state.tokens >= DH.State.getRingUpgradeCost(c.id)) {
+        if (t < (c.maxTier || (DH.Balance.relics && DH.Balance.relics.maxTier) || 10) && state.tokens >= DH.State.getRingUpgradeCost(c.id)) {
           canUpgradeMonolith = true;
           break;
         }
@@ -1687,18 +1687,16 @@ window.Eldervale = window.Eldervale || {};
     const activeBlessing = DH.Data.ALTAR_BLESSINGS.find((bl) => bl.id === state.altarBlessing);
     const blessTier = activeBlessing ? DH.State.getBlessingTier(activeBlessing.id) : 0;
     const blessStats = activeBlessing ? DH.State.getBlessingBonus(activeBlessing.id) : null;
-    const ringDef = DH.Data.RING_CLASSES.find((c) => c.id === state.ringActiveClass);
-    const ringTier = ringDef ? (state.ringTiers[ringDef.id] || 0) : 0;
-    const ringPct = ringDef ? DH.State.getRingBonus(ringDef.id) : 0;
+    const relicTotals = DH.State.getTotalRelicTiers();
     const b = DH.State.getStatBonuses();
     const sizeDef = DH.Data.SIZES[setup.size] || DH.Data.SIZES.small;
 
     let blessShortDetail = '';
     if (activeBlessing && blessStats && blessStats.tier > 0) {
-      if (activeBlessing.id === 'valor') blessShortDetail = `+${Math.round(blessStats.dmgPct * 100)}% Dmg • +${(blessStats.cbtXpPct * 100).toFixed(1).replace(/\.0$/, '')}% Cbt XP`;
-      else if (activeBlessing.id === 'ward') blessShortDetail = `+${Math.round(blessStats.hpPct * 100)}% Max HP • +${Math.round(blessStats.manaRegenPct * 100)}% MP Regen`;
+      if (activeBlessing.id === 'valor') blessShortDetail = `+${Math.round(blessStats.dmgPct * 100)}% Dmg • +${Math.round(blessStats.cbtXpPct * 100)}% Cbt XP • +${Math.round(blessStats.ammoSavePct * 100)}% Ammo Save`;
+      else if (activeBlessing.id === 'ward') blessShortDetail = `+${Math.round(blessStats.hpPct * 100)}% HP • +${Math.round(blessStats.manaRegenPct * 100)}% MP Regen • -${blessStats.triangleWard.toFixed(2)}× Ward`;
       else if (activeBlessing.id === 'fortune') blessShortDetail = `+${Math.round(blessStats.rareDropPct * 100)}% Rare • +${Math.round(blessStats.gatherXpPct * 100)}% Gath XP`;
-      else blessShortDetail = `+${(blessStats.craftPct * 100).toFixed(1).replace(/\.0$/, '')}% MW & 2× Craft`;
+      else blessShortDetail = `+${Math.round(blessStats.craftPct * 100)}% MW & 2× Craft`;
     }
 
     const expMapOpen = !!state.ui.expMapOpen;
@@ -1713,11 +1711,9 @@ window.Eldervale = window.Eldervale || {};
             <span class="chip chip-accent">${packedCount} packed</span>
           </div>
           <div class="breakdown-table" style="gap:4px">
-            <button class="readiness-row-btn ${!ringDef ? 'is-empty' : ''}" data-action="open-monolith-relic" title="Open Eldervale Relic selector">
-              <span>Eldervale Relic</span>
-              ${ringDef
-                ? `<span class="readiness-row-val"><strong>${ringDef.icon} ${ringDef.name} (T${ringTier}) ›</strong>${ringPct > 0 ? `<span class="readiness-row-sub">+${ringPct}% active</span>` : ''}</span>`
-                : `<span class="chip chip-token" style="padding:2px 8px;font-size:10.5px">🔮 Pick a Relic ›</span>`}
+            <button class="readiness-row-btn ${relicTotals.total <= 0 ? 'is-empty' : ''}" data-action="open-monolith-relic" title="Open Eldervale Relics at the Monolith">
+              <span>Eldervale Relics</span>
+              <span class="readiness-row-val"><strong>🔮 Relics T${relicTotals.total}/${relicTotals.max} ›</strong><span class="readiness-row-sub">${relicTotals.total > 0 ? 'All 7 active at 100%' : 'Upgrade with Tokens'}</span></span>
             </button>
             <button class="readiness-row-btn ${!activeBlessing ? 'is-empty' : ''}" data-action="open-monolith-blessing" title="Open Monolith Blessings">
               <span>Monolith Blessing</span>
@@ -2940,14 +2936,12 @@ window.Eldervale = window.Eldervale || {};
     }[style];
     const synergy = DH.State.getSetSynergy(eq);
     const twoH = DH.State.isTwoHanded(eq.weapon);
-    const relicDef = DH.Data.RING_CLASSES.find((c) => c.id === state.ringActiveClass);
-    const relicTier = relicDef ? (state.ringTiers[relicDef.id] || 0) : 0;
-    const relicPct = relicDef ? DH.State.getRingBonus(relicDef.id) : 0;
+    const relicTotals = DH.State.getTotalRelicTiers();
 
     let totalPwr = DH.Balance.combat.basePlayerPower + combatLvl * DH.Balance.combat.playerPowerPerCombatLv
       + (style === 'melee' ? b.meleeMaxHitBonus : style === 'magic' ? b.magicDmgBonus : b.rangedDmgBonus);
     let totalArm = DH.Balance.combat.basePlayerArmour + b.defenceBonus + combatLvl * DH.Balance.combat.playerArmourPerCombatLv;
-    let totalHp = b.baseMaxHp + (state.ringActiveClass === 'tank' ? (state.ringTiers.tank || 0) * 20 : 0);
+    let totalHp = b.baseMaxHp + DH.State.getRingEffect('tank').hpBonus;
     for (const sl of DH.State.STAT_GEAR_SLOTS) {
       if (!eq[sl]) continue;
       if (sl === 'shield' && twoH) continue;
@@ -3202,9 +3196,9 @@ window.Eldervale = window.Eldervale || {};
                 <div class="loadout-stat-row"><span>🛡️ Armour</span><strong>${Math.round(totalArm)}</strong></div>
                 <div class="loadout-stat-row"><span>❤️ Max HP</span><strong>${Math.round(totalHp)}</strong></div>
                 <div class="loadout-stat-row"><span>✨ Max MP</span><strong>${b.maxMana}</strong></div>
-                <button class="loadout-stat-row is-relic" data-action="open-monolith-relic" title="Open Monolith to switch or upgrade your Relic">
-                  <span>${relicDef ? `${relicDef.icon} ${relicDef.name}` : '🔮 Pick Relic'}</span>
-                  <strong>${relicDef ? `T${relicTier} ›` : '›'}</strong>
+                <button class="loadout-stat-row is-relic" data-action="open-monolith-relic" title="Open Monolith to upgrade your Eldervale Relics">
+                  <span>🔮 Relics</span>
+                  <strong>T${relicTotals.total}/${relicTotals.max} ›</strong>
                 </button>
                 <div class="loadout-stat-row ${synergy.count > 0 ? 'is-accent' : ''}" title="+4% accuracy & damage per armour piece matching your weapon style">
                   <span>🧩 Set ${synergy.count}/${synergy.max}</span>
@@ -3454,10 +3448,10 @@ window.Eldervale = window.Eldervale || {};
 
     const formatBlessingLive = (bl, st) => {
       if (st.tier <= 0) return bl.desc;
-      if (bl.id === 'valor') return `Current (T${st.tier}): +${Math.round(st.dmgPct * 100)}% Damage & +${(st.cbtXpPct * 100).toFixed(1).replace(/\.0$/, '')}% Combat XP.`;
-      if (bl.id === 'ward') return `Current (T${st.tier}): +${Math.round(st.hpPct * 100)}% Max HP & +${Math.round(st.manaRegenPct * 100)}% Mana Regen.`;
+      if (bl.id === 'valor') return `Current (T${st.tier}): +${Math.round(st.dmgPct * 100)}% Damage, +${Math.round(st.cbtXpPct * 100)}% Combat XP & +${Math.round(st.ammoSavePct * 100)}% Ammo/Rune Saver.`;
+      if (bl.id === 'ward') return `Current (T${st.tier}): +${Math.round(st.hpPct * 100)}% Max HP, +${Math.round(st.manaRegenPct * 100)}% Mana Regen & -${st.triangleWard.toFixed(2)}× Triangle Ward.`;
       if (bl.id === 'fortune') return `Current (T${st.tier}): +${Math.round(st.rareDropPct * 100)}% Rare Drops & +${Math.round(st.gatherXpPct * 100)}% Gathering XP.`;
-      return `Current (T${st.tier}): +${(st.craftPct * 100).toFixed(1).replace(/\.0$/, '')}% Masterwork & 2× Consumables.`;
+      return `Current (T${st.tier}): +${Math.round(st.craftPct * 100)}% Masterwork & 2× Consumables.`;
     };
 
     const blessInspectHtml = `
@@ -3534,26 +3528,34 @@ window.Eldervale = window.Eldervale || {};
       medic: '#ec4899',
     };
 
-    const selRelicId = state.ui.selectedRelicId || state.ringActiveClass || DH.Data.RING_CLASSES[0].id;
+    const selRelicId = state.ui.selectedRelicId || DH.Data.RING_CLASSES[0].id;
     const selRelic = DH.Data.RING_CLASSES.find((c) => c.id === selRelicId) || DH.Data.RING_CLASSES[0];
-    const selRelicTier = state.ringTiers[selRelic.id] || 0;
-    const selRelicActive = state.ringActiveClass === selRelic.id;
+    const selRelicTier = (state.ringTiers && state.ringTiers[selRelic.id]) || 0;
     const selRelicCost = DH.State.getRingUpgradeCost(selRelic.id);
-    const selRelicBonus = DH.State.getRingBonus(selRelic.id);
+    const selRelicEff = DH.State.getRingEffect(selRelic.id);
+
+    const formatRelicLive = (cls, eff) => {
+      if (eff.tier <= 0) return cls.desc;
+      if (cls.id === 'berserker') return `Current (T${eff.tier}): +${eff.powerPct}% Melee dmg & +${Math.round(eff.startMana)} starting combat MP.`;
+      if (cls.id === 'sniper') return `Current (T${eff.tier}): +${eff.powerPct}% Ranged dmg & +${eff.critPct}% Ranged crit.`;
+      if (cls.id === 'blazer') return `Current (T${eff.tier}): +${eff.powerPct}% Magic dmg & -${Number((eff.manaCostCut * 100).toFixed(1))}% Mana cost.`;
+      if (cls.id === 'tank') return `Current (T${eff.tier}): +${eff.drPct}% DR & +${eff.hpBonus} Max HP.`;
+      if (cls.id === 'gatherer') return `Current (T${eff.tier}): +${eff.xpPct}% Gathering XP & +${eff.yieldPct}% extra yield (all 4 skills).`;
+      if (cls.id === 'artisan') return `Current (T${eff.tier}): +${eff.saveMatPct}% Save Mats & +${eff.masterworkPct}% Masterwork.`;
+      return `Current (T${eff.tier}): +${eff.healPct}% Healing/Rejuv pots & -${eff.autoEatCdCutSec.toFixed(2)}s Auto-Eat CD.`;
+    };
 
     const relicInspectHtml = `
       <div class="inline-inspect-bar">
         <div class="stash-info-top" style="margin-bottom:6px">
           <div class="stash-info-ic">${selRelic.icon}</div>
           <div style="min-width:0;flex:1">
-            <div class="item-title">${selRelic.name} <span class="badge">T${selRelicTier}/${selRelic.maxTier}</span> ${selRelicActive ? '<span class="badge badge-clear">⭐ Equipped</span>' : ''}</div>
-            <div class="item-meta">${selRelic.desc} • Current: <strong>+${selRelicBonus}%</strong> ${selRelicActive ? '(100% active)' : '(35% passive)'}</div>
+            <div class="item-title">${selRelic.name} <span class="badge">T${selRelicTier}/${selRelic.maxTier}</span> ${selRelicTier > 0 ? '<span class="badge badge-clear">✨ Passive 100%</span>' : ''}</div>
+            <div class="item-meta">${formatRelicLive(selRelic, selRelicEff)}</div>
           </div>
         </div>
         <div class="stash-info-actions" style="margin-top:0">
-          ${selRelicActive
-            ? `<span class="chip chip-pos">⭐ Active Class</span>`
-            : `<button class="btn btn-xs btn-primary" data-action="activate-ring" data-id="${selRelic.id}">⭐ Equip Class</button>`}
+          <span class="chip chip-pos">✨ Always Active (100%)</span>
           ${selRelicTier < selRelic.maxTier
             ? `<button class="btn btn-xs btn-gold" data-action="upgrade-ring" data-id="${selRelic.id}" ${state.tokens < selRelicCost ? 'disabled' : ''}>🔮 Upgrade (${selRelicCost.toLocaleString()})</button>`
             : `<span class="badge badge-clear">★ MAX TIER</span>`}
@@ -3562,8 +3564,7 @@ window.Eldervale = window.Eldervale || {};
     `;
 
     const relicRings = DH.Data.RING_CLASSES.map((cls) => {
-      const tier = state.ringTiers[cls.id] || 0;
-      const isActive = state.ringActiveClass === cls.id;
+      const tier = (state.ringTiers && state.ringTiers[cls.id]) || 0;
       const isSelected = selRelic.id === cls.id;
       const isMax = tier >= cls.maxTier;
       const pct = Math.min(100, Math.max(0, (tier / Math.max(1, cls.maxTier)) * 100));
@@ -3572,12 +3573,11 @@ window.Eldervale = window.Eldervale || {};
       const gradId = `relic-gold-${cls.id}`;
       const effBonus = DH.State.getRingBonus(cls.id);
       return `
-        <button class="skill-badge ${isMax ? 'is-mastered' : ''} ${isActive ? 'is-active-ring' : ''} ${isSelected ? 'selected' : ''}"
+        <button class="skill-badge ${isMax ? 'is-mastered' : ''} ${tier > 0 ? 'is-active-ring' : ''} ${isSelected ? 'selected' : ''}"
                 style="--skill-accent:${accent}"
                 data-action="select-relic" data-id="${cls.id}"
                 title="${esc(cls.name)} T${tier}/${cls.maxTier} (+${effBonus}%) — ${esc(cls.desc)}">
           <div class="skill-ring-wrap">
-            ${isActive ? `<span class="monolith-star" aria-hidden="true">⭐</span>` : ''}
             <svg class="skill-ring-svg" viewBox="0 0 80 80" aria-hidden="true">
               ${isMax ? `
                 <defs>
@@ -4910,8 +4910,7 @@ window.Eldervale = window.Eldervale || {};
         }).join('')}</div>`
       : `<div class="empty-state">${allBagIds.length > 0 ? 'No items match this filter.' : 'Dungeon pack is empty.'}</div>`;
 
-    const relicDef = DH.Data.RING_CLASSES.find((c) => c.id === state.ringActiveClass);
-    const relicTier = relicDef ? (state.ringTiers[relicDef.id] || 0) : 0;
+    const relicTotals = DH.State.getTotalRelicTiers();
     const synergy = pStats.synergy || DH.State.getSetSynergy(run.equipment);
     const twoH = DH.State.isTwoHanded(run.equipment.weapon);
 
@@ -4929,9 +4928,9 @@ window.Eldervale = window.Eldervale || {};
                 <div class="loadout-stat-row"><span>🛡️ Armour</span><strong>${pStats.armour}</strong></div>
                 <div class="loadout-stat-row"><span>❤️ Max HP</span><strong>${pStats.maxHp}</strong></div>
                 <div class="loadout-stat-row"><span>✨ Max MP</span><strong>${pStats.maxMana}</strong></div>
-                <div class="loadout-stat-row is-relic" style="cursor:default">
-                  <span>${relicDef ? `${relicDef.icon} ${relicDef.name}` : '🔮 No Relic'}</span>
-                  <strong>${relicDef ? `T${relicTier}` : '—'}</strong>
+                <div class="loadout-stat-row is-relic" style="cursor:default" title="All 7 Eldervale Relics active at 100%">
+                  <span>🔮 Relics</span>
+                  <strong>T${relicTotals.total}/${relicTotals.max}</strong>
                 </div>
                 <div class="loadout-stat-row ${synergy.count > 0 ? 'is-accent' : ''}" title="+4% accuracy & damage per armour piece matching your weapon style">
                   <span>🧩 Set ${synergy.count}/${synergy.max}</span>
@@ -6222,11 +6221,6 @@ window.Eldervale = window.Eldervale || {};
         break;
       case 'upgrade-blessing':
         DH.Dungeon.upgradeAltarBlessing(target.dataset.id);
-        render();
-        break;
-      case 'activate-ring':
-        state.ringActiveClass = target.dataset.id;
-        DH.State.save();
         render();
         break;
       case 'upgrade-ring':

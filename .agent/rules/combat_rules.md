@@ -45,38 +45,38 @@
   2. 2H Bonus: `1.14×` (`twoHandedDmgMult = 1.14`) when wielding a `2h` weapon (~10–15% sustained Raw DPS lead over equivalent `1h` + off-hand).
   3. Ammo: `1 + ammoBonusPct / 100` (`+8%` T1 → `+22%` T8) OR `0.55×` fallback if out of ammo.
   4. Set Synergy: `1 + synergy.pct` (`0%` → `+16%`).
-  5. Style Relic: `1 + getRingBonus(berserker|sniper|blazer) / 100`.
-  6. Blessings / Rewards / Buffs: Valor (`1 + 0.08..0.16`) × Fury Talisman (`1.15`) × Expedition Cloak (`1.12`) × Combat Potion (`1.18`) × Bloodrager (`1.14`) × Stance.
+  5. Style Relic (always 100%): `1 + getRingBonus(berserker|sniper|blazer) / 100` (`+2.5%/tier` → `+25%`).
+  6. Blessings / Rewards / Buffs: Valor (`1 + 0.10..0.22`) × Fury Talisman (`1.15`) × Expedition Cloak (`1.12`) × Combat Potion (`1.18`) × Bloodrager (`1.14`) × Stance.
 - **Accuracy & Crit (`combat.js:100, 176, 190, 678-691`, `state.js:602-603`):**
   - `hitChance = Math.min(0.98, (0.74 + DR(ATK, 0.25, 32)) * (1 + synergy.pct))`
-  - `sniperCritBonus = style === 'ranged' ? getRingBonus('sniper') * 0.004 : 0`
+  - `sniperCritBonus = style === 'ranged' ? getRingEffect('sniper').critPct / 100 : 0` (`+1.2%/tier` → `+12%`)
   - `pStats.critChance = Math.min(0.85, Math.min(0.80, DR(ATK, 0.45, 48) + ring.critBonus) + stanceCritBonus + sniperCritBonus)`. Crit multiplier = `1.55×`.
 - **Player Auto-Attack Damage (`combat.js:684-691`):**
   - `raw = power * 1.0 * tri * vulnMult * (0.85 + rand(0..0.32)) * (isCrit ? 1.55 : 1.0)`
   - `dmg = Math.max(4, Math.round(raw * (100 / (100 + target.defence * 0.7))))`
-- **Power Strike (`combat.js:881-923`):** `15 MP`, `2.5s` CD, skips `hitChance` (guaranteed hit), consumes no ammo, `1.85×` power, variance `0.94..1.12`, `+12%` crit, min dmg `8`.
+- **Power Strike (`combat.js:881-923`):** `15 MP` (reduced by Blazer Relic `-1.5%/tier` → `13 MP` at T10), `2.5s` CD, skips `hitChance` (guaranteed hit), consumes no ammo, `1.85×` power, variance `0.94..1.12`, `+12%` crit, min dmg `8`.
 - **Defence, DR, Dodge & Enemy Hit (`combat.js:74, 175-178, 194, 850-865`):**
   - `armour = (6 + round(CON * 1.45) + 1.15 * CombatLv + sum(gear.armour)) * cloak(1.12) * combatPot(1.15) * titan(1.18) * stanceArm`
   - `dmgReduction = Math.min(0.72, (armour / (armour + 360)) * 0.58 + getRingBonus('tank') / 100 + stanceDrBonus + ringEffects.drBonus)`
   - `dodgeChance = Math.min(0.65, DR(PER, 0.42, 52) + stanceDodgeBonus)`
-  - Enemy hit: `Math.max(1, Math.round((0.40 + rand(0..0.65)) * foe.maxHit * tri * (1 - dmgReduction)))`.
+  - Enemy hit: `Math.max(1, Math.round((0.40 + rand(0..0.65)) * foe.maxHit * tri * (1 - dmgReduction)))`; when `tri > 1.0`, Vitality Blessing Triangle Ward reduces `tri` by `0.04..0.12` (clamped `>= 1.0`).
 - **HP, Mana & Regen (`combat.js:75-76, 771-787`):**
-  - `maxHp = Math.round((100 + CON * 10 + (ringActiveClass === 'tank' ? ringTiers.tank * 20 : 0) + sum(gear.hpBonus)) * wardHP * cloak(1.12) * titan(1.12))`
-  - `maxMana = 20 + INT * 5`; passive regen `0.25 MP/s * (1 + ward.manaRegenPct)`; Home Room `25% HP/s` & `35% MP/s`.
+  - `maxHp = Math.round((100 + CON * 10 + getRingEffect('tank').hpBonus + sum(gear.hpBonus)) * wardHP * cloak(1.12) * titan(1.12))` (`+15 HP/tier` always active)
+  - `maxMana = 20 + INT * 5`; passive regen `0.25 MP/s * (1 + ward.manaRegenPct)`; Berserker Relic grants `+2.5 MP/tier` on entering a fresh Melee room encounter; Blazer Relic cuts Power Strike / Overcharge / Mana Shield MP cost by `-1.5%/tier` (`-15%` max); Home Room `25% HP/s` & `35% MP/s`.
 
 ## 4. Ammo, Consumables, Auto-Heal, Relics & Familiars
 - **Ammo & Runes (`data.js:1287-1328`, `combat.js:41-57, 654-670`):**
   - Bonus dmg: `8 + (T - 1) * 2`% (`+8%` T1 → `+22%` T8). T5–T8 also add `+(T-4)*2` `PER`/`INT`.
   - Salvage rate: `Math.min(0.92, 0.84 + (T - 1) * 0.01)` (`84%` T1 → `91%` T8).
-  - Consumption roll/swing: `(1 - salvageRate) * (1 - (style === 'magic' ? wep.runeSaveBonus : 0))`. At `0` ammo → `0.55×` power fallback.
+  - Consumption roll/swing: `(1 - salvageRate) * (1 - (style === 'magic' ? wep.runeSaveBonus : 0)) * (1 - valor.ammoSavePct)`. At `0` ammo → `0.55×` power fallback.
 - **Potions & Meals (`dungeon.js:631-770`, `balance.js:158-160`):**
-  - Healing (`effect: 'heal'`): `round(healFlat * (1 + foodHealBonus) * (1 + getRingBonus('medic') / 100))`, shared `autoEatCooldownSec` (`3.0s`) CD.
-  - Rejuv (`effect: 'rejuv'`): `healPct%` HP & `manaPct%` MP (flat %, no CON/Medic mult), shared `autoEatCooldownSec` (`3.0s`) CD.
+  - Healing (`effect: 'heal'`): `round(healFlat * (1 + foodHealBonus) * (1 + getRingEffect('medic').healPct / 100))`, shared `getAutoEatCooldownSec()` (`3.0s - 0.05s/tier` Medic) CD.
+  - Rejuv (`effect: 'rejuv'`): `round(maxHp * healPct% * (1 + getRingEffect('medic').healPct / 100))` HP & `manaPct%` MP, shared `getAutoEatCooldownSec()` CD.
   - Mana (`effect: 'mana'`): `round(manaFlat * (1 + foodHealBonus * 0.5))`, `manaPotCooldownMs` (`3000ms`) CD.
   - Buff potions (`combat`, `skill_boost`, `artisan_boost`): duration × `(1 + potionDurationBonus)`.
   - Food/Meals (`category: 'food'`): **Stat buff only** (`+stat` all stats + `conExtra`, duration × `1 + potionDurationBonus`), `mealCooldownMs` (`3000ms`) CD, **zero HP heal**.
-- **Auto-Heal (`combat.js:703-726`):** Triggers when `hp / maxHp < autoEatThreshold` (default `0.35`, `0` = off); respects `run.healCdUntil` and shared `autoEatCooldownSec` (`3.0s`); picks best `heal`/`rejuv` potion by `healFlat || healPct * 8`.
-- **Eldervale Relic Passive (`state.js:1082-1088`):** Active class `100%`, inactive classes `35%` (`Math.round(tier * bonusPerTier * mult)`). Tank `+20 HP/tier` applies only while `ringActiveClass === 'tank'`; Sniper crit (`+1.6%/tier` active) applies only to Ranged and respects the `0.85` crit cap.
+- **Auto-Heal (`combat.js:703-726`):** Triggers when `hp / maxHp < autoEatThreshold` (default `0.35`, `0` = off); respects `run.healCdUntil` and `getAutoEatCooldownSec()` (`3.0s` down to `2.50s` at Medic T10); picks best `heal`/`rejuv` potion by `healFlat || healPct * 8`.
+- **Eldervale Relics (`balance.js:37-48`, `state.js:1085-1140`):** All 7 Relics are **permanently active at 100%** (no Equip Class): Berserker (`+2.5%` Melee power, `+2.5` start MP), Sniper (`+2.5%` Ranged power, `+1.2%` Ranged crit), Blazer (`+2.5%` Magic power, `-1.5%` MP cost), Tank (`+1.5%` DR, `+15` Max HP), Gatherer (`+4%` Gathering XP & extra yield on all 4 skills), Artisan (`+3%` Save Mats & Masterwork), Medic (`+4%` Healing/Rejuv pots, `-0.05s` Auto-Eat CD).
 - **Summoning Familiars (`C6`, `150c` run coins, `balance.js:161-165`, `combat.js:123-128`):**
   - `bloodrager` (Ember Wolf): `1.14×` power.
   - `titan` (Stone Golem): `1.18×` armour, `1.12×` maxHp.

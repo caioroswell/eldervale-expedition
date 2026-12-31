@@ -27,10 +27,10 @@
   - **Artisan** (`1–99`): RS3 XP table (Smithing, Woodworking/Fletching, Cooking, Alchemy).
   - **Expedition** (`dungeoneering`, `1–120`): RS3 XP table; unlocks Floors `1–60` & Orin rewards.
   - **`Player Level`** = `Gathering Level + Artisan Level` (`state.js:681-684`).
-- **Hero Creation (`state.js:1408-1445`):** Fresh heroes start with `5` in all 5 stats (`startingStatValue = 5`) plus class bonuses:
-  - **Vanguard:** `+2 STR, +1 CON`, `melee_wep_t1`, `melee_arm_t1`, `berserker` relic (`equipment.ammo = null`).
-  - **Pathfinder:** `+2 PER, +1 ATK`, `ranged_wep_t1`, `ranged_arm_t1`, `60× arrows_t1`, `sniper` relic.
-  - **Arcanist:** `+2 INT, +1 ATK`, `magic_wep_t1`, `magic_arm_t1`, `60× runes_t1`, `blazer` relic.
+- **Hero Creation (`state.js:1525-1565`):** Fresh heroes start with `5` in all 5 stats (`startingStatValue = 5`) plus class bonuses:
+  - **Vanguard:** `+2 STR, +1 CON`, `melee_wep_t1`, `melee_arm_t1` (`equipment.ammo = null`).
+  - **Pathfinder:** `+2 PER, +1 ATK`, `ranged_wep_t1`, `ranged_arm_t1`, `60× arrows_t1`.
+  - **Arcanist:** `+2 INT, +1 ATK`, `magic_wep_t1`, `magic_arm_t1`, `60× runes_t1`.
 - **Universal Formulas (`state.js:504-512, 557-573`):**
   - Diminishing Returns: `DR(stat, maxCap, K) = maxCap * (Math.max(0, stat) / (Math.max(0, stat) + K))`
   - Action Time: `getActionTime(baseTime, speedBonus) = Math.max(0.25, baseTime / (1 + Math.max(0, speedBonus)))`

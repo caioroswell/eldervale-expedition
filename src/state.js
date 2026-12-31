@@ -383,7 +383,6 @@ window.Eldervale = window.Eldervale || {};
       highestFloorUnlocked: 1,
       maxComplexityUnlocked: 1,
       prestige: 0,
-      ringActiveClass: 'berserker',
       ringTiers: {
         berserker: 0,
         sniper: 0,
@@ -595,8 +594,8 @@ window.Eldervale = window.Eldervale || {};
   function getStatBonuses() {
     const st = getEffectiveStats();
     const bs = DH.Balance.stats;
-    const blessing = state.altarBlessing;
     const re = getEquippedRingEffects();
+    const artisanRelic = getRingEffect('artisan');
 
     const blessingCraft = getBlessingBonus('craft').craftPct;
     const blessingFortune = getBlessingBonus('fortune');
@@ -605,7 +604,7 @@ window.Eldervale = window.Eldervale || {};
     const hitChance = bs.atk.baseHitChance + diminishing(st.atk, bs.atk.hitCap, bs.atk.hitK);
     const critChance = Math.min(0.80, diminishing(st.atk, bs.atk.critCap, bs.atk.critK) + re.critBonus);
     const gatherCritChance = diminishing(st.atk, bs.atk.gatherCritCap, bs.atk.gatherCritK);
-    const masterworkChance = diminishing(st.atk, bs.atk.masterworkCap, bs.atk.masterworkK) + blessingCraft + getRingBonus('artisan') / 200 + re.masterworkBonus;
+    const masterworkChance = diminishing(st.atk, bs.atk.masterworkCap, bs.atk.masterworkK) + blessingCraft + artisanRelic.masterworkPct / 100 + re.masterworkBonus;
 
     // STR: Linear Melee Max Hit, Faster Mining/Woodcutting + bonus ore/logs, Faster Smithing/Woodworking + bonus gear power
     const meleeMaxHitBonus = Math.round(st.str * bs.str.meleeDmgPerPoint);
@@ -628,7 +627,7 @@ window.Eldervale = window.Eldervale || {};
     const cookAlchSpeed = diminishing(st.int, bs.int.cookAlchSpeedCap, bs.int.cookAlchSpeedK);
     const saveMatChance = Math.min(
       0.75,
-      diminishing(st.int, bs.int.saveMatCap, bs.int.saveMatK) + (state.rewards.scroll_cleansing ? 0.15 : 0) + getRingBonus('artisan') / 200 + re.saveMatBonus
+      diminishing(st.int, bs.int.saveMatCap, bs.int.saveMatK) + (state.rewards.scroll_cleansing ? 0.15 : 0) + artisanRelic.saveMatPct / 100 + re.saveMatBonus
     );
 
     // PER: Linear Ranged Damage & Evasion (dodge), Faster Fishing/Foraging + rare drop/key chance, 2x Extra output chance
@@ -1066,7 +1065,19 @@ window.Eldervale = window.Eldervale || {};
     const tier = getBlessingTier(id);
     const isActive = state.altarBlessing === id && tier > 0;
     if (!def || tier <= 0 || (!ignoreActive && !isActive)) {
-      return { active: false, tier, dmgPct: 0, cbtXpPct: 0, hpPct: 0, manaRegenPct: 0, rareDropPct: 0, gatherXpPct: 0, craftPct: 0 };
+      return {
+        active: false,
+        tier,
+        dmgPct: 0,
+        cbtXpPct: 0,
+        ammoSavePct: 0,
+        hpPct: 0,
+        manaRegenPct: 0,
+        triangleWard: 0,
+        rareDropPct: 0,
+        gatherXpPct: 0,
+        craftPct: 0,
+      };
     }
     const steps = Math.max(0, tier - 1);
     return {
@@ -1074,8 +1085,10 @@ window.Eldervale = window.Eldervale || {};
       tier,
       dmgPct: def.baseDmg ? Number((def.baseDmg + steps * def.stepDmg).toFixed(4)) : 0,
       cbtXpPct: def.baseCbtXp ? Number((def.baseCbtXp + steps * def.stepCbtXp).toFixed(4)) : 0,
+      ammoSavePct: def.baseAmmoSave ? Number((def.baseAmmoSave + steps * def.stepAmmoSave).toFixed(4)) : 0,
       hpPct: def.baseHp ? Number((def.baseHp + steps * def.stepHp).toFixed(4)) : 0,
       manaRegenPct: def.baseManaRegen ? Number((def.baseManaRegen + steps * def.stepManaRegen).toFixed(4)) : 0,
+      triangleWard: def.baseTriangleWard ? Number((def.baseTriangleWard + steps * def.stepTriangleWard).toFixed(4)) : 0,
       rareDropPct: def.baseRare ? Number((def.baseRare + steps * def.stepRare).toFixed(4)) : 0,
       gatherXpPct: def.baseGatherXp ? Number((def.baseGatherXp + steps * def.stepGatherXp).toFixed(4)) : 0,
       craftPct: def.baseCraft ? Number((def.baseCraft + steps * def.stepCraft).toFixed(4)) : 0,
@@ -1083,15 +1096,67 @@ window.Eldervale = window.Eldervale || {};
   }
 
   function getRingBonus(classId) {
-    const tier = state.ringTiers[classId] || 0;
+    const tier = (state.ringTiers && state.ringTiers[classId]) || 0;
     const def = DH.Data.RING_CLASSES.find((c) => c.id === classId);
     if (!def || tier <= 0) return 0;
-    const mult = state.ringActiveClass === classId ? 1.0 : 0.35;
-    return Math.round(tier * def.bonusPerTier * mult);
+    return Number((tier * def.bonusPerTier).toFixed(2));
+  }
+
+  function getRingEffect(classId) {
+    const tier = (state.ringTiers && state.ringTiers[classId]) || 0;
+    const cfg = DH.Balance.relics && DH.Balance.relics.classes && DH.Balance.relics.classes[classId];
+    if (!cfg || tier <= 0) {
+      return {
+        tier: 0,
+        powerPct: 0,
+        startMana: 0,
+        critPct: 0,
+        manaCostCut: 0,
+        drPct: 0,
+        hpBonus: 0,
+        xpPct: 0,
+        yieldPct: 0,
+        saveMatPct: 0,
+        masterworkPct: 0,
+        healPct: 0,
+        autoEatCdCutSec: 0,
+      };
+    }
+    return {
+      tier,
+      powerPct: Number(((cfg.powerPctPerTier || 0) * tier).toFixed(2)),
+      startMana: Number(((cfg.startManaPerTier || 0) * tier).toFixed(2)),
+      critPct: Number(((cfg.critPctPerTier || 0) * tier).toFixed(2)),
+      manaCostCut: Number((((cfg.manaCostCutPctPerTier || 0) * tier) / 100).toFixed(4)),
+      drPct: Number(((cfg.drPctPerTier || 0) * tier).toFixed(2)),
+      hpBonus: Math.round((cfg.hpPerTier || 0) * tier),
+      xpPct: Number(((cfg.xpPctPerTier || 0) * tier).toFixed(2)),
+      yieldPct: Number(((cfg.yieldPctPerTier || 0) * tier).toFixed(2)),
+      saveMatPct: Number(((cfg.saveMatPctPerTier || 0) * tier).toFixed(2)),
+      masterworkPct: Number(((cfg.masterworkPctPerTier || 0) * tier).toFixed(2)),
+      healPct: Number(((cfg.healPctPerTier || 0) * tier).toFixed(2)),
+      autoEatCdCutSec: Number(((cfg.autoEatCdCutSecPerTier || 0) * tier).toFixed(3)),
+    };
+  }
+
+  function getTotalRelicTiers() {
+    const classes = DH.Data.RING_CLASSES || [];
+    const maxPer = (DH.Balance.relics && DH.Balance.relics.maxTier) || 10;
+    let total = 0;
+    for (const c of classes) {
+      total += (state.ringTiers && state.ringTiers[c.id]) || 0;
+    }
+    return { total, max: classes.length * maxPer };
+  }
+
+  function getAutoEatCooldownSec() {
+    const base = (DH.Balance.combat && DH.Balance.combat.autoEatCooldownSec) || 3.0;
+    const cut = getRingEffect('medic').autoEatCdCutSec || 0;
+    return Math.max(1.0, Number((base - cut).toFixed(2)));
   }
 
   function getRingUpgradeCost(classId) {
-    const current = state.ringTiers[classId] || 0;
+    const current = (state.ringTiers && state.ringTiers[classId]) || 0;
     const ec = DH.Balance.economy;
     return Math.round(ec.ringUpgradeBaseCost * Math.pow(ec.ringUpgradeGrowth, current));
   }
@@ -1281,6 +1346,12 @@ window.Eldervale = window.Eldervale || {};
         state.combat.rs3CurveMigrated = true;
       }
       delete state.binds;
+      delete state.ringActiveClass;
+      if (Array.isArray(state.loadouts)) {
+        for (const p of state.loadouts) {
+          if (p && 'ringClass' in p) delete p.ringClass;
+        }
+      }
       if (state.ui.townTab === 'binds') state.ui.townTab = 'loadout';
       if (state.run) {
         if (state.run.bag) state.run.bag = migrateItemMap(state.run.bag);
@@ -1476,7 +1547,6 @@ window.Eldervale = window.Eldervale || {};
         state.equipment.ammo = null;
         state.stats.str += 2;
         state.stats.con += 1;
-        state.ringActiveClass = 'berserker';
       } else if (cid === 'pathfinder') {
         state.equipment.weapon = 'ranged_wep_t1';
         state.equipment.body = 'ranged_arm_t1';
@@ -1484,7 +1554,6 @@ window.Eldervale = window.Eldervale || {};
         state.bank.arrows_t1 = (state.bank.arrows_t1 || 0) + 60;
         state.stats.per += 2;
         state.stats.atk += 1;
-        state.ringActiveClass = 'sniper';
       } else if (cid === 'arcanist') {
         state.equipment.weapon = 'magic_wep_t1';
         state.equipment.body = 'magic_arm_t1';
@@ -1492,7 +1561,6 @@ window.Eldervale = window.Eldervale || {};
         state.bank.runes_t1 = (state.bank.runes_t1 || 0) + 60;
         state.stats.int += 2;
         state.stats.atk += 1;
-        state.ringActiveClass = 'blazer';
       }
     }
 
@@ -1644,6 +1712,9 @@ window.Eldervale = window.Eldervale || {};
     getBlessingUpgradeCost,
     getBlessingBonus,
     getRingBonus,
+    getRingEffect,
+    getTotalRelicTiers,
+    getAutoEatCooldownSec,
     getRingUpgradeCost,
     save,
     load,

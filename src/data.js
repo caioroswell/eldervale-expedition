@@ -1569,13 +1569,13 @@ window.Eldervale = window.Eldervale || {};
   ];
   for (const p of POTIONS) regItem(p);
 
-  // --- Town Monolith Blessings ---
-
+  // --- Town Monolith Blessings (sourced from DH.Balance.blessings) ---
+  const BB = DH.Balance.blessings;
   const ALTAR_BLESSINGS = [
-    { id: 'valor',   name: 'Blessing of Valor',     icon: '⚔️', cost: 2500, maxTier: 5, baseDmg: 0.08, stepDmg: 0.02, baseCbtXp: 0.10, stepCbtXp: 0.025, desc: 'Boosts Combat XP (+10% → +20%) & Damage (+8% → +16%) in dungeons.' },
-    { id: 'ward',    name: 'Blessing of Vitality',  icon: '❤️', cost: 2500, maxTier: 5, baseHp: 0.15, stepHp: 0.05, baseManaRegen: 0.30, stepManaRegen: 0.10, desc: 'Boosts Max HP (+15% → +35%) & Mana Regen (+30% → +70%) in dungeons.' },
-    { id: 'fortune', name: 'Blessing of Fortune',   icon: '💎', cost: 3500, maxTier: 5, baseRare: 0.20, stepRare: 0.05, baseGatherXp: 0.15, stepGatherXp: 0.05, desc: 'Boosts Rare Material drops (+20% → +40%) & Gathering XP (+15% → +35%).' },
-    { id: 'craft',   name: 'Blessing of the Forge', icon: '🔨', cost: 3500, maxTier: 5, baseCraft: 0.10, stepCraft: 0.025, desc: 'Boosts Masterwork gear & 2× Consumables (+10% → +20%) at Camp stations.' },
+    { id: 'valor',   name: 'Blessing of Valor',     icon: '⚔️', cost: BB.valor.baseCost,   maxTier: BB.maxTier, ...BB.valor,   desc: 'Boosts Damage (+10% → +22%), Combat XP (+12% → +24%) & Ammo/Rune Saver (+15% → +35%).' },
+    { id: 'ward',    name: 'Blessing of Vitality',  icon: '❤️', cost: BB.ward.baseCost,    maxTier: BB.maxTier, ...BB.ward,    desc: 'Boosts Max HP (+15% → +35%), Mana Regen (+30% → +70%) & Triangle Ward (-0.04× → -0.12× wrong-style dmg).' },
+    { id: 'fortune', name: 'Blessing of Fortune',   icon: '💎', cost: BB.fortune.baseCost, maxTier: BB.maxTier, ...BB.fortune, desc: 'Boosts Rare Material drops (+20% → +40%) & Gathering XP (+15% → +35%).' },
+    { id: 'craft',   name: 'Blessing of the Forge', icon: '🔨', cost: BB.craft.baseCost,   maxTier: BB.maxTier, ...BB.craft,   desc: 'Boosts Masterwork gear & 2× Consumables (+12% → +28%) at Camp stations.' },
   ];
 
   // --- Camp Farm Plot Upgrades (8 Patches across 2 Courtyards + 2 Center Trees + Perimeter Stations) ---
@@ -1686,21 +1686,22 @@ window.Eldervale = window.Eldervale || {};
     return stock;
   }
 
-  // --- Ring of Kinship Passive Classes ---
+  // --- Eldervale Relics (All 7 Permanently Active at 100%, sourced from DH.Balance.relics) ---
+  const BR = DH.Balance.relics;
   const RING_CLASSES = [
-    { id: 'berserker', name: 'Berserker', icon: '⚔️', desc: '+4% Melee damage per tier.', bonusPerTier: 4, maxTier: 10 },
-    { id: 'sniper', name: 'Sniper', icon: '🏹', desc: '+4% Ranged damage & +1.6% Ranged crit per tier.', bonusPerTier: 4, maxTier: 10 },
-    { id: 'blazer', name: 'Blazer', icon: '🔥', desc: '+4% Magic damage per tier.', bonusPerTier: 4, maxTier: 10 },
-    { id: 'tank', name: 'Tank', icon: '🛡️', desc: '-3% incoming damage per tier (+20 HP/tier while active).', bonusPerTier: 3, maxTier: 10 },
-    { id: 'gatherer', name: 'Gatherer', icon: '⛏️', desc: '+6% extra resource yield & Gathering XP per tier.', bonusPerTier: 6, maxTier: 10 },
-    { id: 'artisan', name: 'Artisan', icon: '🔨', desc: '+5% chance to save materials & roll Masterwork.', bonusPerTier: 5, maxTier: 10 },
-    { id: 'medic', name: 'Medic', icon: '❤️', desc: '+5% extra healing from all food & healing pots.', bonusPerTier: 5, maxTier: 10 },
+    { id: 'berserker', name: 'Berserker', icon: '⚔️', desc: '+2.5% Melee damage & +2.5 starting combat MP per tier.', bonusPerTier: BR.classes.berserker.powerPctPerTier, maxTier: BR.maxTier },
+    { id: 'sniper',    name: 'Sniper',    icon: '🏹', desc: '+2.5% Ranged damage & +1.2% Ranged crit per tier.', bonusPerTier: BR.classes.sniper.powerPctPerTier, maxTier: BR.maxTier },
+    { id: 'blazer',    name: 'Blazer',    icon: '🔥', desc: '+2.5% Magic damage & -1.5% Mana cost per tier.', bonusPerTier: BR.classes.blazer.powerPctPerTier, maxTier: BR.maxTier },
+    { id: 'tank',      name: 'Tank',      icon: '🛡️', desc: '+1.5% damage reduction & +15 Max HP per tier.', bonusPerTier: BR.classes.tank.drPctPerTier, maxTier: BR.maxTier },
+    { id: 'gatherer',  name: 'Gatherer',  icon: '⛏️', desc: '+4% Gathering XP & +4% extra resource yield (all 4 skills) per tier.', bonusPerTier: BR.classes.gatherer.xpPctPerTier, maxTier: BR.maxTier },
+    { id: 'artisan',   name: 'Artisan',   icon: '🔨', desc: '+3% Save Materials & Masterwork chance per tier.', bonusPerTier: BR.classes.artisan.saveMatPctPerTier, maxTier: BR.maxTier },
+    { id: 'medic',     name: 'Medic',     icon: '❤️', desc: '+4% Healing & Rejuv potion power & -0.05s Auto-Eat cooldown per tier.', bonusPerTier: BR.classes.medic.healPctPerTier, maxTier: BR.maxTier },
   ];
 
   // --- Quartermaster Orin Rewards (Token costs scaled to match 20% floor XP curve!) ---
   const MARMAROS_REWARDS = [
     { id: 'pack_slot_2',     name: 'Dungeon Pack Slot II',  icon: '🎒', cost: 150,    reqDg: 1,  desc: 'Unlocks a 2nd Dungeon Pack slot in Strongbox (max 25 items per slot).' },
-    { id: 'loadout_slot_1',  name: 'Loadout Preset I',      icon: '📋', cost: 200,    reqDg: 1,  desc: 'Unlocks Loadout Preset Slot 1 in Strongbox to save & 1-tap swap a full 11-slot gear set + Relic class.' },
+    { id: 'loadout_slot_1',  name: 'Loadout Preset I',      icon: '📋', cost: 200,    reqDg: 1,  desc: 'Unlocks Loadout Preset Slot 1 in Strongbox to save & 1-tap swap a full 11-slot gear set.' },
     { id: 'charming_imp',    name: 'Coin Sprite',           icon: '🧚', cost: 400,    reqDg: 1,  desc: '+15% extra Gold when selling items to the Merchant & Peddler.' },
     { id: 'pack_slot_3',     name: 'Dungeon Pack Slot III', icon: '🎒', cost: 600,    reqDg: 5,  desc: 'Unlocks a 3rd Dungeon Pack slot in Strongbox (max 25 items per slot).' },
     { id: 'gatestone_pouch', name: 'Waystone Satchel',      icon: '🌀', cost: 900,    reqDg: 10, desc: 'Auto-refills your Teleporter to 10/10 Charges on floor start & free Waystone drops.' },

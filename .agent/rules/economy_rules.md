@@ -33,9 +33,9 @@
   - Potions (`getApothecaryRecipes`): `1 empty_vial + 1 herb_tX` (+ `1 rareMat` if defined).
 - **Crafting Procs & Quality (`dungeon.js:2168-2217`, `state.js:827-844, 1524-1528`):**
   - **Time:** `getActionTime(baseTime, statSpeed + tool.artisanSpeedBonus)` (`min 0.25s`).
-  - **Save Mats:** `Math.min(0.85, Math.min(0.75, DR(INT, 0.45, 55) + (scroll_cleansing ? 0.15 : 0) + getRingBonus('artisan')/200 + ring.saveMatBonus) + tool.saveMatBonus)`.
+  - **Save Mats:** `Math.min(0.85, Math.min(0.75, DR(INT, 0.45, 55) + (scroll_cleansing ? 0.15 : 0) + getRingEffect('artisan').saveMatPct/100 + ring.saveMatBonus) + tool.saveMatBonus)`.
   - **2× Output (non-gear only):** `Math.min(0.75, DR(PER, 0.50, 55) + forgeBlessing.craftPct)`.
-  - **Masterwork (gear/tools):** `Math.min(0.85, Math.min(0.80, DR(ATK, 0.40, 60) + forgeBlessing.craftPct + getRingBonus('artisan')/200 + ring.masterworkBonus) + tool.masterworkBonus)`. Grants `+15%` stats, `+0.15` `gatherMult`, `1.35×` sell value.
+  - **Masterwork (gear/tools):** `Math.min(0.85, Math.min(0.80, DR(ATK, 0.40, 60) + forgeBlessing.craftPct + getRingEffect('artisan').masterworkPct/100 + ring.masterworkBonus) + tool.masterworkBonus)`. Grants `+15%` stats, `+0.15` `gatherMult`, `1.35×` sell value.
   - **STR Craft Power (non-tool gear):** `floor(STR * 0.45)`, stored as high-water mark per `itemId`.
   - **Artisan Craft Quality (non-tool gear):** `Math.min(0.20, Math.round(Math.max(0, artisanLv - req) * 20) / 1000)` (`+2.0%/lv`, cap `+20%`), stored as high-water mark per `itemId`.
 - **Dungeon Home Room Crafting (`craftAtHome`, C3+, `dungeon.js:3008-3150`):** Enforces exact Artisan level (`tierDef.req` / `potDef.artisanReq`), stat-scaled craft-time cooldown (`run.homeCraftCdUntil`), full ore/log counts (`2` wep / `3` body) + `tierDef.rareReq` on T2+ gear, and `1 empty_vial + 1 herb_t{herbTier}` (+ `potDef.rareMat`) for Field Alchemy.

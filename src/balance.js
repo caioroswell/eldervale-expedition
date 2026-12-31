@@ -32,6 +32,29 @@ window.Eldervale = window.Eldervale || {};
     },
 
     // ------------------------------------------------------------------------
+    // 1b. ELDERVALE RELICS (ALWAYS 100% ACTIVE, T1-T10) & MONOLITH BLESSINGS (T1-T5)
+    // ------------------------------------------------------------------------
+    relics: {
+      maxTier: 10,
+      classes: {
+        berserker: { powerPctPerTier: 2.5, startManaPerTier: 2.5 },
+        sniper:    { powerPctPerTier: 2.5, critPctPerTier: 1.2 },
+        blazer:    { powerPctPerTier: 2.5, manaCostCutPctPerTier: 1.5 },
+        tank:      { drPctPerTier: 1.5,    hpPerTier: 15 },
+        gatherer:  { xpPctPerTier: 4.0,    yieldPctPerTier: 4.0 },
+        artisan:   { saveMatPctPerTier: 3.0, masterworkPctPerTier: 3.0 },
+        medic:     { healPctPerTier: 4.0,  autoEatCdCutSecPerTier: 0.05 },
+      },
+    },
+    blessings: {
+      maxTier: 5,
+      valor:   { baseCost: 2500, baseDmg: 0.10, stepDmg: 0.03, baseCbtXp: 0.12, stepCbtXp: 0.03, baseAmmoSave: 0.15, stepAmmoSave: 0.05 },
+      ward:    { baseCost: 2500, baseHp: 0.15,  stepHp: 0.05,  baseManaRegen: 0.30, stepManaRegen: 0.10, baseTriangleWard: 0.04, stepTriangleWard: 0.02 },
+      fortune: { baseCost: 3500, baseRare: 0.20, stepRare: 0.05, baseGatherXp: 0.15, stepGatherXp: 0.05 },
+      craft:   { baseCost: 3500, baseCraft: 0.12, stepCraft: 0.04 },
+    },
+
+    // ------------------------------------------------------------------------
     // 2. XP & LEVELING CURVES (Audited smooth from Lv.1 -> Lv.99 / F1 -> F60)
     // ------------------------------------------------------------------------
     xp: {
