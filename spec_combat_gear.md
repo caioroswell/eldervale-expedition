@@ -1,3 +1,4 @@
+> **Single Source of Truth:** `.agent/rules/*.md` og `src/*.js` er den autoritative sandhedskilde og går forud for evt. ældre tal/prosa i `spec_*.md`.
 > **Hvornår denne fil skal læses:** Læs ved arbejde med level-kurver, stats, prestige, combat-flow, gear-tiers (`T1–T8`), Stash og Loadout.
 
 # Eldervale Expedition — Progression, Combat & Gear (`spec_combat_gear.md`)

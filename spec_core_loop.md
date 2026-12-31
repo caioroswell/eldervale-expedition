@@ -1,8 +1,9 @@
+> **Single Source of Truth:** `.agent/rules/*.md` og `src/*.js` er den autoritative sandhedskilde og går forud for evt. ældre tal/prosa i `spec_*.md`.
 > **Hvornår denne fil skal læses:** Læs ved arbejde med status/regler, kernesløjfe, dungeon-zoner/etager, kompleksitet, state/persistens, TODO'er eller test-kommandoer.
 
 # Eldervale Expedition — Core Loop, Dungeons & Arkitektur (`spec_core_loop.md`)
 
-> Dette dokument er en menneskelæsbar kontrakt over, hvordan **Eldervale Expedition** fungerer i dag, baseret direkte på kodebasen (`src/balance.js`, `src/data.js`, `src/state.js`, `src/generator.js`, `src/combat.js`, `src/dungeon.js`, `src/puzzles.js`, `src/ui.js`, `styles.css`, `index.html`, `manifest.json`, `sw.js`).
+> Dette dokument er en menneskelæsbar oversigt over, hvordan **Eldervale Expedition** fungerer, synkroniseret mod kodebasen (`src/balance.js`, `src/data.js`, `src/state.js`, `src/generator.js`, `src/combat.js`, `src/dungeon.js`, `src/puzzles.js`, `src/ui.js`, `styles.css`, `index.html`, `manifest.json`, `sw.js`).
 
 ---
 
@@ -53,7 +54,7 @@
   - **Room-fanen** fokuserer rent på det aktuelle rum (fjender, gathering-noder, puslespil, loot, HP/MP-barer, Combat Status Bar og 2×2 Quick Actions: `Heal`, `Flee`, `Waystone`, `Home`).
   - **Smart fane-skift:** Indgang i uudforsket rum eller rum med levende fjender skifter til **Room**; gennemgang af ryddede rum bliver på **Map**; når et rum er fuldt gennemført (ingen fjender, uløste puslespil, loot eller ubrugte noder), hopper UI automatisk tilbage til **Map** efter `900ms`.
   - **Flee:** Trækker spilleren tilbage til seneste gennemførte sikre rum (eller Home Room) og skifter til **Map**.
-- **Safe Death:** Ved `0 HP` respawner spilleren i Home Room med fuld HP/MP og alt udstyr i behold, men får `-6%` Expedition XP pr. død (maks `-24%`).
+- **Death & Soul Heart Respawn:** Ved `0 HP` forbruges `1× Soul Heart` fra Dungeon Pack (maks `2` revives pr. etage) for at respawne i Home Room med fuld HP/MP og `-6%` Expedition XP pr. død (maks `-24%`). Uden Soul Heart (eller efter maks revives) afsluttes runnet og spilleren sendes til Basecamp (beholder `60%` run-mønter og alt udstyr).
 - **Afslutning:** Når bossen besejres, ankommer Dungeon Peddler, og spilleren kan afslutte etagen (`Finish Floor`). Alle ubrugte forsyninger, loot, mønter (`100%`) og gear-opgraderinger sendes hjem til Stash. Hvis en etage gennemføres på spillerens højeste oplåste Complexity (`C1–C5`), låses næste Complexity automatisk op.
 
 ### Størrelser & Kompleksitet
@@ -93,11 +94,10 @@
 
 Følgende elementer findes delvist i koden eller mangler endnu:
 
-- **Monolith Prayers fjernet fra UI, men stadig i motoren:** `PRAYERS` (`Ward of Iron`, `Monolith Fury`, `Soul Leech`) og deres mana-dræn/effekter findes stadig i `src/data.js` og `src/combat.js`, selvom UI-knapperne er fjernet fra Monolith og Dungeon-fanen. *TODO: Beslut om Prayers skal genindføres senere eller ryddes helt ud af `combat.js`.*
-- **Companion / Party-system (`PARTY_ROSTER`) er låst til Solo:** `data.js` definerer 4 companions (*Bram, Kira, Lyra, Vance*), og `state.js` tjekker stadig `run.partySize >= 5`, men `startFloor()` og `load()` tvinger p.t. `partySize = 1` (solo). *TODO: Implementer Companion-rekruttering eller fjern død party-kode.*
-- **Summoning Obelisk / Familiars (`C6`):** `combat.js` understøtter `run.familiar` (`bloodrager` / `titan`) og `C6` nævner *Summoning Obelisk*, men tjek om familiar-summoning i Home/Obelisk-UI er fuldt koblet op i alle flows.
-- **Test-funktion i `dungeon.js`:** `grantTestStash()` ligger stadig i `src/dungeon.js` som udvikler-hjælper (`🧪 Test Kit` i Settings).
-- **Live Hosting:** Publiceret som offentlig PWA på GitHub Pages (`https://caioroswell.github.io/eldervale-expedition/`, repo `caioroswell/eldervale-expedition`) med offline Service Worker (`sw.js`, `eldervale-cache-v5`).
+- **Solo-lås (`partySize = 1`):** `startFloor()` (`dungeon.js:34`) og `applyParsedSave()` (`state.js:1261`) tvinger `partySize = 1` (solo), så `partyHpMult` (`generator.js:60`) er en harmløs co-op-stub (`1.0×`).
+- **Summoning Obelisk / Familiars (`C6`):** Understøtter `bloodrager` (Ember Wolf) og `titan` (Stone Golem) for `150c` run-mønter.
+- **Test-funktion i `dungeon.js`:** `grantTestStash()` ligger i `src/dungeon.js` som debug-gated udvikler-hjælper (`?debug=1` eller `window.Eldervale.DEBUG = true`).
+- **Live Hosting:** Publiceret som offentlig PWA på GitHub Pages (`https://caioroswell.github.io/eldervale-expedition/`, repo `caioroswell/eldervale-expedition`) med offline Service Worker (`sw.js`, `eldervale-cache-v0.7.4`).
 
 ---
 
