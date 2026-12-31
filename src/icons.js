@@ -609,25 +609,26 @@ window.Eldervale = window.Eldervale || {};
   ]);
 
   function renderIconHtml(itemId) {
-    const it = DH.Data && DH.Data.ITEMS && DH.Data.ITEMS[itemId];
-    const pngSrc = PNG_ICONS[itemId];
+    const baseId = (DH.Data && DH.Data.baseItemId) ? DH.Data.baseItemId(itemId) : String(itemId).replace(/__mw$/, '');
+    const it = DH.Data && DH.Data.ITEMS && (DH.Data.ITEMS[itemId] || DH.Data.ITEMS[baseId]);
+    const pngSrc = PNG_ICONS[baseId];
     if (pngSrc) {
-      const alt = String((it && it.name) || itemId).replace(/"/g, '&quot;');
+      const alt = String((it && it.name) || baseId).replace(/"/g, '&quot;');
       return `<img src="${pngSrc}" class="ev-item-svg item-icon-png" style="object-fit:contain" alt="${alt}" draggable="false" />`;
     }
 
     if (!it) return '📦';
 
-    if (ITEM_ART_IDS.has(itemId)) {
-      const alt = String(it.name || itemId).replace(/"/g, '&quot;');
-      return `<img class="ev-item-svg ev-item-art" src="assets/items/${itemId}.png" alt="${alt}" draggable="false" />`;
+    if (ITEM_ART_IDS.has(baseId)) {
+      const alt = String(it.name || baseId).replace(/"/g, '&quot;');
+      return `<img class="ev-item-svg ev-item-art" src="assets/items/${baseId}.png" alt="${alt}" draggable="false" />`;
     }
 
     const c = palFor(it.tier || 1);
 
     // Rings
     if (it.slot === 'ring') {
-      return svgRing(itemId, it.tier || 1, it.style || 'all');
+      return svgRing(baseId, it.tier || 1, it.style || 'all');
     }
 
     // Toolbelt tools
@@ -664,25 +665,25 @@ window.Eldervale = window.Eldervale || {};
     // Phase 2 Core Combat & Consumables (Potions, Ammo, Soul Heart)
     if (it.category === 'potion') return svgPotion(palFor(it.herbTier || it.tier || 1), it.effect);
     if (it.category === 'ammo') return it.ammoStyle === 'magic' ? svgRune(c) : svgArrow(c);
-    if (itemId === 'soul_heart') return svgSoulHeart();
+    if (baseId === 'soul_heart') return svgSoulHeart();
 
     // Phase 3 Resources, Food, Meals, Seeds, Base & Dungeon Materials
-    if (itemId.startsWith('ore_')) return svgOre(c);
-    if (itemId.startsWith('log_')) return svgLogs(c);
-    if (itemId.startsWith('raw_fish_')) return svgRawFish(c);
-    if (itemId.startsWith('food_')) return svgCookedFish();
-    if (itemId.startsWith('meal_')) return svgMeal(c, itemId === 'meal_t2');
-    if (itemId.startsWith('herb_')) return svgHerb(c);
-    if (itemId.startsWith('crop_')) return svgCrop(c);
-    if (it.category === 'seed' || itemId.startsWith('seed_')) return svgSeed(c, itemId.startsWith('seed_tree_'));
-    if (itemId === 'empty_vial') return svgVial();
-    if (itemId === 'rune_essence') return svgArcaneDust();
-    if (itemId === 'law_rune') return svgLawRune();
-    if (itemId === 'gem_shard') return svgShard('#4A90C2', '#BAE6FD');
-    if (itemId === 'frost_shard') return svgShard('#38BDF8', '#E0F2FE');
-    if (itemId === 'dungeon_core') return svgShard('#D9822B', '#FDE68A');
-    if (itemId === 'occult_essence') return svgShard('#A855F7', '#E9D5FF');
-    if (itemId === 'warped_crystal') return svgShard('#F43F5E', '#FDA4AF');
+    if (baseId.startsWith('ore_')) return svgOre(c);
+    if (baseId.startsWith('log_')) return svgLogs(c);
+    if (baseId.startsWith('raw_fish_')) return svgRawFish(c);
+    if (baseId.startsWith('food_')) return svgCookedFish();
+    if (baseId.startsWith('meal_')) return svgMeal(c, baseId === 'meal_t2');
+    if (baseId.startsWith('herb_')) return svgHerb(c);
+    if (baseId.startsWith('crop_')) return svgCrop(c);
+    if (it.category === 'seed' || baseId.startsWith('seed_')) return svgSeed(c, baseId.startsWith('seed_tree_'));
+    if (baseId === 'empty_vial') return svgVial();
+    if (baseId === 'rune_essence') return svgArcaneDust();
+    if (baseId === 'law_rune') return svgLawRune();
+    if (baseId === 'gem_shard') return svgShard('#4A90C2', '#BAE6FD');
+    if (baseId === 'frost_shard') return svgShard('#38BDF8', '#E0F2FE');
+    if (baseId === 'dungeon_core') return svgShard('#D9822B', '#FDE68A');
+    if (baseId === 'occult_essence') return svgShard('#A855F7', '#E9D5FF');
+    if (baseId === 'warped_crystal') return svgShard('#F43F5E', '#FDA4AF');
 
     return it.icon || '📦';
   }
