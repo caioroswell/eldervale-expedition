@@ -3629,7 +3629,7 @@ window.Eldervale = window.Eldervale || {};
         ? ' <span class="badge">🔒 Keep</span>'
         : (sTag === 'sell' ? ' <span class="badge badge-sell-tag">🪙 Sell</span>' : '')}`;
       sellInspectHtml = `
-        <div class="inline-inspect-bar">
+        <div class="inline-inspect-bar merchant-sell-inspect-card">
           <div class="stash-info-top" style="margin-bottom:6px">
             <div class="stash-info-ic">${it.icon}</div>
             <div style="min-width:0;flex:1">

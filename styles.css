@@ -8639,7 +8639,8 @@ body[data-mode="day"] .merchant-tile-price {
   flex-shrink: 0;
 }
 
-.inline-inspect-bar.quartermaster-inspect-card {
+.inline-inspect-bar.quartermaster-inspect-card,
+.inline-inspect-bar.merchant-sell-inspect-card {
   position: sticky;
   top: 0;
   z-index: 10;
@@ -8707,7 +8708,8 @@ body[data-mode="day"] .merchant-tile-price {
   border-top-color: rgba(16, 185, 129, 0.28);
 }
 
-body[data-mode="day"] .inline-inspect-bar.quartermaster-inspect-card {
+body[data-mode="day"] .inline-inspect-bar.quartermaster-inspect-card,
+body[data-mode="day"] .inline-inspect-bar.merchant-sell-inspect-card {
   background: linear-gradient(180deg, #F6F0E4 0%, #EAE1CE 100%);
   border-color: rgba(154, 114, 52, 0.48);
   box-shadow: 0 -10px 0 0 var(--bg-panel), 0 6px 14px rgba(55, 40, 20, 0.16);
