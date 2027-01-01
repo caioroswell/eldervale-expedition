@@ -100,4 +100,4 @@
 - **Craft-Only (Zero-Drop) Items:** All `1h` weapons (`melee_1h`, `ranged_1h`, `magic_1h`) and all 7 Toolbelt tools.
 
 ## 7. Risks & TODOs
-- `TODO:` Confirm whether `1h` weapons are intentionally craft-only.
+- **Confirmed:** `1h` weapons (`melee_1h`, `ranged_1h`, `magic_1h`) are intentionally craft-only (zero-drop).

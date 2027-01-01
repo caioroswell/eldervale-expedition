@@ -78,4 +78,4 @@
 - **Simulation Workflows:** Read-only `"test combat"` (`.agent/workflows/test-combat.md`) and `"test economy"` (`.agent/workflows/test-economy.md`). Keep balance numbers in `src/balance.js` and static definitions in `src/data.js`.
 
 ## 6. Risks & TODOs
-- `TODO:` `partySize` is forced to `1` in `startFloor()` (`dungeon.js:34`) and `applyParsedSave()` (`state.js:1261`), leaving `partyHpMult` (`generator.js:60`) as a harmless `1.0×` future co-op stub (note: `useGroupGatestone()` at `dungeon.js:443` is actively used by Anchor Waystone in `ui.js:6388, 6392`).
+- **Documented Stub:** `partySize` is forced to `1` in `startFloor()` (`dungeon.js:34`) and `applyParsedSave()` (`state.js:1261`), leaving `partyHpMult` (`generator.js:60`) as a harmless `1.0×` future co-op stub (note: `useGroupGatestone()` at `dungeon.js:443` is actively used by Anchor Waystone in `ui.js:6388, 6392`).
