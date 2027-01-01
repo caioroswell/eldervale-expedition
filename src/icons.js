@@ -747,18 +747,46 @@ window.Eldervale = window.Eldervale || {};
     crop:         'crop_node',
   };
 
+  function resolveNodeTierBand(nodeOrKey) {
+    let tier = 0;
+    if (typeof nodeOrKey === 'number') {
+      tier = nodeOrKey;
+    } else if (typeof nodeOrKey === 'string') {
+      const m = nodeOrKey.trim().toLowerCase().match(/_t(\d+)$/);
+      if (m) tier = Number(m[1]) || 0;
+    } else if (nodeOrKey && typeof nodeOrKey === 'object') {
+      if (Number(nodeOrKey.tier) > 0) {
+        tier = Number(nodeOrKey.tier);
+      } else {
+        for (const cand of [nodeOrKey.itemId, nodeOrKey.dropId, nodeOrKey.id]) {
+          if (typeof cand === 'string') {
+            const m = cand.trim().toLowerCase().match(/_t(\d+)$/);
+            if (m) { tier = Number(m[1]) || 0; break; }
+          }
+        }
+      }
+    }
+    if (tier >= 7) return 'high';
+    if (tier >= 4) return 'mid';
+    if (tier >= 1) return 'low';
+    return null;
+  }
+
   function resolveNodeIconId(nodeOrKey) {
     if (!nodeOrKey) return null;
     if (typeof nodeOrKey === 'string') {
       const k = nodeOrKey.trim().toLowerCase();
-      if (NODE_ICON_IDS[k]) return NODE_ICON_IDS[k];
-      if (k.startsWith('ore_') || k.includes('mining')) return 'ore_node';
-      if (k.startsWith('log_') || k.includes('tree') || k.includes('woodcut')) return 'tree_node';
-      if (k.startsWith('raw_fish') || k.includes('fish')) return 'fishing_node';
-      if (k.startsWith('herb_') || k.includes('herblore') || k.includes('forag')) return 'herb_node';
-      if (k.startsWith('rune') || k.includes('runecraft')) return 'rune_node';
-      if (k.startsWith('crop_') || k.includes('farm')) return 'crop_node';
-      return null;
+      let base = null;
+      if (NODE_ICON_IDS[k]) base = NODE_ICON_IDS[k];
+      else if (k.startsWith('ore_') || k.includes('mining')) base = 'ore_node';
+      else if (k.startsWith('log_') || k.includes('tree') || k.includes('woodcut')) base = 'tree_node';
+      else if (k.startsWith('raw_fish') || k.includes('fish')) base = 'fishing_node';
+      else if (k.startsWith('herb_') || k.includes('herblore') || k.includes('forag')) base = 'herb_node';
+      else if (k.startsWith('rune') || k.includes('runecraft')) base = 'rune_node';
+      else if (k.startsWith('crop_') || k.includes('farm')) base = 'crop_node';
+      if (!base) return null;
+      const band = resolveNodeTierBand(k);
+      return (band && PNG_ICONS[`${base}_${band}`]) ? `${base}_${band}` : base;
     }
     if (typeof nodeOrKey === 'object') {
       const candidates = [
@@ -774,7 +802,11 @@ window.Eldervale = window.Eldervale || {};
       ];
       for (const cand of candidates) {
         const resolved = resolveNodeIconId(cand);
-        if (resolved) return resolved;
+        if (resolved) {
+          if (/_(?:low|mid|high)$/.test(resolved)) return resolved;
+          const band = resolveNodeTierBand(nodeOrKey);
+          return (band && PNG_ICONS[`${resolved}_${band}`]) ? `${resolved}_${band}` : resolved;
+        }
       }
     }
     return null;
