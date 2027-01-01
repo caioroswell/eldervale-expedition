@@ -3430,54 +3430,92 @@ window.Eldervale = window.Eldervale || {};
     const dgLvl = DH.State.getSkillLevel('dungeoneering');
 
     if (activeSub === 'rewards') {
-      const rewardRows = DH.Data.MARMAROS_REWARDS.map((r) => {
+      const sortedRewards = DH.Data.MARMAROS_REWARDS.map((r, idx) => {
         const owned = !!state.rewards[r.id];
-        const canBuy = !owned && state.tokens >= r.cost && dgLvl >= r.reqDg;
-        return `
-          <div class="item-row" style="${owned ? 'border-color:rgba(16,185,129,0.45)' : ''}">
-            <div class="item-left">
-              <div class="item-ic">${r.icon}</div>
-              <div style="min-width:0">
-                <div class="item-title">${r.name} <span class="card-sub">(Exp Lv.${r.reqDg})</span></div>
-                <div class="item-meta">${r.desc}</div>
+        const unlocked = dgLvl >= r.reqDg;
+        const sortGroup = owned ? 2 : (unlocked ? 0 : 1);
+        return { r, idx, owned, unlocked, sortGroup };
+      }).sort((a, b) => (a.sortGroup - b.sortGroup) || (a.idx - b.idx));
+
+      const selEntry = sortedRewards.find((e) => e.r.id === state.ui.selectedRewardId) || sortedRewards[0] || null;
+      let qmInspectHtml = '';
+      if (selEntry) {
+        const { r, owned, unlocked } = selEntry;
+        const canAfford = state.tokens >= r.cost;
+        let actionBtnHtml = '';
+        if (owned) {
+          actionBtnHtml = `<button type="button" class="btn merchant-buy-cta qm-owned-cta" disabled>✓ Owned</button>`;
+        } else if (!unlocked) {
+          actionBtnHtml = `<button type="button" class="btn merchant-buy-cta qm-locked-cta" disabled>🔒 Requires Exp Lv.${r.reqDg}</button>`;
+        } else {
+          actionBtnHtml = `<button type="button" class="btn btn-gold merchant-buy-cta" data-action="buy-reward" data-id="${r.id}" ${!canAfford ? 'disabled' : ''}>BUY • 🔮 ${r.cost.toLocaleString()}</button>`;
+        }
+        qmInspectHtml = `
+          <div class="inline-inspect-bar quartermaster-inspect-card">
+            <div class="merchant-inspect-top">
+              <div class="merchant-inspect-ic">${r.icon}</div>
+              <div class="merchant-inspect-meta">
+                <div class="merchant-inspect-head">
+                  <span class="merchant-inspect-name">${esc(r.name)}</span>
+                  <span class="badge merchant-stock-badge">Exp Lv.${r.reqDg}</span>
+                </div>
+                <div class="merchant-inspect-desc">${esc(r.desc || '')}</div>
               </div>
             </div>
-            ${owned
-              ? `<span class="badge badge-clear market-buy-btn" style="display:inline-flex;align-items:center;justify-content:center">Owned</span>`
-              : `<button class="btn btn-xs btn-primary market-buy-btn" data-action="buy-reward" data-id="${r.id}" ${!canBuy ? 'disabled' : ''}>🔮 ${r.cost.toLocaleString()}</button>`}
+            <div class="merchant-inspect-controls">
+              ${actionBtnHtml}
+            </div>
           </div>
+        `;
+      }
+
+      const rewardTilesHtml = sortedRewards.map(({ r, owned, unlocked }) => {
+        const isSel = selEntry && selEntry.r.id === r.id;
+        const cantAfford = !owned && unlocked && state.tokens < r.cost;
+        const stateClass = owned ? 'is-owned' : (!unlocked ? 'is-locked' : (cantAfford ? 'unaffordable' : ''));
+        const cornerBadge = owned
+          ? `<span class="qm-tile-badge qm-badge-owned" title="Owned">✓</span>`
+          : (!unlocked ? `<span class="qm-tile-badge qm-badge-locked" title="Requires Exp Lv.${r.reqDg}">🔒</span>` : '');
+        const bottomLabel = owned
+          ? 'Owned'
+          : (!unlocked ? `Lv.${r.reqDg}` : `${r.cost.toLocaleString()}`);
+        return `
+          <button type="button" class="merchant-buy-tile qm-reward-tile ${stateClass} ${isSel ? 'selected' : ''}" data-action="select-qm-reward" data-id="${r.id}" title="${esc(r.name)} (Exp Lv.${r.reqDg})">
+            ${cornerBadge}
+            <span class="merchant-tile-ic">${r.icon}</span>
+            <span class="merchant-tile-price ${owned ? 'is-owned' : (!unlocked ? 'is-locked' : '')}">${bottomLabel}</span>
+          </button>
         `;
       }).join('');
 
       const shQty = state.bank.soul_heart || 0;
       return `
         <div class="split-single">
-          <div class="card card-themed" style="margin-bottom:10px">
-            <div class="card-header">
+          <div class="card card-themed qm-supplies-card">
+            <div class="card-header merchant-buy-header">
               <div class="card-title">💜 Quartermaster Supplies</div>
-              <span class="chip chip-token">🔮 ${state.tokens.toLocaleString()} Tokens</span>
             </div>
-            <div class="item-row">
-              <div class="item-left">
-                <div class="item-ic">💜</div>
-                <div style="min-width:0">
-                  <div class="item-title">Soul Heart <span class="badge">In Strongbox: ${shQty}</span></div>
-                  <div class="item-meta">Pack before a hard floor push to revive in Home Room on death (max 2/floor).</div>
+            <div class="qm-supply-row">
+              <div class="qm-supply-left">
+                <span class="qm-supply-ic">💜</span>
+                <div class="qm-supply-text">
+                  <div class="qm-supply-name">Soul Heart <span class="badge">×${shQty}</span></div>
+                  <div class="qm-supply-meta">Revive on death (max 2/floor)</div>
                 </div>
               </div>
-              <div style="display:flex;gap:6px;flex-shrink:0">
-                <button class="btn btn-xs btn-primary" data-action="buy-qm-supply" data-id="soul_heart" data-qty="1" ${state.tokens < 2500 ? 'disabled' : ''}>1× (🔮 2,500)</button>
-                <button class="btn btn-xs btn-gold" data-action="buy-qm-supply" data-id="soul_heart" data-qty="3" ${state.tokens < 6800 ? 'disabled' : ''}>3× (🔮 6,800)</button>
+              <div class="qm-supply-btns">
+                <button type="button" class="btn btn-xs btn-primary" data-action="buy-qm-supply" data-id="soul_heart" data-qty="1" ${state.tokens < 2500 ? 'disabled' : ''}>1× (2,500)</button>
+                <button type="button" class="btn btn-xs btn-gold" data-action="buy-qm-supply" data-id="soul_heart" data-qty="3" ${state.tokens < 6800 ? 'disabled' : ''}>3× (6,800)</button>
               </div>
             </div>
           </div>
-          <div class="card card-themed">
-            <div class="card-header">
+          <div class="card card-themed qm-rewards-card">
+            <div class="card-header merchant-buy-header">
               <div class="card-title">🧔 Quartermaster Orin — Token Rewards</div>
-              <span class="chip chip-token">🔮 ${state.tokens.toLocaleString()} Tokens</span>
             </div>
-            <div class="card-sub" style="margin-bottom:8px">Spend Expedition Tokens earned from clearing Dungeon floors (20% of floor XP) on permanent account upgrades!</div>
-            <div class="list-stack">${rewardRows}</div>
+            <div class="card-sub merchant-buy-sub">Permanent upgrades • Earn 20% of floor XP as Tokens</div>
+            ${qmInspectHtml}
+            <div class="merchant-buy-grid qm-reward-grid">${rewardTilesHtml}</div>
           </div>
         </div>
       `;
@@ -6654,6 +6692,10 @@ window.Eldervale = window.Eldervale || {};
         break;
       case 'set-buy-qty':
         state.ui.buyQty = Number(target.dataset.qty || 1);
+        render();
+        break;
+      case 'select-qm-reward':
+        state.ui.selectedRewardId = target.dataset.id;
         render();
         break;
       case 'set-sell-filter':

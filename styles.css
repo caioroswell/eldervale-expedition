@@ -8578,6 +8578,148 @@ body[data-mode="day"] .merchant-tile-price {
   border-top-color: rgba(154, 114, 52, 0.26);
 }
 
+/* ==========================================================================
+   QUARTERMASTER — COMPACT SUPPLIES BAR + STICKY INSPECTOR + 4-COL GRID
+   ========================================================================== */
+.qm-supplies-card {
+  margin-bottom: 10px;
+}
+
+.qm-supply-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+}
+
+.qm-supply-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.qm-supply-ic {
+  font-size: 20px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.qm-supply-text {
+  min-width: 0;
+}
+
+.qm-supply-name {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.qm-supply-meta {
+  font-size: 10.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qm-supply-btns {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.inline-inspect-bar.quartermaster-inspect-card {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  margin: 0 0 8px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #161E27 0%, #0D131A 100%);
+  border: 1px solid rgba(200, 155, 84, 0.44);
+  border-bottom-color: rgba(200, 155, 84, 0.62);
+  box-shadow: 0 -10px 0 0 var(--bg-panel), 0 8px 16px rgba(0, 0, 0, 0.62);
+}
+
+.qm-locked-cta {
+  opacity: 0.72;
+}
+
+.qm-owned-cta {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.42);
+  color: #6ee7b7;
+  opacity: 0.88;
+}
+
+.qm-reward-tile.is-locked {
+  opacity: 0.78;
+}
+
+.qm-reward-tile.is-owned {
+  opacity: 0.65;
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+.qm-reward-tile.selected {
+  opacity: 1;
+}
+
+.qm-tile-badge {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 0 4px;
+  border-radius: 5px;
+  line-height: 1.35;
+}
+
+.qm-badge-locked {
+  background: rgba(13, 19, 26, 0.82);
+  color: var(--text-dim);
+}
+
+.qm-badge-owned {
+  background: rgba(16, 185, 129, 0.22);
+  border: 1px solid rgba(16, 185, 129, 0.5);
+  color: #6ee7b7;
+}
+
+.qm-reward-tile .merchant-tile-price.is-locked {
+  color: var(--text-dim);
+}
+
+.qm-reward-tile .merchant-tile-price.is-owned {
+  color: #6ee7b7;
+  border-top-color: rgba(16, 185, 129, 0.28);
+}
+
+body[data-mode="day"] .inline-inspect-bar.quartermaster-inspect-card {
+  background: linear-gradient(180deg, #F6F0E4 0%, #EAE1CE 100%);
+  border-color: rgba(154, 114, 52, 0.48);
+  box-shadow: 0 -10px 0 0 var(--bg-panel), 0 6px 14px rgba(55, 40, 20, 0.16);
+}
+
+body[data-mode="day"] .qm-owned-cta,
+body[data-mode="day"] .qm-badge-owned,
+body[data-mode="day"] .qm-reward-tile .merchant-tile-price.is-owned {
+  color: #047857;
+}
+
+
 
 
 
