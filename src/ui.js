@@ -5212,19 +5212,27 @@ window.Eldervale = window.Eldervale || {};
 
   function renderSmugglerInner(run) {
     const stock = DH.Dungeon.getSmugglerStock(run);
+    const restockCost = DH.Dungeon.getSmugglerRestockCost(run);
+    const canRestock = run.coins >= restockCost;
     return `
-      <div class="card-sub" style="margin-bottom:8px">The Dungeon Peddler trades for dungeon coins (You have <strong>🪙 ${formatMoney(run.coins)}</strong>). Tap a tile to buy.</div>
+      <div class="peddler-head-row">
+        <div class="card-sub">Coins: <strong>🪙 ${formatMoney(run.coins)}</strong> • Tap tile to buy</div>
+        <button type="button" class="peddler-restock-btn" data-action="smuggler-restock" ${!canRestock ? 'disabled' : ''} title="Pay ${formatMoneyText(restockCost)} to refresh Peddler stock">🔄 Restock • ${formatMoneyText(restockCost)}</button>
+      </div>
       <div class="merchant-buy-grid peddler-buy-grid">
         ${stock.map((entry) => {
           const it = DH.Data.ITEMS[entry.id];
+          if (!it) return '';
           const cost = Math.round(it.price * entry.qty);
+          const rem = typeof entry.remaining === 'number' ? entry.remaining : null;
+          const soldOut = rem !== null && rem <= 0;
           const cantAfford = run.coins < cost;
-          const stockLbl = entry.qty > 1 ? `×${entry.qty}` : `×${run.bag[entry.id] || 0}`;
+          const stockLbl = soldOut ? 'Sold' : (rem !== null ? `${rem} left` : (entry.qty > 1 ? `×${entry.qty}` : `×${run.bag[entry.id] || 0}`));
           return `
-            <button type="button" class="merchant-buy-tile peddler-buy-tile ${cantAfford ? 'unaffordable' : ''}" data-action="smuggler-buy" data-id="${entry.id}" data-qty="${entry.qty}" ${cantAfford ? 'disabled' : ''} title="${esc(entry.qty > 1 ? entry.qty + '× ' + it.name : it.name)} — ${formatMoneyText(cost)}${it.guide ? ' • ' + esc(it.guide) : ''}">
+            <button type="button" class="merchant-buy-tile peddler-buy-tile ${cantAfford ? 'unaffordable' : ''} ${soldOut ? 'is-sold-out' : ''}" data-action="smuggler-buy" data-id="${entry.id}" data-qty="${entry.qty}" ${cantAfford || soldOut ? 'disabled' : ''} title="${esc(entry.qty > 1 ? entry.qty + '× ' + it.name : it.name)} — ${formatMoneyText(cost)}${it.guide ? ' • ' + esc(it.guide) : ''}">
               <span class="merchant-tile-stock">${stockLbl}</span>
               <span class="merchant-tile-ic">${itemIcon(entry.id)}</span>
-              <span class="merchant-tile-price">${formatMoneyText(cost)}</span>
+              <span class="merchant-tile-price">${soldOut ? 'Sold' : formatMoneyText(cost)}</span>
             </button>
           `;
         }).join('')}
@@ -6476,10 +6484,12 @@ window.Eldervale = window.Eldervale || {};
         state.ui.craftFilter = 'all';
         render();
         break;
-      case 'home-subtab':
-        state.ui.homeSubTab = target.dataset.sub;
+      case 'home-subtab': {
+        const nextSub = target.dataset.sub || null;
+        state.ui.homeSubTab = state.ui.homeSubTab === nextSub ? null : nextSub;
         render();
         break;
+      }
       case 'alloc-stat':
         if (DH.State.allocateStat(target.dataset.stat, Number(target.dataset.amt || 1))) {
           render();
@@ -7365,6 +7375,13 @@ window.Eldervale = window.Eldervale || {};
       }
       case 'smuggler-buy':
         DH.Dungeon.buyFromSmuggler(target.dataset.id, Number(target.dataset.qty || 1));
+        if (!el.sheetBackdrop.classList.contains('hidden')) {
+          openSheet('🧔 Dungeon Peddler (Boss Room)', renderSmugglerInner(state.run));
+        }
+        render();
+        break;
+      case 'smuggler-restock':
+        DH.Dungeon.restockSmuggler();
         if (!el.sheetBackdrop.classList.contains('hidden')) {
           openSheet('🧔 Dungeon Peddler (Boss Room)', renderSmugglerInner(state.run));
         }

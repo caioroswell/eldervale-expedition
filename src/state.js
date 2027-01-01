@@ -472,7 +472,7 @@ window.Eldervale = window.Eldervale || {};
         swapFilter: 'all',
         sellFilter: 'all',
         runTab: 'room', // room | map | bag | stats | info
-        homeSubTab: 'table', // table | smuggler | craft | guide
+        homeSubTab: null, // null | smuggler | craft_anvil | craft_cauldron | craft_obelisk
         revolution: true,
         mapExpanded: true,
         minimapMode: 'local', // 'local' | 'overview'

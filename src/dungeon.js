@@ -124,13 +124,16 @@ window.Eldervale = window.Eldervale || {};
       puzzlesSolved: 0,
       bossDefeated: false,
       summary: null,
+      smugglerStock: null,
+      smugglerRestocks: 0,
     };
 
+    state.run.smugglerStock = rollSmugglerStock(state.run);
     DH.Combat.getPlayerStats(state.run);
     state.run.hp = state.run.maxHp;
     state.run.mana = state.run.maxMana;
     state.ui.runTab = 'room';
-    state.ui.homeSubTab = 'table';
+    state.ui.homeSubTab = null;
 
     document.body.setAttribute('data-theme', theme.id);
     DH.State.save();
@@ -459,7 +462,8 @@ window.Eldervale = window.Eldervale || {};
   }
 
   function teleportHome() {
-    const run = DH.State.get().run;
+    const state = DH.State.get();
+    const run = state.run;
     if (!run) return;
     if (run.currentKey === run.map.homeKey) {
       DH.UI.toast('Already in the Home Room!', 'info');
@@ -469,6 +473,7 @@ window.Eldervale = window.Eldervale || {};
     run.inCombat = false;
     run.targetUid = null;
     run.activeGather = null;
+    state.ui.homeSubTab = null;
     DH.UI.toast('🏠 Teleported back to Home Room (Peddler & Crafting)!', 'success');
     DH.State.save();
   }
@@ -2460,24 +2465,57 @@ window.Eldervale = window.Eldervale || {};
   // ==========================================================================
   // DUNGEON SMUGGLER & HOME ROOM CRAFTING
   // ==========================================================================
-  function getSmugglerStock(run) {
-    const tier = DH.Generator.getTierForLevel(run.dungeonLevel, false);
-    const resTier = Math.min(tier, DH.Generator.getTierForFloor(run.effectiveFloor || (run.map && run.map.effectiveFloor) || run.floor || 1));
+  function rollSmugglerStock(run) {
+    const tier = DH.Generator.getTierForLevel((run && run.dungeonLevel) || 1, false);
+    const resTier = Math.min(tier, DH.Generator.getTierForFloor((run && (run.effectiveFloor || (run.map && run.map.effectiveFloor) || run.floor)) || 1));
     const nextTier = Math.min(DH.Data.TIERS.length, tier + 1);
-    return [
-      { id: `food_t${tier}`, qty: 1 },
-      { id: `food_t${nextTier}`, qty: 1 },
-      { id: 'heal_pot_1', qty: 1 },
-      { id: 'pot_mana', qty: 1 },
-      { id: 'law_rune', qty: 5 },
-      { id: `runes_t${tier}`, qty: 20 },
-      { id: `arrows_t${tier}`, qty: 20 },
-      { id: `ore_t${resTier}`, qty: 1 },
-      { id: `log_t${resTier}`, qty: 1 },
-      { id: 'pot_combat', qty: 1 },
-      { id: 'pot_gatherer', qty: 1 },
-      { id: 'pot_artisan', qty: 1 },
+    const baseEntries = [
+      { id: `food_t${tier}`, qty: 1, remaining: 5 },
+      { id: `food_t${nextTier}`, qty: 1, remaining: 3 },
+      { id: 'heal_pot_1', qty: 1, remaining: 5 },
+      { id: 'pot_mana', qty: 1, remaining: 4 },
+      { id: 'law_rune', qty: 5, remaining: 3 },
+      { id: `runes_t${tier}`, qty: 20, remaining: 4 },
+      { id: `arrows_t${tier}`, qty: 20, remaining: 4 },
+      { id: `ore_t${resTier}`, qty: 1, remaining: 4 },
+      { id: `log_t${resTier}`, qty: 1, remaining: 4 },
+      { id: 'pot_combat', qty: 1, remaining: 3 },
+      { id: 'pot_gatherer', qty: 1, remaining: 3 },
+      { id: 'pot_artisan', qty: 1, remaining: 3 },
     ];
+    return baseEntries.filter((e) => !!DH.Data.ITEMS[e.id]);
+  }
+
+  function getSmugglerStock(run) {
+    if (!run) return [];
+    if (!Array.isArray(run.smugglerStock)) {
+      run.smugglerStock = rollSmugglerStock(run);
+    }
+    return run.smugglerStock;
+  }
+
+  function getSmugglerRestockCost(run) {
+    const ec = DH.Balance.economy;
+    const tier = DH.Generator.getTierForLevel((run && run.dungeonLevel) || 1, false);
+    const base = (ec.smugglerRestockBase || 35) + (tier - 1) * (ec.smugglerRestockPerTier || 20);
+    const count = (run && run.smugglerRestocks) || 0;
+    return Math.round(base * (1 + count * (ec.smugglerRestockStepMult || 0.5)));
+  }
+
+  function restockSmuggler() {
+    const run = DH.State.get().run;
+    if (!run) return false;
+    const cost = getSmugglerRestockCost(run);
+    if (run.coins < cost) {
+      DH.UI.toast(`Need ${DH.UI.formatMoneyText(cost)} to restock (have ${DH.UI.formatMoneyText(run.coins)}).`, 'danger');
+      return false;
+    }
+    run.coins -= cost;
+    run.smugglerRestocks = (run.smugglerRestocks || 0) + 1;
+    run.smugglerStock = rollSmugglerStock(run);
+    DH.UI.toast(`🔄 Peddler restocked for ${DH.UI.formatMoneyText(cost)}!`, 'success');
+    DH.State.save();
+    return true;
   }
 
   function buyFromSmuggler(itemId, qty = 1) {
@@ -2485,12 +2523,21 @@ window.Eldervale = window.Eldervale || {};
     if (!run) return;
     const item = DH.Data.ITEMS[itemId];
     if (!item) return;
+    const stock = getSmugglerStock(run);
+    const entry = stock.find((e) => e.id === itemId && e.qty === qty) || stock.find((e) => e.id === itemId);
+    if (entry && typeof entry.remaining === 'number' && entry.remaining <= 0) {
+      DH.UI.toast(`${item.name} is sold out — Restock to refresh.`, 'info');
+      return;
+    }
     const cost = Math.round(item.price * qty);
     if (run.coins < cost) {
       DH.UI.toast(`Need ${DH.UI.formatMoneyText(cost)} (have ${DH.UI.formatMoneyText(run.coins)}).`, 'danger');
       return;
     }
     run.coins -= cost;
+    if (entry && typeof entry.remaining === 'number') {
+      entry.remaining = Math.max(0, entry.remaining - 1);
+    }
     addBagItem(run, itemId, qty);
     DH.UI.toast(`🛒 Bought ${qty}× ${item.name} from Dungeon Peddler`, 'success');
     DH.State.save();
@@ -3029,6 +3076,8 @@ window.Eldervale = window.Eldervale || {};
     cancelTownCraft,
     tickTownAction,
     getSmugglerStock,
+    getSmugglerRestockCost,
+    restockSmuggler,
     buyFromSmuggler,
     sellToSmuggler,
     craftAtHome,

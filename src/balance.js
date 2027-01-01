@@ -21,6 +21,9 @@ window.Eldervale = window.Eldervale || {};
       quickBuyMarkup: 1.20, // +20% convenience fee for Quick-Buy / Buy & Craft at crafting stations
       smugglerSellRatio: 0.35,
       smugglerSellMaxRatio: 0.45,
+      smugglerRestockBase: 35,
+      smugglerRestockPerTier: 20,
+      smugglerRestockStepMult: 0.5,
       abandonGoldRetention: 0.60,
       ringUpgradeBaseCost: 400,
       ringUpgradeGrowth: 1.95,
