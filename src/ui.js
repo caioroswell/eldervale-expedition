@@ -546,13 +546,13 @@ window.Eldervale = window.Eldervale || {};
     let items = null;
     if (tab === 'loadout' || tab === 'bank') {
       items = [
-        { tab: 'loadout', label: '🛡️ Loadout', active: tab === 'loadout' },
-        { tab: 'bank', label: '📦 Strongbox', active: tab === 'bank' },
+        { tab: 'loadout', label: `${uiIcon('armour', '🛡️')} Loadout`, active: tab === 'loadout' },
+        { tab: 'bank', label: 'Strongbox', active: tab === 'bank' },
       ];
     } else if (tab === 'market' || tab === 'rewards') {
       items = [
-        { tab: 'market', label: '⚖️ Coin Merchant', active: tab === 'market' },
-        { tab: 'rewards', label: '🧔 Quartermaster', active: tab === 'rewards' },
+        { tab: 'market', label: 'Coin Merchant', active: tab === 'market' },
+        { tab: 'rewards', label: 'Quartermaster', active: tab === 'rewards' },
       ];
     }
 
@@ -1971,7 +1971,7 @@ window.Eldervale = window.Eldervale || {};
               <span class="predive-ready-chev">›</span>
             </button>
             <button class="predive-ready-pill ${!activeBlessing ? 'is-empty' : ''}" data-action="open-monolith-blessing" title="Open Monolith Blessings">
-              <span class="predive-ready-txt">${activeBlessing ? `${activeBlessing.icon} ${activeBlessing.name} (T${blessTier})` : '🗿 Pick Blessing'}</span>
+              <span class="predive-ready-txt">${activeBlessing ? `${activeBlessing.id === 'valor' ? uiIcon('atk', activeBlessing.icon) : activeBlessing.icon} ${activeBlessing.name} (T${blessTier})` : 'Pick Blessing'}</span>
               <span class="predive-ready-chev">›</span>
             </button>
           </div>
@@ -1980,7 +1980,7 @@ window.Eldervale = window.Eldervale || {};
             <div class="predive-floor-bar">
               <button class="btn btn-xs predive-step-btn" data-action="select-floor" data-floor="${prevFloor}" ${setup.floor <= 1 ? 'disabled' : ''} aria-label="Previous floor">◀</button>
               <div class="predive-floor-label">
-                <span class="predive-floor-main">Floor ${setup.floor} • ${floorTheme.icon} ${floorTheme.name} (T${tierCap})</span>
+                <span class="predive-floor-main">Floor ${setup.floor} • ${floorTheme.name} (T${tierCap})</span>
               </div>
               <button class="btn btn-xs predive-step-btn" data-action="select-floor" data-floor="${nextFloor}" ${setup.floor >= highestFloor ? 'disabled' : ''} aria-label="Next floor">▶</button>
             </div>
@@ -1994,7 +1994,7 @@ window.Eldervale = window.Eldervale || {};
               <select class="predive-comp-select" data-action="select-complexity-select" aria-label="Complexity">
                 ${DH.Data.COMPLEXITIES.map((c) => {
                   const unlocked = DH.State.isComplexityUnlocked(c.level);
-                  return `<option value="${c.level}" ${setup.complexity === c.level ? 'selected' : ''} ${!unlocked ? 'disabled' : ''}>${unlocked ? `C${c.level} • ${c.tierLabel}` : `🔒 C${c.level}`}</option>`;
+                  return `<option value="${c.level}" ${setup.complexity === c.level ? 'selected' : ''} ${!unlocked ? 'disabled' : ''}>${unlocked ? `C${c.level} • ${c.tierLabel}` : `C${c.level} (Locked)`}</option>`;
                 }).join('')}
               </select>
             </div>
@@ -2002,27 +2002,27 @@ window.Eldervale = window.Eldervale || {};
             <div class="predive-subline">
               <div class="predive-safefarm-group">
                 ${isSafeFarm
-                  ? `<button class="predive-safe-pill active" data-action="safefarm-auto" title="Tap to return to Auto Combat Lv.${combatLvl}">🛡️ Safe Lv.${dungeonLvl}</button>
+                  ? `<button class="predive-safe-pill active" data-action="safefarm-auto" title="Tap to return to Auto Combat Lv.${combatLvl}">${uiIcon('armour', '🛡️')} Safe Lv.${dungeonLvl}</button>
                      <button class="predive-mini-btn" data-action="safefarm-dec" ${dungeonLvl <= 1 ? 'disabled' : ''} aria-label="Decrease Safe Farm level">−</button>
                      <button class="predive-mini-btn" data-action="safefarm-inc" ${dungeonLvl >= combatLvl ? 'disabled' : ''} aria-label="Increase Safe Farm level">+</button>`
-                  : `<button class="predive-safe-pill" data-action="safefarm-dec" ${combatLvl <= 1 ? 'disabled' : ''} title="Lower Dungeon Level for Safe Farming">🛡️ Safe Farm: Off</button>`}
+                  : `<button class="predive-safe-pill" data-action="safefarm-dec" ${combatLvl <= 1 ? 'disabled' : ''} title="Lower Dungeon Level for Safe Farming">${uiIcon('armour', '🛡️')} Safe Farm: Off</button>`}
               </div>
               <span class="predive-meta-cap">Boss Lv.${dungeonLvl + 2}–${dungeonLvl + 4} • T${tierCap} Cap</span>
             </div>
-            ${setup.size === 'large' && !largeOk ? `<div class="card-sub text-neg" style="margin-top:4px">⚠️ Large (8×8) requires C6!</div>` : ''}
+            ${setup.size === 'large' && !largeOk ? `<div class="card-sub text-neg" style="margin-top:4px">Large (8×8) requires C6!</div>` : ''}
           </div>
 
           <div class="predive-section predive-section-bordered">
             <div class="predive-row-head">
-              <span class="predive-label">🛡️ Loadout</span>
+              <span class="predive-label">${uiIcon('armour', '🛡️')} Loadout</span>
             </div>
             ${loadoutStripHtml}
           </div>
 
           <div class="predive-section predive-section-bordered">
             <div class="predive-row-head">
-              <span class="predive-label">🎒 Dungeon Pack <span class="predive-pack-count">${packIds.length}/${maxPackSlots} • Max ${packLimit}</span></span>
-              <button type="button" class="btn btn-xs btn-gold" data-action="refill-pack" ${!hasPackTemplate ? 'disabled' : ''} title="Refill Pack from Strongbox up to ${packLimit}">🔁 Refill</button>
+              <span class="predive-label">Dungeon Pack <span class="predive-pack-count">${packIds.length}/${maxPackSlots} • Max ${packLimit}</span></span>
+              <button type="button" class="btn btn-xs btn-gold" data-action="refill-pack" ${!hasPackTemplate ? 'disabled' : ''} title="Refill Pack from Strongbox up to ${packLimit}">Refill</button>
             </div>
             <div class="predive-pack-grid" style="--pack-cols:${Math.min(4, Math.max(2, maxPackSlots))}">
               ${packSlotTiles.join('')}
@@ -2031,15 +2031,15 @@ window.Eldervale = window.Eldervale || {};
         </div>
 
         <button class="btn btn-primary btn-block" style="min-height:46px;font-size:13px" data-action="start-floor" ${!floorUnlocked || (setup.size === 'large' && !largeOk) ? 'disabled' : ''}>
-          🚪 Enter ${floorTheme.name} — Floor ${setup.floor} (DLv.${dungeonLvl} • ${packedCount} Packed)
+          Enter ${floorTheme.name} — Floor ${setup.floor} (DLv.${dungeonLvl} • ${packedCount} Packed)
         </button>
         ${!floorUnlocked ? `<div class="card-sub text-neg" style="text-align:center">Requires Expedition Lv.${floorReq} (You: ${dgLvl}) & Floor ${setup.floor - 1} cleared.</div>` : ''}
 
         <div class="card toolbelt-card">
           <button class="toolbelt-toggle" data-action="toggle-exp-map" aria-expanded="${expMapOpen}">
-            <span class="card-title">🗺️ Expedition Map</span>
+            <span class="card-title">${uiIcon('expedition', '🗺️')} Expedition Map</span>
             <span class="toolbelt-mini">
-              <span class="chip chip-accent" style="padding:2px 6px;font-size:10px">${floorTheme.icon} ${floorTheme.name} • F${setup.floor}</span>
+              <span class="chip chip-accent" style="padding:2px 6px;font-size:10px">${floorTheme.name} • F${setup.floor}</span>
               <strong style="color:var(--accent);font-size:12px">${expMapOpen ? '▴' : '▾'}</strong>
             </span>
           </button>
@@ -3661,10 +3661,10 @@ window.Eldervale = window.Eldervale || {};
     };
 
     const BUY_FILTERS = [
-      { id: 'all', label: 'All', icon: '📦' },
-      { id: 'potions', label: 'Potions', icon: '🧪' },
-      { id: 'food', label: 'Food', icon: '🍖' },
-      { id: 'materials', label: 'Materials', icon: '🪨' },
+      { id: 'all', label: 'All', icon: '' },
+      { id: 'potions', label: 'Potions', icon: '' },
+      { id: 'food', label: 'Food', icon: '' },
+      { id: 'materials', label: 'Materials', icon: '' },
     ];
     const buyFilter = state.ui.buyFilter || 'all';
     const buyQty = [1, 5, 10].includes(Number(state.ui.buyQty)) ? Number(state.ui.buyQty) : 1;
@@ -4226,7 +4226,7 @@ window.Eldervale = window.Eldervale || {};
     const saveCard = !inRun
       ? `
         <div class="card">
-          <div class="card-header"><div class="card-title">🏆 Career Records</div></div>
+          <div class="card-header"><div class="card-title">Career Records</div></div>
           <div class="breakdown-table">
             <div class="breakdown-row"><span>Floors Cleared / Bosses</span><strong>${state.records.floorsCleared} / ${state.records.bossesDefeated}</strong></div>
             <div class="breakdown-row"><span>Monsters Slain / Puzzles</span><strong>${state.records.totalKills} / ${state.records.puzzlesSolved}</strong></div>
@@ -4241,7 +4241,7 @@ window.Eldervale = window.Eldervale || {};
         <div class="split-left">
           <div class="card card-themed">
             <div class="card-header">
-              <div class="card-title">📈 Skills & Levels</div>
+              <div class="card-title">Skills & Levels</div>
               <span class="card-sub">Tap ring for XP</span>
             </div>
             <div class="skill-grid">${skillCards}</div>
@@ -4254,8 +4254,8 @@ window.Eldervale = window.Eldervale || {};
         <div class="split-right">
           <div class="card">
             <div class="card-header" style="margin-bottom:4px">
-              <div class="card-title">⭐ Attributes</div>
-              <span class="chip ${pts > 0 ? 'chip-gold' : ''}">⭐ ${pts} Pts</span>
+              <div class="card-title">Attributes</div>
+              <span class="chip ${pts > 0 ? 'chip-gold' : ''}">${pts} Pts</span>
             </div>
             <div class="attr-list">${statRows}</div>
           </div>
