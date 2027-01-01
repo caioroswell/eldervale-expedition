@@ -367,6 +367,7 @@ window.Eldervale = window.Eldervale || {};
       mwInstanceMigrated: true,
       craftPowerBonus: {},
       craftQuality: {},
+      craftQualityMigrated: true,
 
       // Active Altar Blessing (from Monolith, tiered T1-T5)
       altarBlessing: null,
@@ -1525,6 +1526,10 @@ window.Eldervale = window.Eldervale || {};
         state.masterwork = {};
       }
       state.mwInstanceMigrated = true;
+      if (!parsed.craftQualityMigrated) {
+        state.craftQuality = {};
+      }
+      state.craftQualityMigrated = true;
       if (!parsed.itemTagsMigrated) {
         if (!state.itemTags || typeof state.itemTags !== 'object') state.itemTags = {};
         for (const k of Object.keys(state.lockedItems || {})) {
