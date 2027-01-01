@@ -30,7 +30,7 @@ window.Eldervale = window.Eldervale || {};
     hammer: 'smithing_hammer',
   };
 
-  const GATHER_RING_RADIUS = 37.2;
+  const GATHER_RING_RADIUS = 46.5;
   const GATHER_RING_CIRC = 2 * Math.PI * GATHER_RING_RADIUS;
   const GATHER_DISC_META = {
     mining:       { label: 'Mining',       action: `${uiIcon('pickaxe', '⛏️')} Mine Vein` },
@@ -4792,9 +4792,8 @@ window.Eldervale = window.Eldervale || {};
             </div>
           </div>
 
-          <div class="monster-box-token${m.isBoss ? '' : ' monster-token-frame--octagonal'}" data-floor-theme="${esc(((DH.Data && typeof DH.Data.getThemeForFloor === 'function' && run && run.floor != null && DH.Data.getThemeForFloor(run.floor)) || {}).id || (document.body && document.body.getAttribute('data-theme')) || 'frozen')}">
+          <div class="monster-box-token">
             ${renderMonsterAvatar(m)}
-            ${m.isBoss ? '' : '<svg class="monster-token-oct-overlay" viewBox="0 0 100 100" aria-hidden="true"><polygon class="oct-outer" points="29,2.5 71,2.5 97.5,29 97.5,71 71,97.5 29,97.5 2.5,71 2.5,29" /><polygon class="oct-inner" points="31.5,7 68.5,7 93,31.5 93,68.5 68.5,93 31.5,93 7,68.5 7,31.5" /></svg>'}
           </div>
         </div>
 
@@ -4843,9 +4842,11 @@ window.Eldervale = window.Eldervale || {};
         ${isFreshReveal ? '<div class="loot-beam-fx" aria-hidden="true"></div>' : ''}
         <div class="card-header" style="margin-bottom:4px">
           <span class="card-title">✨ Room Loot</span>
-          <button class="btn btn-xs btn-gold" data-action="loot-all">Loot All</button>
         </div>
         <div class="node-grid">${lootBtns}</div>
+        <div class="room-loot-footer">
+          <button class="btn btn-xs btn-gold" data-action="loot-all">Loot All</button>
+        </div>
       </div>
     `;
   }
@@ -6407,8 +6408,11 @@ window.Eldervale = window.Eldervale || {};
       }
     }
 
-    if (hpTxt && hpFill) {
-      hpTxt.textContent = `${Math.ceil(run.hp)}/${run.maxHp}`;
+    const hpStr = `${Math.ceil(run.hp)}/${run.maxHp}`;
+    document.querySelectorAll('#live-hp-txt').forEach((el) => {
+      if (el.textContent !== hpStr) el.textContent = hpStr;
+    });
+    if (hpFill) {
       hpFill.style.width = `${Math.max(0, Math.min(100, (run.hp / Math.max(1, run.maxHp)) * 100)).toFixed(1)}%`;
     }
     const resLbl = document.getElementById('live-res-lbl');
