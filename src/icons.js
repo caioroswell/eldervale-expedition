@@ -596,9 +596,12 @@ window.Eldervale = window.Eldervale || {};
         map[`${idPrefix}_t${t}`] = `assets/icons/${cat}/${filePrefix}_t${t}.png`;
       }
     }
-    // Resource Node Medallions (6)
+    // Resource Node Medallions (6 base fallbacks + 18 tiered variants)
     for (const id of ['crop_node', 'fishing_node', 'herb_node', 'ore_node', 'rune_node', 'tree_node']) {
       map[id] = `assets/icons/resource_nodes/${id}.png`;
+      for (const band of ['low', 'mid', 'high']) {
+        map[`${id}_${band}`] = `assets/icons/nodes/${id}_${band}.png`;
+      }
     }
     // UI Icons (65)
     for (const id of [
