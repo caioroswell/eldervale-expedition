@@ -36,6 +36,9 @@
   - **Potions (`artisanReq`, `data.js:1541-1558`):** `heal_pot_1` (`1`), `pot_mana` (`5`), `heal_pot_2` (`10`), `pot_combat` (`12`), `pot_gatherer`/`pot_artisan` (`14`), `heal_pot_t3`/`pot_rejuv` (`25`), `pot_mana_2` (`28`), `heal_pot_3` (`36`), `pot_mana_3` (`52`), `heal_pot_t5` (`55`), `heal_pot_4` (`65`), `pot_mana_4` (`80`), `heal_pot_t7` (`82`), `heal_pot_t8` (`95`).
   - **Utility Rings (`data.js:1493-1509`):** `t1 → Lv.1` (T1), `t2 → Lv.36` (T4), `t3 → Lv.80` (T7).
   - **Skill Doors (`generator.js:458-462`):** Crit-path `clamp(1..99, playerLvl + randInt(-2, 1))`; Bonus `clamp(1..99, playerLvl + randInt(0, 5))`; `combat` doors (`Barred Iron Gate`) are capped at `<= playerLvl` (`+0` above Combat Lv).
+- **Floor-Locked Resource Tier Cap (`balance.js:445-465`, `generator.js:43-50, 103-190`, `combat.js:337-360`):**
+  - **ALL** dungeon resources (`ore`, `log`, `raw_fish`, `herb`, `crop`, seeds, and material loot) from gathering nodes, `room.loot`, mob/boss drops, and Smuggler stock are strictly capped to `<= getTierForFloor(effectiveFloor)` (`F1–F5: T1 | F6–F11: T2 | F12–F17: T3 | F18–F29: T4 | F30–F35: T5 | F36–F47: T6 | F48–F53: T7 | F54–F60: T8`) — **never** elevated by `Gathering`, `Artisan`, or `Combat` level.
+  - `Gathering` and `Artisan` levels govern harvesting/crafting eligibility, speed, yield, and XP only — never spawning higher-tier dungeon resources.
 - **Skill Gate Matrix:** Equip Gear (`Combat Lv`) | Equip Tool in Stash (`Gathering`/`Artisan` raw Lv) | Equip Tool in Run (`Gathering`/`Artisan` eff Lv) | Camp Craft (`Artisan` raw Lv) | Home Craft (`Artisan` eff Lv >= `req`) | Gather Node (`Gathering` eff Lv) | Plant Seed (`Gathering` raw Lv) | Skill Doors (`effectiveSkillLevel`) | Orin Rewards (`Expedition` raw Lv).
 
 ## 3. XP Curves for All 4 Skills

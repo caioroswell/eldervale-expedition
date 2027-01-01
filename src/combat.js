@@ -334,10 +334,25 @@ window.Eldervale = window.Eldervale || {};
     very_rare: { id: 'very_rare', label: 'Very Rare', order: 4 },
   };
 
-  function getMonsterDropTable(enemy, tier) {
+  function getEffectiveFloorTierCap(run) {
+    const activeRun = run || (DH.State && DH.State.get && DH.State.get().run) || null;
+    if (!activeRun) return DH.Data.TIERS.length;
+    const effFloor = activeRun.effectiveFloor
+      || (activeRun.map && activeRun.map.effectiveFloor)
+      || activeRun.floor
+      || 1;
+    return DH.Generator.getTierForFloor(effFloor);
+  }
+
+  function getMonsterDropTable(enemy, tier, resourceTierCap) {
     const t = Math.max(1, Math.min(DH.Data.TIERS.length, Number(tier) || 1));
+    const cap = typeof resourceTierCap === 'number'
+      ? Math.max(1, Math.min(DH.Data.TIERS.length, Math.floor(resourceTierCap)))
+      : getEffectiveFloorTierCap();
+    const resT = Math.min(t, cap);
     const nextT = Math.min(DH.Data.TIERS.length, t + 1);
     const td = DH.Data.TIERS[t - 1] || DH.Data.TIERS[0];
+    const resTd = DH.Data.TIERS[resT - 1] || DH.Data.TIERS[0];
     const nextTd = DH.Data.TIERS[nextT - 1] || td;
     const style = (enemy && enemy.style) || 'melee';
     const b = DH.State.getStatBonuses();
@@ -368,8 +383,8 @@ window.Eldervale = window.Eldervale || {};
           rarity: 'uncommon',
           ...mt.seeds,
           icon: '🌳',
-          label: `2× T${t} Tree Acorn or Herb Seeds`,
-          pool: [`seed_tree_t${t}`, `seed_herb_t${t}`],
+          label: `2× T${resT} Tree Acorn or Herb Seeds`,
+          pool: [`seed_tree_t${resT}`, `seed_herb_t${resT}`],
         },
         {
           rarity: 'rare',
@@ -407,22 +422,22 @@ window.Eldervale = window.Eldervale || {};
           rarity: 'common',
           ...mt.logs,
           icon: '🪵',
-          label: `2–3× ${td.wood} Logs`,
-          pool: [`log_t${t}`],
+          label: `2–3× ${resTd.wood} Logs`,
+          pool: [`log_t${resT}`],
         },
         {
           rarity: 'uncommon',
           ...mt.seeds,
           icon: '🌱',
-          label: `T${t} Herb or Crop Seed`,
-          pool: [`seed_herb_t${t}`, `seed_crop_t${t}`],
+          label: `T${resT} Herb or Crop Seed`,
+          pool: [`seed_herb_t${resT}`, `seed_crop_t${resT}`],
         },
         {
           rarity: 'uncommon',
           ...mt.fish,
           icon: '🐟',
-          label: `Raw ${td.fish}`,
-          pool: [`raw_fish_t${t}`],
+          label: `Raw ${resTd.fish}`,
+          pool: [`raw_fish_t${resT}`],
         },
         {
           rarity: 'rare',
@@ -467,8 +482,8 @@ window.Eldervale = window.Eldervale || {};
           rarity: 'uncommon',
           ...mt.seeds,
           icon: '🌿',
-          label: `T${t} ${td.herb} Seed`,
-          pool: [`seed_herb_t${t}`],
+          label: `T${resT} ${resTd.herb} Seed`,
+          pool: [`seed_herb_t${resT}`],
         },
         {
           rarity: 'rare',
@@ -493,22 +508,22 @@ window.Eldervale = window.Eldervale || {};
           rarity: 'common',
           ...mt.ore,
           icon: '🪨',
-          label: `2–3× ${td.metal} Ore`,
-          pool: [`ore_t${t}`],
+          label: `2–3× ${resTd.metal} Ore`,
+          pool: [`ore_t${resT}`],
         },
         {
           rarity: 'common',
           ...mt.fish,
           icon: '🐟',
-          label: `Raw ${td.fish}`,
-          pool: [`raw_fish_t${t}`],
+          label: `Raw ${resTd.fish}`,
+          pool: [`raw_fish_t${resT}`],
         },
         {
           rarity: 'uncommon',
           ...mt.seeds,
           icon: '🌱',
-          label: `T${t} Crop or Tree Seed`,
-          pool: [`seed_crop_t${t}`, `seed_tree_t${t}`],
+          label: `T${resT} Crop or Tree Seed`,
+          pool: [`seed_crop_t${resT}`, `seed_tree_t${resT}`],
         },
         {
           rarity: 'uncommon',
@@ -537,6 +552,7 @@ window.Eldervale = window.Eldervale || {};
     const totalWeight = entries.reduce((sum, e) => sum + e.weight, 0);
     return {
       tier: t,
+      resourceTier: resT,
       rareMat: enemy && enemy.rareMat ? enemy.rareMat : null,
       rareRarity: enemy && enemy.isBoss ? 'always' : 'rare',
       rareChance,
@@ -573,7 +589,8 @@ window.Eldervale = window.Eldervale || {};
     }
 
     const tier = DH.Generator.getTierForLevel(enemy.level, room.isCritPath);
-    const dt = getMonsterDropTable(enemy, tier);
+    const resourceTierCap = getEffectiveFloorTierCap(run);
+    const dt = getMonsterDropTable(enemy, tier, resourceTierCap);
 
     if (dt.rareMat && Math.random() < dt.rareChance) {
       const qty = enemy.isBoss ? 2 + (Math.random() < b.rareDropBonus ? 1 : 0) : 1;

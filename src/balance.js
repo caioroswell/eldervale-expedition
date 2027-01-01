@@ -442,7 +442,27 @@ window.Eldervale = window.Eldervale || {};
       },
     },
 
+    // Floor-to-Max-Tier mapping for all dungeon resources (aligned with zones & zoneMinAutoDlv)
+    // F1-F5: T1 | F6-F11: T2 | F12-F17: T3 | F18-F29: T4 | F30-F35: T5 | F36-F47: T6 | F48-F53: T7 | F54-F60: T8
+    floorTierCaps: [
+      { maxFloor: 5,  tier: 1 },
+      { maxFloor: 11, tier: 2 },
+      { maxFloor: 17, tier: 3 },
+      { maxFloor: 29, tier: 4 },
+      { maxFloor: 35, tier: 5 },
+      { maxFloor: 47, tier: 6 },
+      { maxFloor: 53, tier: 7 },
+      { maxFloor: 60, tier: 8 },
+    ],
+
     // Helper functions used across modules
+    getTierForFloor(floor) {
+      const f = Math.max(1, Math.floor(Number(floor) || 1));
+      for (const band of this.floorTierCaps) {
+        if (f <= band.maxFloor) return band.tier;
+      }
+      return 8;
+    },
     getTierGatherXp(tier) {
       return Math.round(this.xp.gatherBaseXp * Math.pow(this.xp.tierXpGrowth, Math.max(0, tier - 1)));
     },

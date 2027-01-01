@@ -5,10 +5,12 @@
 ## 1. Drop Architecture & Modifiers
 - **Rarity Ranks (`combat.js:243-249`):** `always` (0), `common` (1), `uncommon` (2), `rare` (3), `very_rare` (4).
 - **Rare Drop Bonus (`state.js:635`):** `rareDropBonus = DR(PER, 0.65, 50) + fortuneBlessing.rareDropPct (0.20..0.40) + ring.rareDropBonus (0.06..0.18)`.
-- **Tier Roll Rule (`generator.js:36-41`):** `getTierForLevel(level, biasHigh)` picks uniformly from top `2` unlocked tiers on crit-path (`biasHigh=true`), or top `3` on bonus rooms:
-  - Mobs/Bosses: `level = enemy.level` (`combat.js:499`).
-  - Room loot: `level = dungeonLevel` (`generator.js:480`).
-  - Nodes: `level = gatheringLv` (`generator.js:170-171`).
+- **Tier Roll Rule (`balance.js:445-465`, `generator.js:36-50`, `combat.js:337-360`):**
+  - **Floor-Locked Resource Cap (STRICT):** **ALL** dungeon resources (`ore_tT`, `log_tT`, `raw_fish_tT`, `herb_tT`, `crop_tT`, `seed_*_tT`, and material loot) across gathering nodes, `room.loot`, mob/boss drops, and Smuggler stock are strictly capped to `<= getTierForFloor(effectiveFloor)` (`F1–F5: T1 | F6–F11: T2 | F12–F17: T3 | F18–F29: T4 | F30–F35: T5 | F36–F47: T6 | F48–F53: T7 | F54–F60: T8`, respecting `safeFarmLevel` when active) — never by `Gathering`, `Artisan`, or `Combat` level.
+  - **Gear / Combat Rolls (`getTierForLevel`):** picks uniformly from top `2` unlocked tiers on crit-path (`biasHigh=true`), or top `3` on bonus rooms:
+    - Mobs/Bosses: gear/ammo/potions use `level = enemy.level`; tiered resources & seeds are clamped via `Math.min(tier, getTierForFloor(effectiveFloor))` (`combat.js:347-352, 591-593`).
+    - Room loot: gear/ammo/potions use `level = dungeonLevel`; `raw_fish_tT` is clamped to `<= getTierForFloor(effectiveFloor)` (`generator.js:103-125`).
+    - Gathering Nodes: strictly `rollTierCapped(getTierForFloor(effectiveFloor), isCritPath)` (`generator.js:177-180`); never reads `Gathering` or `Artisan` level.
 
 ## 2. Zone-Locked & Dungeon-Only Materials
 | Zone | Floors | Rare Mat (`rareMat`) | Primary Crafting Uses (`data.js:134-387, 1523-1531`) |

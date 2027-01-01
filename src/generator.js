@@ -40,12 +40,14 @@ window.Eldervale = window.Eldervale || {};
     return pick(top).tier;
   }
 
-  function getTierForFloor(floor, isCritPath) {
-    const state = DH.State.get();
-    const combatLvl = DH.State.getDungeonLevel();
-    const isSafeFarm = !!(state.setup && state.setup.safeFarmLevel !== null && state.setup.safeFarmLevel >= 1);
-    const effective = isSafeFarm ? combatLvl : Math.max(combatLvl, Math.round(floor * 1.4));
-    return getTierForLevel(effective, isCritPath);
+  function getTierForFloor(floor) {
+    return DH.Balance.getTierForFloor(floor);
+  }
+
+  function rollTierCapped(maxTier, biasHigh = false) {
+    const cap = Math.max(1, Math.min(DH.Data.TIERS.length, Math.floor(Number(maxTier) || 1)));
+    const minTier = Math.max(1, cap - (biasHigh ? 1 : 2));
+    return randInt(minTier, cap);
   }
 
   // --- Combat-Level Driven Monster & Boss Scaling (Reads from DH.Balance) ---
@@ -98,9 +100,12 @@ window.Eldervale = window.Eldervale || {};
     };
   }
 
-  function generateRoomLoot(tier, dungeonLevel, isBonus, hasSkilling, theme) {
+  function generateRoomLoot(tier, dungeonLevel, isBonus, hasSkilling, theme, resourceTierCap) {
     const loot = [];
     const perBonus = DH.State.getStatBonuses().rareDropBonus;
+    const resTier = typeof resourceTierCap === 'number'
+      ? Math.max(1, Math.min(tier, Math.floor(resourceTierCap)))
+      : tier;
 
     // Rare Dungeon Crafting Material (needed at Artificer & Apothecary!)
     const bd = DH.Balance.drops;
@@ -118,7 +123,7 @@ window.Eldervale = window.Eldervale || {};
       loot.push({
         uid: `loot_${Math.random().toString(36).slice(2, 9)}`,
         type: 'item',
-        itemId: `raw_fish_t${tier}`,
+        itemId: `raw_fish_t${resTier}`,
         qty: randInt(1, 2),
       });
     } else if (roll < bd.roomLootCoreGearThreshold) {
@@ -173,10 +178,9 @@ window.Eldervale = window.Eldervale || {};
     return loot;
   }
 
-  // --- Gathering Nodes in Dungeons scale primarily by Player's GATHERING Level! ---
-  function generateSkillingNodes(isCritPath, theme) {
-    const gatherLvl = DH.State.getSkillLevel('gathering');
-    const tier = getTierForLevel(gatherLvl, isCritPath);
+  // --- Gathering Nodes in Dungeons are strictly floor-locked via getTierForFloor(effectiveFloor) ---
+  function generateSkillingNodes(isCritPath, theme, maxFloorTier) {
+    const tier = rollTierCapped(maxFloorTier || 1, isCritPath);
     const tierDef = DH.Data.TIERS[tier - 1];
 
     const nodes = [];
@@ -492,7 +496,8 @@ window.Eldervale = window.Eldervale || {};
       }
     }
 
-    // Populate Monsters, Guardian Doors, Gathering-scaled Nodes & Loot
+    // Populate Monsters, Guardian Doors, Floor-Locked Nodes & Loot
+    const floorTierCap = getTierForFloor(effectiveFloor);
     let totalMonsters = 0;
     let bonusRoomCount = 0;
 
@@ -514,9 +519,9 @@ window.Eldervale = window.Eldervale || {};
       const bd = DH.Balance.drops;
       if (room.kind === 'puzzle') {
         if (compDef.hasSkilling && Math.random() < bd.puzzleRoomNodeChance) {
-          room.nodes = generateSkillingNodes(room.isCritPath, dropTheme);
+          room.nodes = generateSkillingNodes(room.isCritPath, dropTheme, floorTierCap);
         }
-        room.loot.push(...generateRoomLoot(lootTier, dungeonLevel, !room.isCritPath, compDef.hasSkilling, dropTheme));
+        room.loot.push(...generateRoomLoot(lootTier, dungeonLevel, !room.isCritPath, compDef.hasSkilling, dropTheme, floorTierCap));
         continue;
       }
 
@@ -545,11 +550,11 @@ window.Eldervale = window.Eldervale || {};
       }
 
       if (compDef.hasSkilling && Math.random() < bd.roomNodeChance) {
-        room.nodes = generateSkillingNodes(room.isCritPath, dropTheme);
+        room.nodes = generateSkillingNodes(room.isCritPath, dropTheme, floorTierCap);
       }
 
       if (!room.isCritPath || Math.random() < bd.critPathLootChance) {
-        room.loot.push(...generateRoomLoot(lootTier, dungeonLevel, !room.isCritPath, compDef.hasSkilling, dropTheme));
+        room.loot.push(...generateRoomLoot(lootTier, dungeonLevel, !room.isCritPath, compDef.hasSkilling, dropTheme, floorTierCap));
       }
     }
 

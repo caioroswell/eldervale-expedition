@@ -594,7 +594,9 @@ window.Eldervale = window.Eldervale || {};
 
       // Mineable Gem Shards (Mining) & Dungeon-Only Seeds (Foraging / Woodcutting)!
       let extraFindMsg = '';
-      const nodeTier = (DH.Data.ITEMS[node.itemId] && DH.Data.ITEMS[node.itemId].tier) || 1;
+      const rawNodeTier = (DH.Data.ITEMS[node.itemId] && DH.Data.ITEMS[node.itemId].tier) || 1;
+      const floorTierCap = DH.Generator.getTierForFloor(run.effectiveFloor || (run.map && run.map.effectiveFloor) || run.floor || 1);
+      const nodeTier = Math.min(rawNodeTier, floorTierCap);
       if (node.discipline === 'mining') {
         if (node.charges <= 0 || Math.random() < bd.miningGemShardChance) {
           const shards = 1 + Math.floor(nodeTier / 2);
@@ -2449,6 +2451,7 @@ window.Eldervale = window.Eldervale || {};
   // ==========================================================================
   function getSmugglerStock(run) {
     const tier = DH.Generator.getTierForLevel(run.dungeonLevel, false);
+    const resTier = Math.min(tier, DH.Generator.getTierForFloor(run.effectiveFloor || (run.map && run.map.effectiveFloor) || run.floor || 1));
     const nextTier = Math.min(DH.Data.TIERS.length, tier + 1);
     return [
       { id: `food_t${tier}`, qty: 1 },
@@ -2458,8 +2461,8 @@ window.Eldervale = window.Eldervale || {};
       { id: 'law_rune', qty: 5 },
       { id: `runes_t${tier}`, qty: 20 },
       { id: `arrows_t${tier}`, qty: 20 },
-      { id: `ore_t${tier}`, qty: 1 },
-      { id: `log_t${tier}`, qty: 1 },
+      { id: `ore_t${resTier}`, qty: 1 },
+      { id: `log_t${resTier}`, qty: 1 },
       { id: 'pot_combat', qty: 1 },
       { id: 'pot_gatherer', qty: 1 },
       { id: 'pot_artisan', qty: 1 },
