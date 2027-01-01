@@ -7435,8 +7435,8 @@ body[data-mode="day"] .gather-modal-sub {
 .monster-box-main {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px 6px 6px;
+  gap: 6px;
+  padding: 4px 5px 5px;
   border-radius: 8px;
   background: radial-gradient(ellipse at 78% 50%, rgba(182, 138, 74, 0.13), rgba(14, 19, 25, 0.72) 72%);
   border: 1px solid rgba(182, 138, 74, 0.42);
@@ -7527,19 +7527,25 @@ body[data-mode="day"] .gather-modal-sub {
 }
 
 .monster-box-token {
-  width: clamp(112px, 36%, 140px);
+  width: clamp(132px, 42%, 172px);
   aspect-ratio: 1 / 1;
   flex-shrink: 0;
   display: grid;
   place-items: center;
   align-self: center;
 }
+.melvor-enemy-box.is-boss .monster-box-token {
+  width: clamp(128px, 40%, 160px);
+}
+.melvor-enemy-box.is-boss.has-mech-alert .monster-box-token {
+  width: clamp(120px, 37%, 148px);
+}
 .monster-box-token .melvor-avatar,
 .monster-box-token .melvor-avatar.is-token,
 .melvor-enemy-box.is-boss .monster-box-token .melvor-avatar.is-token {
   width: 100%;
   height: 100%;
-  font-size: 48px;
+  font-size: 56px;
 }
 
 .monster-box-footer {
