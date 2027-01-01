@@ -44,6 +44,7 @@ window.Eldervale = window.Eldervale || {};
   let gatherModalUid = null;
   let gatherModalEl = null;
   let gatherFloatStageEl = null;
+  let contractRankPerksOpen = false;
 
   const DEV_TOOLS_ENABLED = false;
   function isDevToolsEnabled() {
@@ -1149,6 +1150,39 @@ window.Eldervale = window.Eldervale || {};
       </div>
     `;
 
+    const guildRanks = DH.Data.GUILD_RANKS || [];
+    const autoEatByRank = {};
+    ((DH.Balance && DH.Balance.combat && DH.Balance.combat.autoEatTiers) || []).forEach((t) => {
+      if (t.step > 0 && t.guildRankReq) autoEatByRank[t.guildRankReq] = t;
+    });
+    const baseRefreshMin = (guildRanks[0] && guildRanks[0].refreshMin) || 5;
+    const rankPerksListHtml = contractRankPerksOpen ? `
+      <div class="rank-perks-list">
+        ${guildRanks.map((r) => {
+          const isUnlocked = curR.rank >= r.rank;
+          const isCurrent = curR.rank === r.rank;
+          const ae = autoEatByRank[r.rank];
+          const perks = [`${r.maxActive} Slot${r.maxActive > 1 ? 's' : ''}`];
+          if (r.coinBonus > 0) perks.push(`+${Math.round(r.coinBonus * 100)}% Coins`);
+          if (r.refreshMin < baseRefreshMin) perks.push(`${r.refreshMin}m Refresh`);
+          if (r.extraCache > 0) perks.push(`+${r.extraCache} Cache`);
+          if (r.eliteChance > 0) perks.push(`${Math.round(r.eliteChance * 100)}% ★ Elite`);
+          const statusIcon = isUnlocked ? '<span class="rank-perk-check">✓</span>' : `<span class="rank-perk-lock">${uiIcon('lock', '🔒')}</span>`;
+          const reqTxt = r.req > 0 ? `${r.req}` : '0';
+          return `
+            <div class="rank-perk-row ${isCurrent ? 'is-current' : (isUnlocked ? 'is-unlocked' : 'is-locked')}">
+              ${statusIcon}
+              <span class="rank-perk-num">R${r.rank}</span>
+              <span class="rank-perk-name">${r.name}</span>
+              <span class="rank-perk-req">(${reqTxt})</span>
+              <span class="rank-perk-desc">${perks.join(' • ')}</span>
+              ${ae ? `<span class="rank-perk-pill">🍖 ${ae.name} (${ae.maxThresholdPct}%)</span>` : ''}
+            </div>
+          `;
+        }).join('')}
+      </div>
+    ` : '';
+
     return `
       <div class="split-single">
         <div class="card card-themed" style="padding:10px 12px">
@@ -1168,6 +1202,11 @@ window.Eldervale = window.Eldervale || {};
           <div class="bar-track" style="height:6px">
             <div class="bar-fill bar-xp" style="width:${rankPct}%"></div>
           </div>
+          <button type="button" class="rank-perks-toggle ${contractRankPerksOpen ? 'is-open' : ''}" data-action="contract-rank-perks-toggle" aria-expanded="${contractRankPerksOpen ? 'true' : 'false'}">
+            <span>Rank Perks &amp; Unlocks</span>
+            <span class="rank-perks-chevron">${contractRankPerksOpen ? '▴' : '▾'}</span>
+          </button>
+          ${rankPerksListHtml}
         </div>
         ${activeBoxHtml}
         ${availBoxHtml}
@@ -7107,6 +7146,13 @@ window.Eldervale = window.Eldervale || {};
       case 'contract-refresh':
         if (DH.Dungeon.refreshContractBoard()) render();
         break;
+      case 'contract-rank-perks-toggle': {
+        const prevScroll = el.main ? el.main.scrollTop : 0;
+        contractRankPerksOpen = !contractRankPerksOpen;
+        render();
+        if (el.main) el.main.scrollTop = prevScroll;
+        break;
+      }
       case 'stash-equip':
         if (DH.Dungeon.equipFromStash(target.dataset.id)) render();
         break;
