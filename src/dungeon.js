@@ -1303,17 +1303,13 @@ window.Eldervale = window.Eldervale || {};
 
   function sellAllTaggedFromBank(itemIds) {
     const state = DH.State.get();
-    const candidates = Array.isArray(itemIds)
-      ? itemIds
-      : Object.keys(state.bank || {});
+    const candidates = DH.State.getSellTaggedBankIds
+      ? DH.State.getSellTaggedBankIds(itemIds)
+      : (Array.isArray(itemIds) ? itemIds : Object.keys(state.bank || {}));
     let totalCount = 0;
     let totalGold = 0;
     for (const id of candidates) {
-      if (id === 'soul_heart') continue;
-      if (DH.State.isTrashItem && DH.State.isTrashItem(id)) continue;
-      if (!DH.State.getItemTag || DH.State.getItemTag(id) !== 'sell') continue;
-      if (DH.State.isManualSellOnly && DH.State.isManualSellOnly(id)) continue;
-      const qty = state.bank[id] || 0;
+      const qty = Number(state.bank[id]) || 0;
       if (qty <= 0 || !DH.Data.ITEMS[id]) continue;
       const unit = getBankSellUnitPrice(id);
       DH.State.removeBankItem(id, qty);

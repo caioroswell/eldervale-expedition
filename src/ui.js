@@ -2714,12 +2714,7 @@ window.Eldervale = window.Eldervale || {};
     const packLimit = DH.State.getPackStackLimit();
     const packIds = Object.keys(state.dungeonPack || {}).filter((id) => state.dungeonPack[id] > 0 && DH.Data.ITEMS[id]);
 
-    const isSellTaggedEligible = (id) => (
-      id !== 'soul_heart' &&
-      !DH.State.isTrashItem(id) &&
-      DH.State.getItemTag(id) === 'sell' &&
-      !DH.State.isManualSellOnly(id)
-    );
+    const isSellTaggedEligible = (id) => DH.State.isSellTaggedBankItem(id);
     const isTrashSellable = (id) => (
       id !== 'soul_heart' &&
       DH.State.isTrashItem(id) &&
@@ -3776,7 +3771,7 @@ window.Eldervale = window.Eldervale || {};
       : `<div class="empty-state">No supplies match this filter.</div>`;
 
     const allSellIds = Object.keys(state.bank).filter((id) => state.bank[id] > 0 && DH.Data.ITEMS[id]);
-    const merchantTaggedSellIds = allSellIds.filter((id) => id !== 'soul_heart' && !DH.State.isTrashItem(id) && DH.State.getItemTag(id) === 'sell' && !DH.State.isManualSellOnly(id));
+    const merchantTaggedSellIds = DH.State.getSellTaggedBankIds(allSellIds);
     const merchantTrashIds = allSellIds.filter((id) => id !== 'soul_heart' && DH.State.isTrashItem(id) && DH.State.getItemTag(id) !== 'keep');
     const sellFilter = state.ui.sellFilter || 'all';
     const sellIds = sellFilter === 'all' ? allSellIds : allSellIds.filter((id) => DH.Data.hasTag(id, sellFilter));
@@ -6900,14 +6895,7 @@ window.Eldervale = window.Eldervale || {};
         break;
       case 'stash-sell-unlocked-prompt':
       case 'stash-sell-tagged-prompt': {
-        const tagged = Object.keys(state.bank).filter((id) => (
-          state.bank[id] > 0 &&
-          DH.Data.ITEMS[id] &&
-          id !== 'soul_heart' &&
-          !DH.State.isTrashItem(id) &&
-          DH.State.getItemTag(id) === 'sell' &&
-          !DH.State.isManualSellOnly(id)
-        ));
+        const tagged = DH.State.getSellTaggedBankIds();
         const totalQty = tagged.reduce((sum, id) => sum + (state.bank[id] || 0), 0);
         const totalGold = tagged.reduce((sum, id) => sum + DH.Dungeon.getBankSellUnitPrice(id) * (state.bank[id] || 0), 0);
         if (tagged.length === 0) {

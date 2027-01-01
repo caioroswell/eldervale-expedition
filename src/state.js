@@ -992,6 +992,29 @@ window.Eldervale = window.Eldervale || {};
     return setItemTag(itemId, 'keep') === 'keep';
   }
 
+  function isSellTaggedBankItem(itemId) {
+    if (!itemId || itemId === 'soul_heart' || !state || !state.bank) return false;
+    const qty = Number(state.bank[itemId]) || 0;
+    if (qty <= 0 || !DH.Data.ITEMS[itemId]) return false;
+    if (isTrashItem(itemId)) return false;
+    if (getItemTag(itemId) !== 'sell') return false;
+    if (isManualSellOnly(itemId)) return false;
+    return true;
+  }
+
+  function getSellTaggedBankIds(itemIds) {
+    if (!state || !state.bank) return [];
+    const source = Array.isArray(itemIds) ? itemIds : Object.keys(state.bank);
+    const seen = new Set();
+    const out = [];
+    for (const id of source) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      if (isSellTaggedBankItem(id)) out.push(id);
+    }
+    return out;
+  }
+
   function savePackTemplate() {
     const tpl = {};
     for (const id of Object.keys(state.dungeonPack || {})) {
@@ -1953,6 +1976,8 @@ window.Eldervale = window.Eldervale || {};
     isManualSellOnly,
     getItemTag,
     setItemTag,
+    isSellTaggedBankItem,
+    getSellTaggedBankIds,
     isItemLocked,
     toggleItemLock,
     savePackTemplate,
