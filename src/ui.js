@@ -4377,13 +4377,13 @@ window.Eldervale = window.Eldervale || {};
           ? (lockedKeyDef
               ? `<span class="map-key-req" title="${esc(lockedKeyDef.name)} (${lockedKeyHeld ? 'Held' : 'Needed'})">${keyIconSvg}<span class="map-key-tag" style="color:${lockedKeyDef.color}">${lockedKeyDef.shortName}${lockedKeyHeld ? ' 🔓' : ''}</span></span>`
               : '?')
-          : room.kind === 'home' ? '🏠'
-          : room.kind === 'boss' ? (run.bossDefeated ? '🏆' : '💀')
-          : room.kind === 'puzzle' ? (room.puzzle && room.puzzle.solved ? (hasLoot ? '✨' : hasNodes ? '⛏️' : '✓') : '🧩')
-          : hasKey ? '🔑'
-          : hasAlive ? '⚔️'
-          : hasLoot ? '✨'
-          : hasNodes ? '⛏️'
+          : room.kind === 'home' ? uiIcon('map_home', '🏠')
+          : room.kind === 'boss' ? (run.bossDefeated ? uiIcon('map_trophy', '🏆') : uiIcon('map_boss_skull', '💀'))
+          : room.kind === 'puzzle' ? (room.puzzle && room.puzzle.solved ? (hasLoot ? uiIcon('drops_chest', '✨') : hasNodes ? uiIcon('pickaxe', '⛏️') : '✓') : uiIcon('map_puzzle', '🧩'))
+          : hasKey ? uiIcon('map_key', '🔑')
+          : hasAlive ? uiIcon('combat', '⚔️')
+          : hasLoot ? uiIcon('drops_chest', '✨')
+          : hasNodes ? uiIcon('pickaxe', '⛏️')
           : '·';
 
         let pips = '';
@@ -4434,7 +4434,7 @@ window.Eldervale = window.Eldervale || {};
         </div>
         <div class="map-legend">
           <span>${uiIcon('map_home', '🏠')} Home</span><span>${uiIcon('map_boss_skull', '💀')} Boss</span><span>${uiIcon('map_puzzle', '🧩')} Puzzle</span><span>${uiIcon('map_key', '🔑')} Key</span><span>${uiIcon('drops_chest', '✨')} Loot</span><span>${uiIcon('pickaxe', '⛏️')} Node</span>
-          <span style="color:#f43f5e">■ Guard</span><span style="color:#fbbf24">■ Key</span><span style="color:#38bdf8">■ Skill</span>
+          <span class="map-legend-dot is-guard">■ Guard</span><span class="map-legend-dot is-key">■ Key</span><span class="map-legend-dot is-skill">■ Skill</span>
         </div>
       </div>
     `;
