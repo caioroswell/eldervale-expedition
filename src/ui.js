@@ -4761,8 +4761,9 @@ window.Eldervale = window.Eldervale || {};
             </div>
           </div>
 
-          <div class="monster-box-token">
+          <div class="monster-box-token${m.isBoss ? '' : ' monster-token-frame--octagonal'}" data-floor-theme="${esc(((DH.Data && typeof DH.Data.getThemeForFloor === 'function' && run && run.floor != null && DH.Data.getThemeForFloor(run.floor)) || {}).id || (document.body && document.body.getAttribute('data-theme')) || 'frozen')}">
             ${renderMonsterAvatar(m)}
+            ${m.isBoss ? '' : '<svg class="monster-token-oct-overlay" viewBox="0 0 100 100" aria-hidden="true"><polygon class="oct-outer" points="29,2.5 71,2.5 97.5,29 97.5,71 71,97.5 29,97.5 2.5,71 2.5,29" /><polygon class="oct-inner" points="31.5,7 68.5,7 93,31.5 93,68.5 68.5,93 31.5,93 7,68.5 7,31.5" /></svg>'}
           </div>
         </div>
 
