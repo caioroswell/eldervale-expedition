@@ -400,6 +400,52 @@ window.Eldervale = window.Eldervale || {};
         },
       },
 
+      // Body-type modifiers applied on top of style tables (re-normalized to 100 in combat.js)
+      // coinMult is applied once in generator.js buildMonster().
+      bodyTypeModifiers: {
+        humanoid: {
+          coinMult: 1.00,
+          rareMatMult: 1.00,
+          weights: { styleGear: 1.15, ringOrNext: 1.10, ringsOrNeck: 1.10, potion: 1.15, fish: 1.00 },
+        },
+        beast: {
+          coinMult: 0.35,
+          rareMatMult: 1.45,
+          weights: { styleGear: 0, ringOrNext: 0, ringsOrNeck: 0, gemShards: 1.80, seeds: 1.35, fish: 1.25 },
+          extraEntries: [
+            { key: 'beastEssence', rarity: 'common', weight: 24, qtyMin: 2, qtyMax: 4, icon: '💎', label: '2–4× Gem Shards or Arcane Dust', pool: ['gem_shard', 'rune_essence'] },
+          ],
+        },
+        undead_eldritch: {
+          coinMult: 0.65,
+          rareMatMult: 1.20,
+          weights: { runes: 1.35, lawRunes: 1.45, gemShards: 1.30, fish: 0.40, styleGear: 0.80 },
+          extraEntries: [
+            { key: 'eldritchDust', rarity: 'uncommon', weight: 16, qtyMin: 2, qtyMax: 4, icon: '🌀', label: '2–4× Arcane Dust or Law Runes', pool: ['rune_essence', 'law_rune'] },
+          ],
+        },
+        construct: {
+          coinMult: 0.60,
+          rareMatMult: 1.25,
+          weights: { fish: 0, potion: 0, ore: 1.40, gemShards: 1.60, styleGear: 1.00 },
+          extraEntries: [
+            { key: 'constructCore', rarity: 'uncommon', weight: 18, qtyMin: 2, qtyMax: 3, icon: '🪨', label: '2–3× Gem Shards or Floor Ore', pool: ['gem_shard', 'ore_t{resT}'] },
+          ],
+        },
+      },
+
+      // Compact per-monster signature overrides (1–2 thematic entries merged & normalized to 100)
+      monsterOverrides: {
+        frost_spider:        [{ key: 'sig', rarity: 'uncommon', weight: 22, qtyMin: 1, qtyMax: 2, icon: '🌿', label: 'T{resT} Herb Seed or Gem Shard', pool: ['seed_herb_t{resT}', 'gem_shard'] }],
+        gluttonous_behemoth: [{ key: 'sig', rarity: 'common',   weight: 28, qtyMin: 2, qtyMax: 3, icon: '🐟', label: '2–3× Raw Fish or Gem Shards', pool: ['raw_fish_t{resT}', 'gem_shard'] }],
+        stomp:               [{ key: 'sig', rarity: 'common',   weight: 26, qtyMin: 3, qtyMax: 5, icon: '🪨', label: '3–5× Floor Ore or Gem Shards', pool: ['ore_t{resT}', 'gem_shard'] }],
+        anim_book:           [{ key: 'sig', rarity: 'common',   weight: 25, qtyMin: 3, qtyMax: 5, icon: '✨', label: '3–5× Arcane Dust or Law Runes', pool: ['rune_essence', 'law_rune'] }],
+        hellhound:           [{ key: 'sig', rarity: 'uncommon', weight: 22, qtyMin: 2, qtyMax: 3, icon: '💎', label: '2–3× Gem Shards or Arcane Dust', pool: ['gem_shard', 'rune_essence'] }],
+        necromancer:         [{ key: 'sig', rarity: 'uncommon', weight: 20, qtyMin: 2, qtyMax: 4, icon: '🌀', label: '2–4× Arcane Dust or Law Runes', pool: ['rune_essence', 'law_rune'] }],
+        frost_dragon:        [{ key: 'sig', rarity: 'rare',     weight: 24, qtyMin: 3, qtyMax: 5, icon: '💎', label: '3–5× Gem Shards or Zone Rare Mat', pool: ['gem_shard', '{rareMat}'] }],
+        primal_guard:        [{ key: 'sig', rarity: 'rare',     weight: 18, qtyMin: 1, qtyMax: 1, icon: '🛡️', label: 'T{t} Heavy Shield or Plate', pool: ['shield_t{t}', 'melee_arm_t{t}'] }],
+      },
+
       // Secondary Gathering Drops (dungeon.js)
       miningGemShardChance: 0.65,
       foragingSeedChance: 0.55,

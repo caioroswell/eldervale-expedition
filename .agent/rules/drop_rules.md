@@ -24,15 +24,26 @@
 
 - **Global Dungeon-Only Drops:** `gem_shard` (Mining nodes, Magic mobs, Bosses, Artisan caches), Seeds (`seed_crop/herb/tree_t1..t8`), `soul_heart` (Boss very-rare drop or Orin tokens).
 
-## 3. Normal Mob vs Boss Drop Tables (`combat.js:251-535`)
+## 3. Normal Mob vs Boss Drop Tables (`combat.js`, `balance.js`)
 - **Roll 1 — Independent Rare Mat:**
-  - Regular Mob: `Math.min(1, 0.04 + rareDropBonus * 0.12)` → `1×` zone `rareMat`.
+  - Regular Mob: `Math.min(1, (0.04 + rareDropBonus * 0.12) * bodyType.rareMatMult)` → `1×` zone `rareMat`.
   - Boss: **Guaranteed `100%`** → `2×` zone `rareMat` (`+1` if `rand() < rareDropBonus` → `2–3×`).
-- **Roll 2 — Weighted Table (weights sum to `100`):**
+- **Roll 2 — Weighted Table (always normalized to `100`):**
+  - Base style table (`monsterTables`) → multiplied by `bodyTypeModifiers[bodyType].weights` + `extraEntries` + `monsterOverrides[templateId]` → filtered by `isBeastBlockedItem` (for `bodyType === 'beast'` only) → normalized to exact integer sum `100`.
   - Regular Mob trigger: `Math.min(0.95, 0.48 + rareDropBonus * 0.20)`.
   - Boss trigger: **Guaranteed `100%`**.
 - **Bracket Helpers:** `ringTier = T >= 7 ? 3 : (T >= 4 ? 2 : 1)` (matches Utility Ring reqs Lv.1/36/80); Melee `potId`: `T1 heal_pot_1 | T2 heal_pot_2 | T3 heal_pot_t3 | T4 heal_pot_3 | T5 heal_pot_t5 | T6 heal_pot_4 | T7 heal_pot_t7 | T8 heal_pot_t8`.
-- **Coin Drop (`combat.js:483-490`, `generator.js:68`):** Every killed mob/boss drops `Math.max(1, Math.round(enemy.coins * (1 + ring.goldFindBonus)))` as `type: 'coins'` into `room.loot`, where `enemy.coins = randInt(18 + 6*lv, 40 + 13*lv) * (isBoss ? 3.0 : 1)`.
+- **Coin Drop (`generator.js:buildMonster`, `combat.js:handleEnemyDeath`):** `enemy.coins = Math.max(1, Math.round(rawCoins * bodyType.coinMult))` (applied **once** in `buildMonster`), then `Math.max(1, Math.round(enemy.coins * (1 + ring.goldFindBonus)))` on kill.
+- **`bodyType` Modifiers (`data.js:THEMES`, `balance.js:bodyTypeModifiers`, default `'humanoid'`):**
+
+| `bodyType` | `coinMult` | `rareMatMult` | Key Rules |
+| :--- | :---: | :---: | :--- |
+| **`humanoid`** | `1.00×` | `1.00×` | Higher gear (`1.15×`), rings (`1.10×`), potions (`1.15×`). |
+| **`beast`** | `0.35×` | `1.45×` | **Hard Zero-Drop Lock** (`isBeastBlockedItem`: blocks all `it.slot && it.slot !== 'ammo'` — weapons, armor, shields, off-hands, rings, necklaces). Boosts `gem_shard`/`rune_essence`, seeds, fish, and `rareMat`. |
+| **`undead_eldritch`** | `0.65×` | `1.20×` | Boosts runes (`1.35×`), `law_rune` (`1.45×`), `gem_shard` (`1.30×`), `rune_essence`; reduces fish (`0.40×`) & gear (`0.80×`). |
+| **`construct`** | `0.60×` | `1.25×` | No food/potions (`fish: 0`, `potion: 0`); boosts `ore`/`gem_shard`; keeps gear/shield overrides (e.g. `primal_guard`). |
+
+- **Per-Monster Overrides (`balance.js:monsterOverrides`):** Compact 1–2 signature entries per `templateId` (`{resT}` floor-clamped, `{rareMat}` zone/safe-farm clamped), merged before normalization.
 
 | Source | Rarity | Weight | Qty | Item Pool |
 | :--- | :--- | :---: | :---: | :--- |

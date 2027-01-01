@@ -68,7 +68,11 @@ window.Eldervale = window.Eldervale || {};
     const defence = Math.round((bc.mobDefBase + lv * bc.mobDefLinear) * (isBoss ? bc.bossDefMult : 1.0));
     const stepXp = Math.max(1, DH.Data.combatXpForLevel(lv + 1) - DH.Data.combatXpForLevel(lv));
     const combatXp = Math.round(Math.max(bc.mobXpMin, stepXp * bc.mobXpStepRatio) * (isBoss ? bc.bossXpMult : 1.0));
-    const coins = randInt(bc.mobCoinsMinBase + lv * bc.mobCoinsMinLinear, bc.mobCoinsMaxBase + lv * bc.mobCoinsMaxLinear) * (isBoss ? bc.bossCoinsMult : 1);
+    const bodyType = template.bodyType || 'humanoid';
+    const btm = (DH.Balance.drops.bodyTypeModifiers && DH.Balance.drops.bodyTypeModifiers[bodyType]) || null;
+    const coinMult = btm && typeof btm.coinMult === 'number' ? btm.coinMult : 1.0;
+    const rawCoins = randInt(bc.mobCoinsMinBase + lv * bc.mobCoinsMinLinear, bc.mobCoinsMaxBase + lv * bc.mobCoinsMaxLinear) * (isBoss ? bc.bossCoinsMult : 1);
+    const coins = Math.max(1, Math.round(rawCoins * coinMult));
 
     return {
       uid: `mob_${Math.random().toString(36).slice(2, 9)}`,
@@ -76,6 +80,7 @@ window.Eldervale = window.Eldervale || {};
       name: template.name,
       icon: template.icon,
       style: template.style,
+      bodyType,
       isBoss: !!isBoss,
       level: lv,
       maxHp,

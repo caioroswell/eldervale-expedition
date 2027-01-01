@@ -344,6 +344,36 @@ window.Eldervale = window.Eldervale || {};
     return DH.Generator.getTierForFloor(effFloor);
   }
 
+  function isBeastBlockedItem(itemId) {
+    const it = DH.Data.getItem(itemId);
+    if (!it) return false;
+    return Boolean(it.slot && it.slot !== 'ammo');
+  }
+
+  function resolveDropTemplate(str, ctx) {
+    return String(str)
+      .replace(/\{resT\}/g, String(ctx.resT))
+      .replace(/\{t\}/g, String(ctx.t))
+      .replace(/\{nextT\}/g, String(ctx.nextT))
+      .replace(/\{rareMat\}/g, ctx.rareMat || 'gem_shard');
+  }
+
+  function normalizeDropWeights(entries) {
+    const positive = entries.filter((e) => e.weight > 0 && e.pool && e.pool.length > 0);
+    if (positive.length === 0) return [];
+    const rawSum = positive.reduce((s, e) => s + e.weight, 0);
+    const scaled = positive.map((e) => ({ ...e, weight: Math.max(1, Math.round((e.weight / rawSum) * 100)) }));
+    let diff = 100 - scaled.reduce((s, e) => s + e.weight, 0);
+    if (diff !== 0) {
+      let maxIdx = 0;
+      for (let i = 1; i < scaled.length; i++) {
+        if (scaled[i].weight > scaled[maxIdx].weight) maxIdx = i;
+      }
+      scaled[maxIdx].weight = Math.max(1, scaled[maxIdx].weight + diff);
+    }
+    return scaled;
+  }
+
   function getMonsterDropTable(enemy, tier, resourceTierCap) {
     const t = Math.max(1, Math.min(DH.Data.TIERS.length, Number(tier) || 1));
     const cap = typeof resourceTierCap === 'number'
@@ -355,10 +385,16 @@ window.Eldervale = window.Eldervale || {};
     const resTd = DH.Data.TIERS[resT - 1] || DH.Data.TIERS[0];
     const nextTd = DH.Data.TIERS[nextT - 1] || td;
     const style = (enemy && enemy.style) || 'melee';
+    const bodyType = (enemy && enemy.bodyType) || 'humanoid';
+    const isBeast = bodyType === 'beast';
     const b = DH.State.getStatBonuses();
     const bd = DH.Balance.drops;
+    const btm = (bd.bodyTypeModifiers && bd.bodyTypeModifiers[bodyType]) || null;
+    const rareMatMult = btm && typeof btm.rareMatMult === 'number' ? btm.rareMatMult : 1.0;
 
-    const rareChance = Math.min(1, (enemy && enemy.isBoss ? 1.0 : bd.mobRareMatBaseChance) + b.rareDropBonus * bd.mobRareMatPerScale);
+    const rareChance = enemy && enemy.isBoss
+      ? 1.0
+      : Math.min(1, (bd.mobRareMatBaseChance + b.rareDropBonus * bd.mobRareMatPerScale) * rareMatMult);
     const tableChance = enemy && enemy.isBoss
       ? 1.0
       : Math.min(bd.mobLootMaxChance, bd.mobLootBaseChance + b.rareDropBonus * bd.mobLootPerScale);
@@ -373,6 +409,7 @@ window.Eldervale = window.Eldervale || {};
       const mt = bd.monsterTables.boss;
       entries = [
         {
+          key: 'shardsOrRunes',
           rarity: 'common',
           ...mt.shardsOrRunes,
           icon: '💎',
@@ -380,6 +417,7 @@ window.Eldervale = window.Eldervale || {};
           pool: ['gem_shard', 'law_rune'],
         },
         {
+          key: 'seeds',
           rarity: 'uncommon',
           ...mt.seeds,
           icon: '🌳',
@@ -387,6 +425,7 @@ window.Eldervale = window.Eldervale || {};
           pool: [`seed_tree_t${resT}`, `seed_herb_t${resT}`],
         },
         {
+          key: 'styleGear',
           rarity: 'rare',
           ...mt.styleGear,
           icon: style === 'ranged' ? '🏹' : style === 'magic' ? '🪄' : '⚔️',
@@ -394,6 +433,7 @@ window.Eldervale = window.Eldervale || {};
           pool: [`${style}_wep_t${nextT}`, `${style}_arm_t${nextT}`],
         },
         {
+          key: 'ringsOrNeck',
           rarity: 'very_rare',
           ...mt.ringsOrNeck,
           icon: '💍',
@@ -401,6 +441,7 @@ window.Eldervale = window.Eldervale || {};
           pool: [...ringPool, `special_ring_t${t}`, `neck_t${t}`],
         },
         {
+          key: 'soulHeart',
           rarity: 'very_rare',
           ...mt.soulHeart,
           icon: '💜',
@@ -412,6 +453,7 @@ window.Eldervale = window.Eldervale || {};
       const mt = bd.monsterTables.ranged;
       entries = [
         {
+          key: 'arrows',
           rarity: 'common',
           ...mt.arrows,
           icon: '➶',
@@ -419,6 +461,7 @@ window.Eldervale = window.Eldervale || {};
           pool: [`arrows_t${t}`],
         },
         {
+          key: 'logs',
           rarity: 'common',
           ...mt.logs,
           icon: '🪵',
@@ -426,6 +469,7 @@ window.Eldervale = window.Eldervale || {};
           pool: [`log_t${resT}`],
         },
         {
+          key: 'seeds',
           rarity: 'uncommon',
           ...mt.seeds,
           icon: '🌱',
@@ -433,6 +477,7 @@ window.Eldervale = window.Eldervale || {};
           pool: [`seed_herb_t${resT}`, `seed_crop_t${resT}`],
         },
         {
+          key: 'fish',
           rarity: 'uncommon',
           ...mt.fish,
           icon: '🐟',
@@ -440,6 +485,7 @@ window.Eldervale = window.Eldervale || {};
           pool: [`raw_fish_t${resT}`],
         },
         {
+          key: 'styleGear',
           rarity: 'rare',
           ...mt.styleGear,
           icon: '🏹',
@@ -447,6 +493,7 @@ window.Eldervale = window.Eldervale || {};
           pool: [`ranged_wep_t${t}`, `ranged_arm_t${t}`, `ranged_head_t${t}`, `ranged_legs_t${t}`, `ranged_off_t${t}`, `ranged_gloves_t${t}`, `ranged_boots_t${t}`, `ranged_cape_t${t}`, `ranged_neck_t${t}`, `ranged_ring_t${t}`],
         },
         {
+          key: 'ringOrNext',
           rarity: 'very_rare',
           ...mt.ringOrNext,
           icon: '💍',
@@ -458,6 +505,7 @@ window.Eldervale = window.Eldervale || {};
       const mt = bd.monsterTables.magic;
       entries = [
         {
+          key: 'runes',
           rarity: 'common',
           ...mt.runes,
           icon: '✨',
@@ -465,6 +513,7 @@ window.Eldervale = window.Eldervale || {};
           pool: [`runes_t${t}`],
         },
         {
+          key: 'gemShards',
           rarity: 'common',
           ...mt.gemShards,
           icon: '💎',
@@ -472,6 +521,7 @@ window.Eldervale = window.Eldervale || {};
           pool: ['gem_shard'],
         },
         {
+          key: 'lawRunes',
           rarity: 'uncommon',
           ...mt.lawRunes,
           icon: '🌀',
@@ -479,6 +529,7 @@ window.Eldervale = window.Eldervale || {};
           pool: ['law_rune'],
         },
         {
+          key: 'seeds',
           rarity: 'uncommon',
           ...mt.seeds,
           icon: '🌿',
@@ -486,6 +537,7 @@ window.Eldervale = window.Eldervale || {};
           pool: [`seed_herb_t${resT}`],
         },
         {
+          key: 'styleGear',
           rarity: 'rare',
           ...mt.styleGear,
           icon: '🪄',
@@ -493,6 +545,7 @@ window.Eldervale = window.Eldervale || {};
           pool: [`magic_wep_t${t}`, `magic_arm_t${t}`, `magic_head_t${t}`, `magic_legs_t${t}`, `magic_off_t${t}`, `magic_gloves_t${t}`, `magic_boots_t${t}`, `cape_t${t}`, `neck_t${t}`, `magic_neck_t${t}`, `magic_ring_t${t}`],
         },
         {
+          key: 'ringOrNext',
           rarity: 'very_rare',
           ...mt.ringOrNext,
           icon: '💍',
@@ -505,6 +558,7 @@ window.Eldervale = window.Eldervale || {};
       const mt = bd.monsterTables.melee;
       entries = [
         {
+          key: 'ore',
           rarity: 'common',
           ...mt.ore,
           icon: '🪨',
@@ -512,6 +566,7 @@ window.Eldervale = window.Eldervale || {};
           pool: [`ore_t${resT}`],
         },
         {
+          key: 'fish',
           rarity: 'common',
           ...mt.fish,
           icon: '🐟',
@@ -519,6 +574,7 @@ window.Eldervale = window.Eldervale || {};
           pool: [`raw_fish_t${resT}`],
         },
         {
+          key: 'seeds',
           rarity: 'uncommon',
           ...mt.seeds,
           icon: '🌱',
@@ -526,6 +582,7 @@ window.Eldervale = window.Eldervale || {};
           pool: [`seed_crop_t${resT}`, `seed_tree_t${resT}`],
         },
         {
+          key: 'potion',
           rarity: 'uncommon',
           ...mt.potion,
           icon: '🧪',
@@ -533,6 +590,7 @@ window.Eldervale = window.Eldervale || {};
           pool: [potId],
         },
         {
+          key: 'styleGear',
           rarity: 'rare',
           ...mt.styleGear,
           icon: '⚔️',
@@ -540,6 +598,7 @@ window.Eldervale = window.Eldervale || {};
           pool: [`melee_wep_t${t}`, `melee_arm_t${t}`, `head_t${t}`, `legs_t${t}`, `shield_t${t}`, `gloves_t${t}`, `boots_t${t}`, `melee_cape_t${t}`, `melee_neck_t${t}`, `melee_ring_t${t}`],
         },
         {
+          key: 'ringOrNext',
           rarity: 'very_rare',
           ...mt.ringOrNext,
           icon: '💍',
@@ -549,10 +608,39 @@ window.Eldervale = window.Eldervale || {};
       ];
     }
 
-    const totalWeight = entries.reduce((sum, e) => sum + e.weight, 0);
+    const tplCtx = { t, resT, nextT, rareMat: enemy && enemy.rareMat ? enemy.rareMat : null };
+    if (btm && btm.weights) {
+      entries = entries.map((e) => {
+        const mult = Object.prototype.hasOwnProperty.call(btm.weights, e.key) ? btm.weights[e.key] : 1.0;
+        return { ...e, weight: e.weight * mult };
+      });
+    }
+    const extraLists = [
+      (btm && btm.extraEntries) || [],
+      (enemy && enemy.templateId && bd.monsterOverrides && bd.monsterOverrides[enemy.templateId]) || [],
+    ];
+    for (const list of extraLists) {
+      for (const raw of list) {
+        entries.push({
+          ...raw,
+          label: resolveDropTemplate(raw.label || '', tplCtx),
+          pool: (raw.pool || []).map((id) => resolveDropTemplate(id, tplCtx)),
+        });
+      }
+    }
+
+    if (isBeast) {
+      entries = entries
+        .map((e) => ({ ...e, pool: e.pool.filter((id) => !isBeastBlockedItem(id)) }))
+        .filter((e) => e.pool.length > 0);
+    }
+
+    entries = normalizeDropWeights(entries);
+    const totalWeight = entries.reduce((sum, e) => sum + e.weight, 0) || 100;
     return {
       tier: t,
       resourceTier: resT,
+      bodyType,
       rareMat: enemy && enemy.rareMat ? enemy.rareMat : null,
       rareRarity: enemy && enemy.isBoss ? 'always' : 'rare',
       rareChance,
@@ -613,8 +701,9 @@ window.Eldervale = window.Eldervale || {};
           break;
         }
       }
-      const validPool = picked.pool.filter((id) => DH.Data.ITEMS[id]);
-      const rawItemId = validPool[Math.floor(Math.random() * validPool.length)] || 'heal_pot_1';
+      const isBeast = ((enemy && enemy.bodyType) || 'humanoid') === 'beast';
+      const validPool = picked.pool.filter((id) => DH.Data.ITEMS[id] && (!isBeast || !isBeastBlockedItem(id)));
+      const rawItemId = validPool[Math.floor(Math.random() * validPool.length)] || (isBeast ? 'gem_shard' : 'heal_pot_1');
       const itemId = DH.Data.isQualityEligible(rawItemId)
         ? DH.Data.toQualityId(rawItemId, 'worn')
         : rawItemId;
