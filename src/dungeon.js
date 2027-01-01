@@ -2950,7 +2950,7 @@ window.Eldervale = window.Eldervale || {};
         [`melee_neck_t${t}`, 1], [`ranged_neck_t${t}`, 1], [`magic_neck_t${t}`, 1],
         [`melee_ring_t${t}`, 1], [`ranged_ring_t${t}`, 1], [`magic_ring_t${t}`, 1], [`special_ring_t${t}`, 1],
         [`pickaxe_t${t}`, 1], [`hatchet_t${t}`, 1], [`rod_t${t}`, 1], [`sickle_t${t}`, 1],
-        [`hammer_t${t}`, 1], [`knife_t${t}`, 1], [`pan_t${t}`, 1],
+        [`hammer_t${t}`, 1], [`knife_t${t}`, 1], [`pan_t${t}`, 1], [`alembic_t${t}`, 1],
         [`ore_t${t}`, 25], [`log_t${t}`, 25], [`herb_t${t}`, 20], [`crop_t${t}`, 20],
         [`raw_fish_t${t}`, 15], [`food_t${t}`, 15], [`meal_t${t}`, 15],
         [`seed_crop_t${t}`, 10], [`seed_herb_t${t}`, 10], [`seed_tree_t${t}`, 10],

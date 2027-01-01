@@ -674,7 +674,7 @@ window.Eldervale = window.Eldervale || {};
       if (it.toolType === 'sickle') return svgSickle(c);
       if (it.toolType === 'hammer') return svgHammer(c);
       if (it.toolType === 'knife') return svgKnife(c);
-      if (it.toolType === 'pan') return svgAlembic(c);
+      if (it.toolType === 'alembic' || it.toolType === 'pan') return svgAlembic(c);
     }
 
     // Weapons & Armour

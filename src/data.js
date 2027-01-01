@@ -102,7 +102,7 @@ window.Eldervale = window.Eldervale || {};
     },
   ];
 
-  // --- Always-Active 7-Slot Toolbelt (4 Gathering + 3 Artisan Tools) ---
+  // --- Always-Active 8-Slot Toolbelt (4 Gathering + 4 Artisan Tools) ---
   const TOOL_SLOTS = [
     { key: 'pickaxe', kind: 'gathering', discipline: 'mining',      name: 'Pickaxe',     icon: '⛏️', activity: 'Mining' },
     { key: 'hatchet', kind: 'gathering', discipline: 'woodcutting', name: 'Hatchet',     icon: '🪓', activity: 'Woodcutting' },
@@ -110,7 +110,8 @@ window.Eldervale = window.Eldervale || {};
     { key: 'sickle',  kind: 'gathering', discipline: 'foraging',    name: 'Sickle',      icon: '🌿', activity: 'Foraging' },
     { key: 'hammer',  kind: 'artisan',   discipline: 'smithing',    name: 'Hammer',      icon: '🔨', activity: 'Smithing' },
     { key: 'knife',   kind: 'artisan',   discipline: 'woodworking', name: 'Knife',       icon: '🔪', activity: 'Wood/Fletch' },
-    { key: 'pan',     kind: 'artisan',   discipline: 'cooking',     name: 'Alembic',     icon: '🍳', activity: 'Cook/Alch' },
+    { key: 'pan',     kind: 'artisan',   discipline: 'cooking',     name: 'Pan',         icon: '🍳', activity: 'Cooking' },
+    { key: 'alembic', kind: 'artisan',   discipline: 'alchemy',     name: 'Alembic',     icon: '⚗️', activity: 'Alch/Magic' },
   ];
 
   // --- Unified Skills (Gathering 1-99, Artisan 1-99, Dungeoneering 1-120) ---
@@ -1406,7 +1407,7 @@ window.Eldervale = window.Eldervale || {};
     });
     regItem({
       id: `pan_t${t.tier}`,
-      name: `${t.metal} Alembic`,
+      name: `${t.metal} Pan`,
       icon: '🍳',
       category: 'tool',
       toolKind: 'artisan',
@@ -1417,7 +1418,26 @@ window.Eldervale = window.Eldervale || {};
       saveMatBonus: artToolBonus,
       tags: ['metal'],
       price: Math.round(t.value * 1.4),
-      guide: `T${t.tier} Cook/Alch Tool (+${spdPct}% Cook/Brew speed, +${artPct}% Save Materials chance).`,
+      guide: `T${t.tier} Cooking Tool (+${spdPct}% Cooking speed, +${artPct}% Save Ingredients chance).`,
+    });
+    const alchSpeed = Number((toolSpeed * 0.85).toFixed(3));
+    const alchSave = Number((artToolBonus * 1.25).toFixed(3));
+    const alchSpdPct = Math.round(alchSpeed * 100);
+    const alchSavePct = Math.round(alchSave * 100);
+    regItem({
+      id: `alembic_t${t.tier}`,
+      name: `${t.metal} Alembic`,
+      icon: '⚗️',
+      category: 'tool',
+      toolKind: 'artisan',
+      toolType: 'alembic',
+      tier: t.tier,
+      req: t.req,
+      artisanSpeedBonus: alchSpeed,
+      saveMatBonus: alchSave,
+      tags: ['metal'],
+      price: Math.round(t.value * 1.4),
+      guide: `T${t.tier} Alchemy & Magic Tool (+${alchSpdPct}% Brew/Rune speed, +${alchSavePct}% Save Herbs/Mats chance).`,
     });
 
     const fishStat = 3 + (t.tier - 1) * 3;
@@ -1804,6 +1824,7 @@ window.Eldervale = window.Eldervale || {};
       { idPrefix: 'tool_hammer',  outPrefix: 'hammer',  baseTimeBase: 2.0, baseTimePerTier: 0.24, xpBase: 'gear', xpMult: 0.90, isGear: true, isTool: true, inputs: [{ mat: 'ore', qty: 2 }, { mat: 'log', qty: 1 }, { mat: 'rare_opt', qty: 1 }] },
       { idPrefix: 'tool_knife',   outPrefix: 'knife',   baseTimeBase: 1.9, baseTimePerTier: 0.22, xpBase: 'gear', xpMult: 0.88, isGear: true, isTool: true, inputs: [{ mat: 'ore', qty: 1 }, { mat: 'log', qty: 1 }, { mat: 'rare_opt', qty: 1 }] },
       { idPrefix: 'tool_pan',     outPrefix: 'pan',     baseTimeBase: 2.0, baseTimePerTier: 0.24, xpBase: 'gear', xpMult: 0.90, isGear: true, isTool: true, inputs: [{ mat: 'ore', qty: 2 }, { mat: 'rare_opt', qty: 1 }] },
+      { idPrefix: 'tool_alembic', outPrefix: 'alembic', baseTimeBase: 2.0, baseTimePerTier: 0.24, xpBase: 'gear', xpMult: 0.90, isGear: true, isTool: true, inputs: [{ mat: 'ore', qty: 2 }, { mat: 'rare_opt', qty: 1 }] },
     ],
     cooking: [
       { idPrefix: 'cook_fish', outPrefix: 'food', speedStat: 'INT', baseTimeBase: 1.8, baseTimePerTier: 0.18, xpBase: 'cook',                 isGear: false, inputs: [{ mat: 'raw_fish', qty: 1 }] },

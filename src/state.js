@@ -216,7 +216,7 @@ window.Eldervale = window.Eldervale || {};
 
   const GEAR_SLOTS = ['head', 'cape', 'neck', 'ammo', 'weapon', 'body', 'shield', 'legs', 'gloves', 'boots', 'ring'];
   const STAT_GEAR_SLOTS = ['head', 'cape', 'neck', 'weapon', 'body', 'shield', 'legs', 'gloves', 'boots', 'ring'];
-  const TOOL_SLOT_KEYS = ['pickaxe', 'hatchet', 'rod', 'sickle', 'hammer', 'knife', 'pan'];
+  const TOOL_SLOT_KEYS = ['pickaxe', 'hatchet', 'rod', 'sickle', 'hammer', 'knife', 'pan', 'alembic'];
 
   function createDefaultToolbelt() {
     return {
@@ -227,6 +227,7 @@ window.Eldervale = window.Eldervale || {};
       hammer: 'hammer_t1',
       knife: 'knife_t1',
       pan: 'pan_t1',
+      alembic: 'alembic_t1',
     };
   }
 
@@ -821,7 +822,8 @@ window.Eldervale = window.Eldervale || {};
     const map = {
       smithing: 'hammer', melee: 'hammer', tools: 'hammer',
       woodworking: 'knife', ranged: 'knife', arrows: 'knife', ammo: 'knife',
-      cooking: 'pan', alchemy: 'pan', potions: 'pan', magic: 'pan', runes: 'pan',
+      cooking: 'pan',
+      alchemy: 'alembic', potions: 'alembic', magic: 'alembic', runes: 'alembic',
     };
     const key = map[category];
     const slotDef = DH.Data.TOOL_SLOTS.find((t) => t.key === key);
@@ -1359,6 +1361,12 @@ window.Eldervale = window.Eldervale || {};
           if (k in parsed.toolbelt) {
             migratedToolbelt[k] = parsed.toolbelt[k] ? migrateItemId(parsed.toolbelt[k]) : null;
           }
+        }
+        if (!('alembic' in parsed.toolbelt)) {
+          const panId = migratedToolbelt.pan;
+          migratedToolbelt.alembic = (typeof panId === 'string' && panId.startsWith('pan_'))
+            ? `alembic_${panId.slice(4)}`
+            : 'alembic_t1';
         }
       }
 

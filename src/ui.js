@@ -3053,7 +3053,7 @@ window.Eldervale = window.Eldervale || {};
       const isMw = !!(it && DH.Data.isMasterworkId(id));
       const slotIcon = TOOL_UI_ICON[ts.key] ? uiIcon(TOOL_UI_ICON[ts.key], ts.icon) : ts.icon;
       return `<span>${slotIcon}${it ? `${isMw ? '★' : ''}T${it.tier}` : '—'}</span>`;
-    }).join('') + `<span style="opacity:0.75">• 3${uiIcon('smithing_hammer', '🔨')}</span>`;
+    }).join('') + `<span style="opacity:0.75">• ${artSlots.length}${uiIcon('smithing_hammer', '🔨')}</span>`;
 
     const renderSlotBtn = (ts) => {
       const id = belt[ts.key];
@@ -3088,7 +3088,7 @@ window.Eldervale = window.Eldervale || {};
             <div class="card-sub" style="margin-bottom:4px">${uiIcon('gathering', '⛏️')} Gathering Tools</div>
             <div class="toolbelt-grid" style="margin-bottom:6px">${gathSlots.map(renderSlotBtn).join('')}</div>
             <div class="card-sub" style="margin-bottom:4px">${uiIcon('artisan', '🔨')} Artisan Tools</div>
-            <div class="toolbelt-grid-3">${artSlots.map(renderSlotBtn).join('')}</div>
+            <div class="toolbelt-grid">${artSlots.map(renderSlotBtn).join('')}</div>
           </div>
         ` : ''}
       </div>
