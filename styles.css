@@ -8640,7 +8640,8 @@ body[data-mode="day"] .merchant-tile-price {
 }
 
 .inline-inspect-bar.quartermaster-inspect-card,
-.inline-inspect-bar.merchant-sell-inspect-card {
+.inline-inspect-bar.merchant-sell-inspect-card,
+.inline-inspect-bar.loadout-inspect-card {
   position: sticky;
   top: 0;
   z-index: 10;
@@ -8709,7 +8710,8 @@ body[data-mode="day"] .merchant-tile-price {
 }
 
 body[data-mode="day"] .inline-inspect-bar.quartermaster-inspect-card,
-body[data-mode="day"] .inline-inspect-bar.merchant-sell-inspect-card {
+body[data-mode="day"] .inline-inspect-bar.merchant-sell-inspect-card,
+body[data-mode="day"] .inline-inspect-bar.loadout-inspect-card {
   background: linear-gradient(180deg, #F6F0E4 0%, #EAE1CE 100%);
   border-color: rgba(154, 114, 52, 0.48);
   box-shadow: 0 -10px 0 0 var(--bg-panel), 0 6px 14px rgba(55, 40, 20, 0.16);
@@ -8720,6 +8722,204 @@ body[data-mode="day"] .qm-badge-owned,
 body[data-mode="day"] .qm-reward-tile .merchant-tile-price.is-owned {
   color: #047857;
 }
+
+/* ==========================================================================
+   STRONGBOX LOADOUT — STICKY SELECTED SLOT + 4-COLUMN SWAP GRID
+   ========================================================================== */
+.loadout-inspect-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.loadout-inspect-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #E8C589;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.loadout-inspect-card .item-row {
+  margin-bottom: 0;
+  padding: 6px 8px;
+}
+
+.loadout-swap-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.loadout-swap-preview-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.loadout-swap-preview-ic {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: #0D131A;
+  border: 1px solid rgba(200, 155, 84, 0.35);
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.loadout-swap-preview-ic img,
+.loadout-swap-preview-ic svg {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+}
+
+.loadout-swap-preview-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.loadout-swap-preview-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  line-height: 1.25;
+}
+
+.loadout-swap-preview-sub {
+  font-size: 10.5px;
+  color: var(--text-dim);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.loadout-bis-badge {
+  border-color: #E0B262;
+  color: #FDE68A;
+  background: rgba(182, 138, 74, 0.22);
+}
+
+.loadout-equip-btn {
+  flex-shrink: 0;
+  min-width: 58px;
+  height: 30px;
+  font-weight: 800;
+}
+
+.loadout-swap-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.loadout-swap-title {
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.loadout-swap-select {
+  height: 28px;
+  font-size: 11px;
+  padding: 2px 6px;
+  flex-shrink: 0;
+}
+
+.loadout-swap-filters {
+  margin-bottom: 7px;
+}
+
+.loadout-swap-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding-bottom: 12px;
+}
+
+.loadout-swap-tile.is-mw {
+  border-color: rgba(245, 158, 11, 0.55);
+}
+
+.loadout-swap-tile.is-locked {
+  opacity: 0.65;
+}
+
+.loadout-swap-tile.selected {
+  opacity: 1;
+}
+
+.loadout-tile-tier {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--text-dim);
+  line-height: 1;
+}
+
+.loadout-tile-tier.mw {
+  color: #f59e0b;
+}
+
+.loadout-tile-bis {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #FDE68A;
+  background: rgba(182, 138, 74, 0.35);
+  border: 1px solid rgba(224, 178, 98, 0.55);
+  padding: 0 3px;
+  border-radius: 4px;
+  line-height: 1.25;
+}
+
+.loadout-swap-tile .merchant-tile-price.is-qual {
+  color: #6ee7b7;
+}
+
+body[data-mode="day"] .loadout-inspect-title {
+  color: #7A5018;
+}
+
+body[data-mode="day"] .loadout-swap-preview {
+  border-top-color: rgba(130, 96, 46, 0.22);
+}
+
+body[data-mode="day"] .loadout-swap-preview-ic {
+  background: rgba(255, 252, 245, 0.92);
+  border-color: rgba(154, 114, 52, 0.38);
+}
+
+body[data-mode="day"] .loadout-swap-tile .merchant-tile-price.is-qual {
+  color: #047857;
+}
+
 
 
 

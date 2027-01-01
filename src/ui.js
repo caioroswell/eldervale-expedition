@@ -3245,70 +3245,126 @@ window.Eldervale = window.Eldervale || {};
       { id: 'tool', label: 'Tools', icon: '🧰' },
     ];
     const swapFilterBar = (swapMode === 'bis' || (swapMode === 'bis_slot' && !isToolSel))
-      ? `<div class="stash-subfilter-strip">${[
+      ? `<div class="filter-strip is-scrollable loadout-swap-filters">${[
           { id: 'melee', label: 'Melee', icon: '⚔️' },
           { id: 'ranged', label: 'Ranged', icon: '🏹' },
           { id: 'magic', label: 'Magic', icon: '🪄' },
-        ].map((s) => `<button class="filter-pill ${bisStyle === s.id ? 'active' : ''}" data-action="set-bis-style" data-style="${s.id}">${s.icon} ${s.label}</button>`).join('')}</div>`
+        ].map((s) => `<button type="button" class="filter-pill ${bisStyle === s.id ? 'active' : ''}" data-action="set-bis-style" data-style="${s.id}">${s.icon} ${s.label}</button>`).join('')}</div>`
       : (!isBisAny && (swapMode === 'all' || matchingIds.length === 0)
-          ? renderTagFilterStrip(allGearIds, swapFilter, 'set-swap-filter', swapGroups)
+          ? renderTagFilterStrip(allGearIds, swapFilter, 'set-swap-filter', swapGroups, 'is-scrollable loadout-swap-filters')
           : '');
 
-    const swapRows = displayIds.length > 0
-      ? displayIds.map((id) => {
+    const selSwapId = (state.ui.selectedSwapId && displayIds.includes(state.ui.selectedSwapId))
+      ? state.ui.selectedSwapId
+      : (displayIds[0] || null);
+
+    let swapCompareHtml = '';
+    if (selSwapId && DH.Data.ITEMS[selSwapId]) {
+      const it = DH.Data.ITEMS[selSwapId];
+      const qty = state.bank[selSwapId] || 0;
+      const bisInfo = isBisAny ? bisMap.get(selSwapId) : null;
+      if (it.toolType) {
+        const ts = DH.State.getToolEffectiveStats(selSwapId);
+        const isArt = ts.kind === 'artisan';
+        const canUse = (isArt ? artLvl : gatherLvl) >= (it.req || 1);
+        const curToolId = state.toolbelt && state.toolbelt[it.toolType];
+        const curTs = curToolId && DH.Data.ITEMS[curToolId] ? DH.State.getToolEffectiveStats(curToolId) : null;
+        const deltaParts = [];
+        if (isArt) {
+          const dSpd = Math.round((ts.artisanSpeedBonus - (curTs ? curTs.artisanSpeedBonus : 0)) * 100);
+          deltaParts.push(`Craft ${dSpd >= 0 ? '+' : ''}${dSpd}%`);
+          if (ts.saveMatBonus > 0) {
+            const dSave = Math.round((ts.saveMatBonus - (curTs ? curTs.saveMatBonus : 0)) * 100);
+            deltaParts.push(`Save ${dSave >= 0 ? '+' : ''}${dSave}%`);
+          } else {
+            const dMw = Math.round((ts.masterworkBonus - (curTs ? curTs.masterworkBonus : 0)) * 100);
+            deltaParts.push(`MW ${dMw >= 0 ? '+' : ''}${dMw}%`);
+          }
+        } else {
+          const dSpd = Math.round((ts.speedBonus - (curTs ? curTs.speedBonus : 0)) * 100);
+          const dYld = Math.round((ts.yieldBonus - (curTs ? curTs.yieldBonus : 0)) * 100);
+          deltaParts.push(`Speed ${dSpd >= 0 ? '+' : ''}${dSpd}%`);
+          deltaParts.push(`Yield ${dYld >= 0 ? '+' : ''}${dYld}%`);
+        }
+        swapCompareHtml = `
+          <div class="loadout-swap-preview">
+            <div class="loadout-swap-preview-left">
+              <div class="loadout-swap-preview-ic">${itemIcon(selSwapId)}</div>
+              <div class="loadout-swap-preview-meta">
+                <div class="loadout-swap-preview-title">
+                  ${ts.isMasterwork ? '★ ' : ''}${esc(it.name)}${qty > 1 ? ` ×${qty}` : ''}
+                  <span class="badge">T${it.tier}</span>
+                  ${bisInfo ? '<span class="badge loadout-bis-badge">★ BiS</span>' : ''}
+                </div>
+                <div class="loadout-swap-preview-sub">vs Equipped: ${deltaParts.join(' • ')} • Req ${isArt ? 'Art' : 'Gath'} Lv.${it.req || 1}</div>
+              </div>
+            </div>
+            <button type="button" class="btn btn-xs btn-gold loadout-equip-btn" data-action="stash-equip-tool" data-id="${selSwapId}" ${!canUse ? 'disabled' : ''}>Equip</button>
+          </div>
+        `;
+      } else {
+        const es = DH.Combat.getItemEffectiveStats(selSwapId);
+        const canWear = combatLvl >= (it.req || 1);
+        const curEqId = eq && eq[it.slot];
+        const curEs = curEqId && DH.Data.ITEMS[curEqId] ? DH.Combat.getItemEffectiveStats(curEqId) : { power: 0, armour: 0, hpBonus: 0 };
+        const fmtD = (label, diff) => diff === 0 ? '' : `<span class="${diff > 0 ? 'text-pos' : 'text-neg'}">${label} ${diff > 0 ? '+' : ''}${diff}</span>`;
+        const diffs = it.slot === 'ammo'
+          ? [esc(it.guide || '')]
+          : [fmtD('Pwr', es.power - curEs.power), fmtD('Arm', es.armour - curEs.armour), fmtD('HP', es.hpBonus - curEs.hpBonus)].filter(Boolean);
+        const cmpLine = diffs.length > 0 ? diffs.join(' • ') : `Same stats (Pwr ${es.power} • Arm ${es.armour})`;
+        const qualBadge = (it.slot !== 'ammo' && es.artQual > 0) ? `<span class="badge badge-clear">+${Math.round(es.artQual * 100)}%</span>` : '';
+        swapCompareHtml = `
+          <div class="loadout-swap-preview">
+            <div class="loadout-swap-preview-left">
+              <div class="loadout-swap-preview-ic">${itemIcon(selSwapId)}</div>
+              <div class="loadout-swap-preview-meta">
+                <div class="loadout-swap-preview-title">
+                  ${es.isMasterwork ? '★ ' : ''}${esc(it.name)}${qty > 1 ? ` ×${qty}` : ''}
+                  <span class="badge">${it.slot.toUpperCase()}${it.tier ? ' T' + it.tier : ''}</span>
+                  ${qualBadge}
+                  ${bisInfo ? '<span class="badge loadout-bis-badge">★ BiS</span>' : ''}
+                </div>
+                <div class="loadout-swap-preview-sub">vs Equipped: ${cmpLine} • Req Cbt Lv.${it.req || 1}</div>
+              </div>
+            </div>
+            <button type="button" class="btn btn-xs btn-gold loadout-equip-btn" data-action="stash-equip" data-id="${selSwapId}" ${!canWear ? 'disabled' : ''}>Equip</button>
+          </div>
+        `;
+      }
+    }
+
+    const swapGridHtml = displayIds.length > 0
+      ? `<div class="loadout-swap-grid">${displayIds.map((id) => {
           const it = DH.Data.ITEMS[id];
-          const qty = state.bank[id];
+          const qty = state.bank[id] || 0;
+          const isSel = id === selSwapId;
+          const bisInfo = isBisAny ? bisMap.get(id) : null;
+          let canEquip = true;
+          let isMw = false;
+          let qualPct = 0;
           if (it.toolType) {
             const ts = DH.State.getToolEffectiveStats(id);
-            const isArt = ts.kind === 'artisan';
-            const canUse = (isArt ? artLvl : gatherLvl) >= (it.req || 1);
-            const isMatch = isToolSel && it.toolType === selToolKey;
-            const bonusLine = isArt
-              ? `⚡ +${Math.round(ts.artisanSpeedBonus * 100)}% Craft • ${ts.saveMatBonus > 0 ? `✨ +${Math.round(ts.saveMatBonus * 100)}% Save` : `⚔️ +${Math.round(ts.masterworkBonus * 100)}% MW`}`
-              : `⚡ +${Math.round(ts.speedBonus * 100)}% Speed • ⛏️ +${Math.round(ts.yieldBonus * 100)}% Yield`;
-            const bisInfo = isBisAny ? bisMap.get(id) : null;
-            const bisBadge = bisInfo
-              ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin:2px 0"><span class="badge" style="border-color:#E0B262;color:#FDE68A;background:rgba(182,138,74,0.22)">★ BiS</span>${bisInfo.isUpg ? '<span class="badge badge-clear">↑ Upgrade</span>' : ''}</div>`
-              : '';
-            return `
-              <div class="item-row" style="${isMatch || bisInfo ? 'border-color:var(--accent-glow)' : ''}">
-                <div class="item-left">
-                  <div class="item-ic">${itemIcon(id)}</div>
-                  <div style="min-width:0">
-                    <div class="item-title">${ts.isMasterwork ? '★ ' : ''}${it.name}${qty > 1 ? ' ×' + qty : ''} <span class="badge">TOOL T${it.tier}</span></div>
-                    ${bisBadge}
-                    <div class="item-meta">Req ${isArt ? 'Art' : 'Gath'} Lv.${it.req || 1} • Always-active Toolbelt</div>
-                    <div class="item-meta" style="color:var(--accent)">${bonusLine}</div>
-                  </div>
-                </div>
-                <button class="btn btn-xs btn-success" data-action="stash-equip-tool" data-id="${id}" ${!canUse ? 'disabled' : ''}>Equip</button>
-              </div>
-            `;
+            canEquip = (ts.kind === 'artisan' ? artLvl : gatherLvl) >= (it.req || 1);
+            isMw = !!ts.isMasterwork;
+          } else {
+            const es = DH.Combat.getItemEffectiveStats(id);
+            canEquip = combatLvl >= (it.req || 1);
+            isMw = !!es.isMasterwork;
+            qualPct = it.slot !== 'ammo' && es.artQual > 0 ? Math.round(es.artQual * 100) : 0;
           }
-          const es = DH.Combat.getItemEffectiveStats(id);
-          const canWear = combatLvl >= (it.req || 1);
-          const isMatch = !isToolSel && it.slot === selSlot;
-          const ringSub = it.ringEffect ? formatRingEffectText(it) : '';
-          const bonusSub = it.slot === 'ammo' ? '' : (ringSub || formatGearBonusText(id));
-          const bisInfo = isBisAny ? bisMap.get(id) : null;
-          const bisBadge = bisInfo
-            ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin:2px 0"><span class="badge" style="border-color:#E0B262;color:#FDE68A;background:rgba(182,138,74,0.22)">★ BiS</span>${bisInfo.isUpg ? '<span class="badge badge-clear">↑ Upgrade</span>' : ''}${(it.slot !== 'ammo' && es.artQual > 0) ? `<span class="badge badge-clear">+${Math.round(es.artQual * 100)}%</span>` : ''}</div>`
-            : '';
+          const tierLabel = it.tier ? `T${it.tier}` : '';
+          const bottomLabel = qualPct > 0
+            ? `+${qualPct}%`
+            : (qty > 1 ? `×${qty > 999 ? Math.floor(qty / 1000) + 'k' : qty}` : (it.toolType ? 'TOOL' : (it.slot ? it.slot.slice(0, 5).toUpperCase() : '')));
           return `
-            <div class="item-row" style="${isMatch || bisInfo ? 'border-color:var(--accent-glow)' : ''}">
-              <div class="item-left">
-                <div class="item-ic">${itemIcon(id)}</div>
-                <div style="min-width:0">
-                  <div class="item-title">${es.isMasterwork ? '★ ' : ''}${it.name}${qty > 1 ? ' ×' + qty : ''} <span class="badge">${it.slot.toUpperCase()}${it.tier ? ' T' + it.tier : ''}</span>${!bisInfo && (it.slot !== 'ammo' && es.artQual > 0) ? ` <span class="badge badge-clear">+${Math.round(es.artQual * 100)}%</span>` : ''}</div>
-                  ${bisBadge}
-                  <div class="item-meta">${it.slot === 'ammo' ? it.guide : `Req Cbt Lv.${it.req || 1} • Pwr ${es.power} • Arm ${es.armour}${it.handed ? ` • ${it.handed.toUpperCase()}` : ''}`}</div>
-                  ${bonusSub ? `<div class="item-meta" style="color:var(--accent)">${bonusSub}</div>` : ''}
-                </div>
-              </div>
-              <button class="btn btn-xs btn-primary" data-action="stash-equip" data-id="${id}" ${!canWear ? 'disabled' : ''}>Equip</button>
-            </div>
+            <button type="button" class="merchant-buy-tile loadout-swap-tile ${isSel ? 'selected' : ''} ${isMw ? 'is-mw' : ''} ${!canEquip ? 'is-locked' : ''}" data-action="select-swap-item" data-id="${id}" title="${esc(it.name)}${qty > 1 ? ' (×' + qty + ')' : ''}">
+              ${tierLabel ? `<span class="loadout-tile-tier ${isMw ? 'mw' : ''}">${isMw ? '★' : ''}${tierLabel}</span>` : ''}
+              ${bisInfo ? `<span class="loadout-tile-bis" title="${bisInfo.isUpg ? 'Best in Slot (Upgrade)' : 'Best in Slot'}">★</span>` : ''}
+              <span class="merchant-tile-ic">${itemIcon(id)}</span>
+              ${bottomLabel ? `<span class="merchant-tile-price ${qualPct > 0 ? 'is-qual' : ''}">${bottomLabel}</span>` : ''}
+            </button>
           `;
-        }).join('')
+        }).join('')}</div>`
       : `<div class="empty-state">${swapMode === 'bis_slot' ? (isToolSel ? `No wearable ${slotLabel} in Strongbox.` : `No wearable ${bisStyle} ${slotLabel} in Strongbox.`) : 'No matching gear or tools in Strongbox. Craft at the Artificer or loot in the Dungeon!'}</div>`;
 
     const maxPresets = DH.State.getMaxLoadoutPresets ? DH.State.getMaxLoadoutPresets() : 6;
@@ -3398,18 +3454,19 @@ window.Eldervale = window.Eldervale || {};
         </div>
 
         <div class="split-right">
-          <div class="card">
-            <div class="card-header" style="margin-bottom:6px">
-              <div class="card-title">🔍 Selected Slot: ${isToolSel ? ((DH.Data.TOOL_SLOTS.find((t) => t.key === selToolKey) || {}).name || selToolKey) : ((PD_META.find((m) => m.key === selSlot) || {}).label || selSlot)}</div>
-              <span class="card-sub">Tap slot or tool</span>
+          <div class="card loadout-swap-card">
+            <div class="inline-inspect-bar loadout-inspect-card">
+              <div class="loadout-inspect-head">
+                <span class="loadout-inspect-title">🔍 Selected Slot: ${isToolSel ? ((DH.Data.TOOL_SLOTS.find((t) => t.key === selToolKey) || {}).name || selToolKey) : ((PD_META.find((m) => m.key === selSlot) || {}).label || selSlot)}</span>
+                <span class="card-sub">Tap slot or tile</span>
+              </div>
+              ${renderSelectedSlotPanel(eq, false)}
+              ${swapCompareHtml}
             </div>
-            ${renderSelectedSlotPanel(eq, false)}
-          </div>
 
-          <div class="card">
-            <div class="card-header">
-              <div class="card-title">🔄 Swap from Strongbox (${displayIds.length})</div>
-              <select class="stash-sort-select" data-action="set-swap-mode" aria-label="Swap filter mode">
+            <div class="loadout-swap-header">
+              <div class="card-title loadout-swap-title">🔄 Swap from Strongbox (${displayIds.length})</div>
+              <select class="stash-sort-select loadout-swap-select" data-action="set-swap-mode" aria-label="Swap filter mode">
                 <option value="slot" ${swapMode === 'slot' ? 'selected' : ''}>Only ${slotLabel}</option>
                 <option value="bis_slot" ${swapMode === 'bis_slot' ? 'selected' : ''}>★ Best for ${slotLabel}</option>
                 <option value="bis" ${swapMode === 'bis' ? 'selected' : ''}>★ Best Full Set</option>
@@ -3417,7 +3474,7 @@ window.Eldervale = window.Eldervale || {};
               </select>
             </div>
             ${swapFilterBar}
-            <div class="list-stack">${swapRows}</div>
+            ${swapGridHtml}
           </div>
         </div>
       </div>
@@ -6680,6 +6737,10 @@ window.Eldervale = window.Eldervale || {};
         break;
       case 'set-swap-filter':
         state.ui.swapFilter = target.dataset.filter || 'all';
+        render();
+        break;
+      case 'select-swap-item':
+        state.ui.selectedSwapId = target.dataset.id;
         render();
         break;
       case 'set-buy-filter':
