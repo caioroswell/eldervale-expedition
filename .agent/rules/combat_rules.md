@@ -81,7 +81,12 @@
   - Mana (`effect: 'mana'`): `round(manaFlat * (1 + foodHealBonus * 0.5))`, `manaPotCooldownMs` (`3000ms`) CD.
   - Buff potions (`combat`, `skill_boost`, `artisan_boost`): duration × `(1 + potionDurationBonus)`.
   - Food/Meals (`category: 'food'`): **Stat buff only** (`+stat` all stats + `conExtra`, duration × `1 + potionDurationBonus`), `mealCooldownMs` (`3000ms`) CD, **zero HP heal**.
-- **Auto-Heal (`combat.js:703-726`):** Triggers when `hp / maxHp < autoEatThreshold` (default `0.35`, `0` = off); respects `run.healCdUntil` and `getAutoEatCooldownSec()` (`3.0s` down to `2.50s` at Healer T10); picks best `heal`/`rejuv` potion by `healFlat || healPct * 8`.
+- **Auto-Eat (`balance.js:185-191`, `state.js:1208-1269`, `combat.js:816-839`, `dungeon.js:662-676, 737-799`):** 3-step Guild Rank progression (manual clicks always heal **100%**):
+  - **Step 0 (Manual, Rank 1):** Disabled (manual only).
+  - **Step 1 (Auto-Eat I, Rank 2):** Max **20% HP**, **4.0s** CD, **75%** heal efficiency.
+  - **Step 2 (Auto-Eat II, Rank 4):** Max **40% HP**, **2.8s** CD, **85%** heal efficiency.
+  - **Step 3 (Auto-Eat III, Rank 6):** Max **60% HP**, **1.8s** CD, **100%** heal efficiency.
+  - Healer Relic (`medic`) `-0.05s/tier` applies on top of the active tier CD (floor `1.0s`); picks best `heal`/`rejuv` potion by `healFlat || healPct * 8`.
 - **Eldervale Relics (`balance.js:37-48`, `state.js:1085-1140`):** All 7 Relics are **permanently active at 100%** (internal IDs preserved): **Ravager** (`berserker`: `+2.5%` Melee dmg, `+3.5` start Rage), **Ranger** (`sniper`: `+2.5%` Ranged dmg, `+1.2%` Ranged crit, `+3%` Focus regen), **Runecaster** (`blazer`: `+2.5%` Magic dmg, `-1.5%` Mana cost), **Warden** (`tank`: `+1.5%` DR, `+15` Max HP), **Harvester** (`gatherer`: `+4%` Gathering XP & extra yield on all 4 skills), **Forgemaster** (`artisan`: `+3%` Save Mats & Masterwork), **Healer** (`medic`: `+4%` Healing/Rejuv pots, `-0.05s` Auto-Eat CD).
 - **Monolith Blessings (`balance.js:49-55`):** **Valor** (`+10%→22%` Dmg, `+12%→24%` Cbt XP, `+15%→35%` Ammo Saver / Rage Surge), **Flow** (`ward`: `+15%→35%` Max HP, `+30%→70%` Resource Flow [`1.0×` Mana, `0.5×` Focus, `-15%→35%` Rage decay], `-0.04×→-0.12×` Triangle Ward), **Fortune**, **Forge**.
 - **Summoning Familiars (`C6`, `150c` run coins, `balance.js:161-165`, `combat.js:123-128`):**

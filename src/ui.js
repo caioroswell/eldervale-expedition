@@ -184,9 +184,11 @@ window.Eldervale = window.Eldervale || {};
       if (lbl) lbl.textContent = `${val}%`;
       if (DH.Audio) DH.Audio.syncMusic();
     } else if (kind === 'autoeat') {
-      state.autoEatThreshold = Math.min(0.8, val / 100);
+      const aeCfg = DH.State.getAutoEatConfig();
+      const clamped = aeCfg.step > 0 ? Math.max(0, Math.min(aeCfg.maxThresholdPct, val)) : 0;
+      state.autoEatThreshold = clamped / 100;
       const lbl = document.getElementById('set-autoeat-val');
-      if (lbl) lbl.textContent = val > 0 ? `${val}% HP` : 'Off';
+      if (lbl) lbl.textContent = clamped > 0 ? `${clamped}% HP` : 'Off';
     }
     DH.State.save();
   }
@@ -596,7 +598,7 @@ window.Eldervale = window.Eldervale || {};
   function renderRunStatusBox(run) {
     const state = DH.State.get();
     const hpPct = Math.max(0, Math.min(100, (run.hp / Math.max(1, run.maxHp)) * 100));
-    const autoEatPct = Math.round((typeof state.autoEatThreshold === 'number' ? state.autoEatThreshold : 0.35) * 100);
+    const autoEatPct = Math.round(DH.State.getEffectiveAutoEatThreshold() * 100);
 
     return `
       <div class="card" style="padding:7px 8px">
@@ -625,7 +627,7 @@ window.Eldervale = window.Eldervale || {};
 
     const styleIcons = { melee: uiIcon('atk', '⚔️'), ranged: uiIcon('ranged_bow', '🏹'), magic: uiIcon('magic_wand', '🪄') };
     const swingVerbs = { melee: `${uiIcon('atk', '⚔️')} Swing`, ranged: `${uiIcon('ranged_bow', '🏹')} Shot`, magic: `${uiIcon('magic_wand', '🪄')} Cast` };
-    const autoEatPct = Math.round((typeof state.autoEatThreshold === 'number' ? state.autoEatThreshold : 0.35) * 100);
+    const autoEatPct = Math.round(DH.State.getEffectiveAutoEatThreshold() * 100);
 
     const statusChips = [
       `<span class="chip">${styleIcons[pStats.style] || '⚔️'} ${pStats.handed ? pStats.handed.toUpperCase() : 'UNARMED'}</span>`,
@@ -672,7 +674,7 @@ window.Eldervale = window.Eldervale || {};
   function renderRunVitalsAndCombatCard(run) {
     const state = DH.State.get();
     const hpPct = Math.max(0, Math.min(100, (run.hp / Math.max(1, run.maxHp)) * 100));
-    const autoEatPct = Math.round((typeof state.autoEatThreshold === 'number' ? state.autoEatThreshold : 0.35) * 100);
+    const autoEatPct = Math.round(DH.State.getEffectiveAutoEatThreshold() * 100);
     const heroName = (state.hero && state.hero.name) ? esc(state.hero.name) : 'Adventurer';
     const heroCrest = (state.hero && state.hero.crest) || '🛡️';
     const combatLvl = DH.State.getCombatLevel();
@@ -710,7 +712,7 @@ window.Eldervale = window.Eldervale || {};
     const swingPct = inDanger
       ? Math.max(0, Math.min(100, (1 - (run.attackTimer || 0) / Math.max(0.1, pStats.attackInterval)) * 100))
       : 0;
-    const autoEatPct = Math.round((typeof state.autoEatThreshold === 'number' ? state.autoEatThreshold : 0.35) * 100);
+    const autoEatPct = Math.round(DH.State.getEffectiveAutoEatThreshold() * 100);
     const hpPct = Math.max(0, Math.min(100, (run.hp / Math.max(1, run.maxHp)) * 100));
     const heroName = (state.hero && state.hero.name) ? esc(state.hero.name) : 'Adventurer';
     const heroCrest = (state.hero && state.hero.crest) || '🛡️';
@@ -5607,7 +5609,7 @@ window.Eldervale = window.Eldervale || {};
                 ${run.equipment.weapon ? `<div class="loadout-stat-row"><span>${uiIcon('grip', '✋')} Grip</span><strong>${twoH ? '2H' : '1H'}</strong></div>` : ''}
                 <button class="loadout-stat-row" style="cursor:pointer" data-action="open-settings" title="Change Auto-Heal HP threshold">
                   <span>${uiIcon('heal_vial', '🧪')} Auto-Heal</span>
-                  <strong>${Math.round((typeof state.autoEatThreshold === 'number' ? state.autoEatThreshold : 0.35) * 100) > 0 ? Math.round((typeof state.autoEatThreshold === 'number' ? state.autoEatThreshold : 0.35) * 100) + '% ›' : 'Off ›'}</strong>
+                  <strong>${(() => { const p = Math.round(DH.State.getEffectiveAutoEatThreshold() * 100); const c = DH.State.getAutoEatConfig(); return c.step <= 0 ? 'Locked ›' : (p > 0 ? p + '% ›' : 'Off ›'); })()}</strong>
                 </button>
               </div>
               <div class="loadout-pd-col">
@@ -5841,15 +5843,33 @@ window.Eldervale = window.Eldervale || {};
       </div>
 
       <div class="card">
+        ${(() => {
+          const aeCfg = DH.State.getAutoEatConfig();
+          const effPct = Math.round(DH.State.getEffectiveAutoEatThreshold() * 100);
+          if (aeCfg.step <= 0) {
+            return `
         <div class="card-header" style="margin-bottom:6px">
           <div class="card-title">🍖 Auto-Eat</div>
-          <span class="chip ${autoEatPct > 0 ? 'chip-accent' : ''}">${autoEatPct > 0 ? 'On' : 'Off'}</span>
+          <span class="chip">Locked · Rank ${aeCfg.nextUnlockRank || 2}</span>
+        </div>
+        <div class="card-sub">Unlocks at <strong>Guild Rank ${aeCfg.nextUnlockRank || 2}</strong> (Auto-Eat I · up to 20% HP · 4.0s CD · 75% heal). Complete Guild Contracts to rank up; manual healing stays 100%.</div>`;
+          }
+          const cdSec = (aeCfg.effectiveCooldownMs / 1000).toFixed(1);
+          const effHealPct = Math.round(aeCfg.healEff * 100);
+          const nextHint = aeCfg.nextUnlockRank
+            ? ` Next: ${aeCfg.nextName} at Guild Rank ${aeCfg.nextUnlockRank}.`
+            : ' Max tier unlocked!';
+          return `
+        <div class="card-header" style="margin-bottom:6px">
+          <div class="card-title">🍖 ${aeCfg.name}</div>
+          <span class="chip ${effPct > 0 ? 'chip-accent' : ''}">${effPct > 0 ? `${aeCfg.name} · ${aeCfg.maxThresholdPct}% · ${cdSec}s · ${effHealPct}%` : 'Off'}</span>
         </div>
         <div class="settings-slider-row">
-          <div class="bar-meta"><span>Eat best food / healing potion below</span><span id="set-autoeat-val">${autoEatPct > 0 ? autoEatPct + '% HP' : 'Off'}</span></div>
-          <input class="settings-slider" type="range" min="0" max="80" step="5" value="${autoEatPct}" data-range="autoeat" />
+          <div class="bar-meta"><span>Auto-heal below (max ${aeCfg.maxThresholdPct}%)</span><span id="set-autoeat-val">${effPct > 0 ? effPct + '% HP' : 'Off'}</span></div>
+          <input class="settings-slider" type="range" min="0" max="${aeCfg.maxThresholdPct}" step="5" value="${effPct}" data-range="autoeat" />
         </div>
-        <div class="card-sub">Set to 0 to turn Auto-Eat off. Only triggers in Dungeon combat.</div>
+        <div class="card-sub">Set to 0 to turn Auto-Eat off. Only triggers in Dungeon combat (manual heals stay 100%).${nextHint}</div>`;
+        })()}
       </div>
 
       <div class="card">

@@ -1205,7 +1205,65 @@ window.Eldervale = window.Eldervale || {};
     return { total, max: classes.length * maxPer };
   }
 
-  function getAutoEatCooldownSec() {
+  function getCurrentGuildRank() {
+    if (DH.Dungeon && typeof DH.Dungeon.getGuildRankInfo === 'function') {
+      return DH.Dungeon.getGuildRankInfo().cur.rank || 1;
+    }
+    const completed = (state && state.contracts && state.contracts.completedCount) || 0;
+    const ranks = (DH.Data && DH.Data.GUILD_RANKS) || [];
+    let rank = 1;
+    for (let i = 0; i < ranks.length; i++) {
+      if (completed >= ranks[i].req) rank = ranks[i].rank;
+    }
+    return rank;
+  }
+
+  function getAutoEatTier(guildRankOverride) {
+    const rank = typeof guildRankOverride === 'number' ? guildRankOverride : getCurrentGuildRank();
+    const tiers = (DH.Balance.combat && DH.Balance.combat.autoEatTiers) || DH.Balance.autoEatTiers || [];
+    let step = 0;
+    for (let i = 0; i < tiers.length; i++) {
+      if (rank >= tiers[i].guildRankReq) step = tiers[i].step;
+    }
+    return step;
+  }
+
+  function getAutoEatConfig(guildRankOverride) {
+    const tiers = (DH.Balance.combat && DH.Balance.combat.autoEatTiers) || DH.Balance.autoEatTiers || [
+      { step: 0, name: 'Manual', guildRankReq: 1, maxThresholdPct: 0, cooldownMs: 0, healEff: 1.0 },
+    ];
+    const step = getAutoEatTier(guildRankOverride);
+    const tier = tiers.find((t) => t.step === step) || tiers[0];
+    const nextTier = tiers.find((t) => t.step === step + 1) || null;
+    const cutSec = getRingEffect('medic').autoEatCdCutSec || 0;
+    const effectiveCooldownMs = tier.cooldownMs > 0
+      ? Math.max(1000, Math.round(tier.cooldownMs - cutSec * 1000))
+      : 0;
+    return {
+      step: tier.step,
+      name: tier.name,
+      guildRankReq: tier.guildRankReq,
+      maxThresholdPct: tier.maxThresholdPct,
+      cooldownMs: tier.cooldownMs,
+      effectiveCooldownMs,
+      healEff: tier.healEff,
+      nextUnlockRank: nextTier ? nextTier.guildRankReq : null,
+      nextName: nextTier ? nextTier.name : null,
+    };
+  }
+
+  function getEffectiveAutoEatThreshold(guildRankOverride) {
+    const cfg = getAutoEatConfig(guildRankOverride);
+    if (cfg.step <= 0 || cfg.maxThresholdPct <= 0) return 0;
+    const raw = (state && typeof state.autoEatThreshold === 'number') ? state.autoEatThreshold : 0;
+    return Math.max(0, Math.min(cfg.maxThresholdPct / 100, raw));
+  }
+
+  function getAutoEatCooldownSec(guildRankOverride) {
+    const cfg = getAutoEatConfig(guildRankOverride);
+    if (cfg.step > 0 && cfg.effectiveCooldownMs > 0) {
+      return Number((cfg.effectiveCooldownMs / 1000).toFixed(2));
+    }
     const base = (DH.Balance.combat && DH.Balance.combat.autoEatCooldownSec) || 3.0;
     const cut = getRingEffect('medic').autoEatCdCutSec || 0;
     return Math.max(1.0, Number((base - cut).toFixed(2)));
@@ -1369,7 +1427,17 @@ window.Eldervale = window.Eldervale || {};
           nextFreeRefreshAt: (parsed.contracts && parsed.contracts.nextFreeRefreshAt) || 0,
           completedCount: (parsed.contracts && parsed.contracts.completedCount) || 0,
         },
-        autoEatThreshold: typeof parsed.autoEatThreshold === 'number' ? parsed.autoEatThreshold : fresh.autoEatThreshold,
+        autoEatThreshold: (() => {
+          const raw = typeof parsed.autoEatThreshold === 'number' ? parsed.autoEatThreshold : fresh.autoEatThreshold;
+          const completed = (parsed.contracts && parsed.contracts.completedCount) || 0;
+          const ranks = (DH.Data && DH.Data.GUILD_RANKS) || [];
+          let rank = 1;
+          for (let i = 0; i < ranks.length; i++) {
+            if (completed >= ranks[i].req) rank = ranks[i].rank;
+          }
+          const cfg = getAutoEatConfig(rank);
+          return cfg.step <= 0 ? 0 : Math.max(0, Math.min(cfg.maxThresholdPct / 100, raw));
+        })(),
         settings: { ...fresh.settings, ...(parsed.settings || {}) },
         tutorialsDone: (parsed.tutorialsDone && typeof parsed.tutorialsDone === 'object')
           ? { floor1: !!parsed.tutorialsDone.floor1, camp: !!parsed.tutorialsDone.camp }
@@ -1889,6 +1957,9 @@ window.Eldervale = window.Eldervale || {};
     getRingBonus,
     getRingEffect,
     getTotalRelicTiers,
+    getAutoEatTier,
+    getAutoEatConfig,
+    getEffectiveAutoEatThreshold,
     getAutoEatCooldownSec,
     getRingUpgradeCost,
     save,

@@ -659,7 +659,7 @@ window.Eldervale = window.Eldervale || {};
   // ==========================================================================
   // FOOD, POTIONS (CON HEALING & DURATION BONUSES), EQUIPPING & BINDING
   // ==========================================================================
-  function eatBestFood() {
+  function eatBestFood(opts) {
     const run = DH.State.get().run;
     if (!run) return false;
     // Healing uses Potions only (Food grants timed stat buffs instead of HP!)
@@ -669,7 +669,7 @@ window.Eldervale = window.Eldervale || {};
       .sort((a, b) => (b.healFlat || (b.healPct || 0) * 8) - (a.healFlat || (a.healPct || 0) * 8));
 
     if (healPots.length > 0) {
-      return drinkPotion(healPots[0].id);
+      return drinkPotion(healPots[0].id, opts);
     }
     DH.UI.toast('No healing potions in bag! Brew at Camp Apothecary or buy from Merchant/Peddler.', 'danger');
     return false;
@@ -734,12 +734,14 @@ window.Eldervale = window.Eldervale || {};
     return false;
   }
 
-  function drinkPotion(itemId) {
+  function drinkPotion(itemId, opts) {
     const run = DH.State.get().run;
     if (!run) return false;
     const item = DH.Data.ITEMS[itemId];
     if (!item || item.category !== 'potion') return false;
     const now = Date.now();
+    const isAuto = !!(opts && opts.isAutoEat);
+    const autoHealEff = isAuto && typeof opts.healEff === 'number' ? opts.healEff : 1.0;
     const isHealPot = item.effect === 'heal' || item.effect === 'rejuv';
     const isManaPot = item.effect === 'mana';
     if (isHealPot && run.healCdUntil && now < run.healCdUntil) {
@@ -752,7 +754,9 @@ window.Eldervale = window.Eldervale || {};
     }
     if (!removeBagItem(run, itemId, 1)) return false;
     if (isHealPot) {
-      run.healCdTotal = Math.round(DH.State.getAutoEatCooldownSec() * 1000);
+      run.healCdTotal = (isAuto && opts.cooldownMs > 0)
+        ? opts.cooldownMs
+        : Math.round(DH.State.getAutoEatCooldownSec() * 1000);
       run.healCdUntil = now + run.healCdTotal;
     }
     if (isManaPot) {
@@ -766,7 +770,7 @@ window.Eldervale = window.Eldervale || {};
     const healMult = (1 + b.foodHealBonus) * medicMult;
 
     if (item.effect === 'heal') {
-      const heal = Math.round(item.healFlat * healMult);
+      const heal = Math.round(item.healFlat * healMult * autoHealEff);
       run.hp = Math.min(run.maxHp, run.hp + heal);
       DH.Combat.pushSplat(`+${heal} HP`, 'heal');
       DH.UI.toast(`🧪 ${item.name} restored ${heal} HP!`, 'success');
@@ -790,7 +794,7 @@ window.Eldervale = window.Eldervale || {};
       run.buffs.artisanBoostAmt = item.boostAmount;
       DH.UI.toast(`🟣 Artisan's Potion active for ${sec}s (+${item.boostAmount} Artisan)!`, 'success');
     } else if (item.effect === 'rejuv') {
-      const heal = Math.round(run.maxHp * (item.healPct / 100) * medicMult);
+      const heal = Math.round(run.maxHp * (item.healPct / 100) * medicMult * autoHealEff);
       const mana = Math.round(run.maxMana * ((item.manaPct || 50) / 100));
       run.hp = Math.min(run.maxHp, run.hp + heal);
       run.mana = Math.min(run.maxMana, run.mana + mana);

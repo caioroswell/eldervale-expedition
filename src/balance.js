@@ -178,9 +178,17 @@ window.Eldervale = window.Eldervale || {};
       setSynergyPerPiece: 0.04,   // +4% accuracy & damage per matching-style armour piece (Head/Body/Legs/Off-hand)
       twoHandedDmgMult: 1.14,     // +14% power multiplier for 2H weapons so 2H holds ~10–15% sustained DPS lead over 1H + Off-hand
       noAmmoFallbackMult: 0.50,   // Weak 50% basic shot / cantrip when out of Arrows or Runes
-      autoEatCooldownSec: 3.0,    // Shared cooldown (seconds) for Healing Potions & Auto-Heal triggers
+      autoEatCooldownSec: 3.0,    // Shared cooldown (seconds) for manual Healing Potions (Step 0 fallback)
       mealCooldownMs: 3000,       // Cooldown (ms) for Camp Kitchen meals / food buffs
       manaPotCooldownMs: 3000,    // Cooldown (ms) for Mana Potions
+
+      // 3-Step Guild Rank-Gated Auto-Eat Progression (v0.7.30)
+      autoEatTiers: [
+        { step: 0, name: 'Manual',       guildRankReq: 1, maxThresholdPct: 0,  cooldownMs: 0,    healEff: 1.00 },
+        { step: 1, name: 'Auto-Eat I',   guildRankReq: 2, maxThresholdPct: 20, cooldownMs: 4000, healEff: 0.75 },
+        { step: 2, name: 'Auto-Eat II',  guildRankReq: 4, maxThresholdPct: 40, cooldownMs: 2800, healEff: 0.85 },
+        { step: 3, name: 'Auto-Eat III', guildRankReq: 6, maxThresholdPct: 60, cooldownMs: 1800, healEff: 1.00 },
+      ],
 
       // 3-Style Combat Resources (Single Source of Truth)
       resources: {

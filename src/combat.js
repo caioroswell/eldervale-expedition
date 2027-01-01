@@ -812,15 +812,16 @@ window.Eldervale = window.Eldervale || {};
     return true;
   }
 
-  // Auto-Eat: eats the best food / healing potion when HP drops below the threshold set in Settings
+  // Auto-Eat: eats the best healing potion when HP drops below the clamped Guild Rank tier threshold
   function tryAutoEat(run) {
-    const state = DH.State.get();
-    const thr = typeof state.autoEatThreshold === 'number' ? state.autoEatThreshold : 0.35;
+    const cfg = DH.State.getAutoEatConfig();
+    if (cfg.step <= 0 || cfg.maxThresholdPct <= 0) return false;
+    const thr = DH.State.getEffectiveAutoEatThreshold();
     if (thr <= 0 || !run.maxHp || run.hp <= 0) return false;
     if (run.hp / run.maxHp >= thr) return false;
     const now = Date.now();
     if (run.healCdUntil && now < run.healCdUntil) return false;
-    const cd = DH.State.getAutoEatCooldownSec() * 1000;
+    const cd = cfg.effectiveCooldownMs;
     if (run.autoEatAt && now - run.autoEatAt < cd) return false;
     run.autoEatAt = now;
     const hasHeal = Object.keys(run.bag).some((id) => {
@@ -835,7 +836,7 @@ window.Eldervale = window.Eldervale || {};
       return false;
     }
     run.autoEatWarned = false;
-    return DH.Dungeon.eatBestFood();
+    return DH.Dungeon.eatBestFood({ isAutoEat: true, healEff: cfg.healEff, cooldownMs: cd });
   }
 
   function counterBossMechanic() {
