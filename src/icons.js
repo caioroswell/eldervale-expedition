@@ -581,6 +581,15 @@ window.Eldervale = window.Eldervale || {};
       ['knife', 'tools', 'knife'],
       ['pan', 'tools', 'pan'],
       ['alembic', 'tools', 'alembic'],
+      // Jewelry — Necklaces & Combat Rings (64)
+      ['neck', 'jewelry', 'neck'],
+      ['melee_neck', 'jewelry', 'melee_neck'],
+      ['ranged_neck', 'jewelry', 'ranged_neck'],
+      ['magic_neck', 'jewelry', 'magic_neck'],
+      ['melee_ring', 'jewelry', 'melee_ring'],
+      ['ranged_ring', 'jewelry', 'ranged_ring'],
+      ['magic_ring', 'jewelry', 'magic_ring'],
+      ['special_ring', 'jewelry', 'special_ring'],
     ];
     for (const [idPrefix, cat, filePrefix] of tiered) {
       for (let t = 1; t <= 8; t++) {
@@ -609,6 +618,10 @@ window.Eldervale = window.Eldervale || {};
     ]) {
       map[id] = `assets/icons/ui_icons/${id}.png`;
     }
+    // High-tier Boost Potion Aliases (3)
+    map.pot_gatherer_high = 'assets/icons/ui_icons/boost_gather_high.png';
+    map.pot_artisan_high = 'assets/icons/ui_icons/boost_artisan_high.png';
+    map.pot_combat_high = 'assets/icons/ui_icons/boost_combat_high.png';
     return map;
   })();
 
