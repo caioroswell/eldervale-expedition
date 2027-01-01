@@ -754,6 +754,40 @@ window.Eldervale = window.Eldervale || {};
     return `<img src="${src}" class="room-node-medallion-img${extraCls}" alt="${alt}" draggable="false" />`;
   }
 
+  const UI_ICON_FALLBACKS = {
+    atk: '⚔️',
+    str: '💪',
+    con: '❤️',
+    int: '🧠',
+    per: '👁️',
+    combat: '⚔️',
+    gathering: '⛏️',
+    artisan: '🔨',
+    expedition: '🧭',
+    armour: '🛡️',
+    blazer: '🔥',
+    set_bonus: '✨',
+    grip: '✋',
+    loadout_presets: '📋',
+    toolbelt: '🧰',
+    pickaxe: '⛏️',
+    hatchet: '🪓',
+    fishing_rod: '🎣',
+    herb_sickle: '🌿',
+    smithing_hammer: '🔨',
+  };
+
+  function renderUiIcon(id, fallback = '', opts = {}) {
+    const key = String(id || '').trim().toLowerCase();
+    const fb = fallback || UI_ICON_FALLBACKS[key] || '';
+    const src = PNG_ICONS[key];
+    if (!src) return fb;
+    const alt = String((opts && opts.alt) || key).replace(/"/g, '&quot;');
+    const extraCls = opts && opts.className ? ` ${opts.className}` : '';
+    const safeFb = String(fb).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/</g, '&lt;');
+    return `<img src="${src}" class="ev-ui-icon${extraCls}" alt="${alt}" draggable="false" onerror="this.replaceWith(document.createTextNode('${safeFb}'))" />`;
+  }
+
   function renderNavIcon(tabId) {
     return NAV_ICONS[tabId] || '';
   }
@@ -762,7 +796,9 @@ window.Eldervale = window.Eldervale || {};
     TIER_PALETTE,
     PNG_ICONS,
     NODE_ICON_IDS,
+    UI_ICON_FALLBACKS,
     html: renderIconHtml,
+    ui: renderUiIcon,
     nav: renderNavIcon,
     nodeId: resolveNodeIconId,
     node: renderNodeMedallion,

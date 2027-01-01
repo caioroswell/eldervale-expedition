@@ -21,14 +21,23 @@ window.Eldervale = window.Eldervale || {};
   const skillLevelUpUntil = {};
   const skillLevelUpTimers = {};
 
+  const uiIcon = (id, fb = '') => (DH.Icons && DH.Icons.ui) ? DH.Icons.ui(id, fb) : fb;
+  const TOOL_UI_ICON = {
+    pickaxe: 'pickaxe',
+    hatchet: 'hatchet',
+    rod: 'fishing_rod',
+    sickle: 'herb_sickle',
+    hammer: 'smithing_hammer',
+  };
+
   const GATHER_RING_RADIUS = 37.2;
   const GATHER_RING_CIRC = 2 * Math.PI * GATHER_RING_RADIUS;
   const GATHER_DISC_META = {
-    mining:       { label: 'Mining',       action: '⛏️ Mine Vein' },
-    woodcutting:  { label: 'Woodcutting',  action: '🪓 Chop Tree' },
-    fishing:      { label: 'Fishing',      action: '🎣 Fish Pool' },
-    foraging:     { label: 'Foraging',     action: '🌿 Forage Herb' },
-    herblore:     { label: 'Herblore',     action: '🌿 Gather Herb' },
+    mining:       { label: 'Mining',       action: `${uiIcon('pickaxe', '⛏️')} Mine Vein` },
+    woodcutting:  { label: 'Woodcutting',  action: `${uiIcon('hatchet', '🪓')} Chop Tree` },
+    fishing:      { label: 'Fishing',      action: `${uiIcon('fishing_rod', '🎣')} Fish Pool` },
+    foraging:     { label: 'Foraging',     action: `${uiIcon('herb_sickle', '🌿')} Forage Herb` },
+    herblore:     { label: 'Herblore',     action: `${uiIcon('herb_sickle', '🌿')} Gather Herb` },
     runecrafting: { label: 'Runecrafting', action: '✨ Channel Rune' },
     farming:      { label: 'Farming',      action: '🌾 Harvest Crop' },
   };
@@ -1024,7 +1033,7 @@ window.Eldervale = window.Eldervale || {};
       <div class="split-single">
         <div class="card card-themed camp-hub-card">
           <div class="card-header" style="margin-bottom:8px">
-            <div class="card-title">🔥 Campfire — Quick Access</div>
+            <div class="card-title">${uiIcon('blazer', '🔥')} Campfire — Quick Access</div>
             ${activeBlessing ? `<span class="chip chip-accent">${activeBlessing.icon} ${activeBlessing.name}</span>` : ''}
           </div>
           <div class="camp-clearing-stage">
@@ -1734,7 +1743,7 @@ window.Eldervale = window.Eldervale || {};
               </div>
               <div class="farm-steward-actions">
                 <button class="btn btn-xs btn-success farm-btn" style="flex:1" data-action="garden-harvest-all" ${readyCount <= 0 ? 'disabled' : ''}>${SVG.harvest} Harvest All${readyCount > 0 ? ` (${readyCount})` : ''}</button>
-                <button class="btn btn-xs farm-icon-btn" data-action="town-tab" data-tab="loadout" title="Open Toolbelt" aria-label="Open Toolbelt">🧰</button>
+                <button class="btn btn-xs farm-icon-btn" data-action="town-tab" data-tab="loadout" title="Open Toolbelt" aria-label="Open Toolbelt">${uiIcon('toolbelt', '🧰')}</button>
               </div>
             </div>
 
@@ -2999,8 +3008,9 @@ window.Eldervale = window.Eldervale || {};
       const id = belt[ts.key];
       const it = id ? DH.Data.ITEMS[id] : null;
       const isMw = !!(it && DH.Data.isMasterworkId(id));
-      return `<span>${ts.icon}${it ? `${isMw ? '★' : ''}T${it.tier}` : '—'}</span>`;
-    }).join('') + `<span style="opacity:0.75">• 3🔨</span>`;
+      const slotIcon = TOOL_UI_ICON[ts.key] ? uiIcon(TOOL_UI_ICON[ts.key], ts.icon) : ts.icon;
+      return `<span>${slotIcon}${it ? `${isMw ? '★' : ''}T${it.tier}` : '—'}</span>`;
+    }).join('') + `<span style="opacity:0.75">• 3${uiIcon('smithing_hammer', '🔨')}</span>`;
 
     const renderSlotBtn = (ts) => {
       const id = belt[ts.key];
@@ -3012,10 +3022,11 @@ window.Eldervale = window.Eldervale || {};
       const secTxt = isArt
         ? (stats.saveMatBonus > 0 ? `+${Math.round(stats.saveMatBonus * 100)}% save` : `+${Math.round(stats.masterworkBonus * 100)}% MW`)
         : `+${Math.round(stats.yieldBonus * 100)}% yld`;
+      const emptyIcon = TOOL_UI_ICON[ts.key] ? uiIcon(TOOL_UI_ICON[ts.key], ts.icon) : ts.icon;
       return `
         <button class="tool-slot ${it ? 'filled' : ''} ${stats.isMasterwork ? 'masterwork' : ''} ${isSelected ? 'selected' : ''}" data-action="select-slot" data-slot="tool:${ts.key}" title="${it ? esc(it.name) : 'Empty ' + ts.name}">
           ${it ? qualityBadgeHtml(id, 'tool-slot-qual') : ''}
-          <span class="tool-slot-ic">${it ? itemIcon(id) : ts.icon}</span>
+          <span class="tool-slot-ic">${it ? itemIcon(id) : emptyIcon}</span>
           <span class="tool-slot-name">${ts.name}</span>
           <span class="tool-slot-meta">${it ? `T${it.tier} • +${spdPct}%` : 'Empty'}</span>
           ${it ? `<span class="card-sub" style="font-size:8px">${secTxt}</span>` : ''}
@@ -3026,14 +3037,14 @@ window.Eldervale = window.Eldervale || {};
     return `
       <div class="card toolbelt-card">
         <button class="toolbelt-toggle" data-action="toggle-toolbelt" aria-expanded="${isOpen}">
-          <span class="card-title">🧰 Toolbelt</span>
+          <span class="card-title">${uiIcon('toolbelt', '🧰')} Toolbelt</span>
           <span class="toolbelt-mini">${miniSummary} <strong style="color:var(--accent);font-size:12px">${isOpen ? '▴' : '▾'}</strong></span>
         </button>
         ${isOpen ? `
           <div class="toolbelt-body">
-            <div class="card-sub" style="margin-bottom:4px">⛏️ Gathering Tools</div>
+            <div class="card-sub" style="margin-bottom:4px">${uiIcon('gathering', '⛏️')} Gathering Tools</div>
             <div class="toolbelt-grid" style="margin-bottom:6px">${gathSlots.map(renderSlotBtn).join('')}</div>
-            <div class="card-sub" style="margin-bottom:4px">🔨 Artisan Tools</div>
+            <div class="card-sub" style="margin-bottom:4px">${uiIcon('artisan', '🔨')} Artisan Tools</div>
             <div class="toolbelt-grid-3">${artSlots.map(renderSlotBtn).join('')}</div>
           </div>
         ` : ''}
@@ -3473,19 +3484,19 @@ window.Eldervale = window.Eldervale || {};
             </div>
             <div class="loadout-split-row">
               <div class="loadout-stats-col">
-                <div class="loadout-stat-row"><span>⚔️ Power</span><strong>${Math.round(totalPwr)}</strong></div>
-                <div class="loadout-stat-row"><span>🛡️ Armour</span><strong>${Math.round(totalArm)}</strong></div>
-                <div class="loadout-stat-row"><span>❤️ Max HP</span><strong>${Math.round(totalHp)}</strong></div>
+                <div class="loadout-stat-row"><span>${uiIcon('atk', '⚔️')} Power</span><strong>${Math.round(totalPwr)}</strong></div>
+                <div class="loadout-stat-row"><span>${uiIcon('armour', '🛡️')} Armour</span><strong>${Math.round(totalArm)}</strong></div>
+                <div class="loadout-stat-row"><span>${uiIcon('con', '❤️')} Max HP</span><strong>${Math.round(totalHp)}</strong></div>
                 <div class="loadout-stat-row"><span>✨ Max MP</span><strong>${b.maxMana}</strong></div>
                 <button class="loadout-stat-row is-relic" data-action="open-monolith-relic" title="Open Monolith to upgrade your Eldervale Relics">
                   <span>🔮 Relics</span>
                   <strong>T${relicTotals.total}/${relicTotals.max} ›</strong>
                 </button>
                 <div class="loadout-stat-row ${synergy.count > 0 ? 'is-accent' : ''}" title="+4% accuracy & damage per armour piece matching your weapon style">
-                  <span>🧩 Set ${synergy.count}/${synergy.max}</span>
+                  <span>${uiIcon('set_bonus', '🧩')} Set ${synergy.count}/${synergy.max}</span>
                   <strong>+${Math.round(synergy.pct * 100)}%</strong>
                 </div>
-                ${eq.weapon ? `<div class="loadout-stat-row" title="${twoH ? '2H: higher burst, no off-hand' : '1H: faster swing, pairs with off-hand'}"><span>✋ Grip</span><strong>${twoH ? '2H' : '1H'}</strong></div>` : ''}
+                ${eq.weapon ? `<div class="loadout-stat-row" title="${twoH ? '2H: higher burst, no off-hand' : '1H: faster swing, pairs with off-hand'}"><span>${uiIcon('grip', '✋')} Grip</span><strong>${twoH ? '2H' : '1H'}</strong></div>` : ''}
               </div>
               <div class="loadout-pd-col">
                 ${renderPaperdoll(eq, false)}
@@ -3493,7 +3504,7 @@ window.Eldervale = window.Eldervale || {};
             </div>
             <div class="card-sub" style="text-align:center;margin:4px 0 8px">${styleMeta.note}</div>
             <button type="button" class="preset-dropdown-head" data-action="toggle-presets-dropdown" aria-expanded="${presetsExpanded}">
-              <span class="preset-dropdown-title">📋 Loadout Presets</span>
+              <span class="preset-dropdown-title">${uiIcon('loadout_presets', '📋')} Loadout Presets</span>
               <span class="preset-dropdown-meta">
                 <span class="chip chip-accent">${activeLabel ? `${activeIcon} ${activeLabel}` : `${unlockedPresetCount}/${maxPresets} unlocked`}</span>
                 <span class="card-sub" style="font-size:13px">${presetsExpanded ? '▴' : '▾'}</span>
@@ -4075,7 +4086,7 @@ window.Eldervale = window.Eldervale || {};
         <div class="stat-row ${isExp ? 'expanded' : ''}" data-action="toggle-stat-row" data-stat="${sd.id}">
           <div class="stat-top">
             <div class="attr-left">
-              <span class="attr-ic">${sd.icon}</span>
+              <span class="attr-ic">${uiIcon(sd.id, sd.icon)}</span>
               <span class="attr-name">${sd.name}</span>
               <span class="attr-val">${totalVal}</span>
               <span class="attr-breakdown">(${baseVal} + ${gearVal})</span>
@@ -4182,7 +4193,7 @@ window.Eldervale = window.Eldervale || {};
                       stroke-dasharray="${RING_CIRC.toFixed(2)}"
                       stroke-dashoffset="${dashOffset.toFixed(2)}" />
             </svg>
-            <span class="skill-ring-icon">${sk.icon}</span>
+            <span class="skill-ring-icon">${uiIcon(sk.id === 'dungeoneering' ? 'expedition' : sk.id, sk.icon)}</span>
             <span class="skill-ring-lvl">${lvlLabel}</span>
           </div>
           <span class="skill-ring-name">${sk.name}</span>
@@ -5524,7 +5535,7 @@ window.Eldervale = window.Eldervale || {};
       const qty = run.bag[selBagId] || 0;
       const locked = DH.State.isItemLocked(selBagId);
       const actions = [];
-      if (it.toolType) actions.push(`<button class="btn btn-xs btn-success" data-action="run-equip-tool" data-id="${selBagId}">🧰 Toolbelt</button>`);
+      if (it.toolType) actions.push(`<button class="btn btn-xs btn-success" data-action="run-equip-tool" data-id="${selBagId}">${uiIcon('toolbelt', '🧰')} Toolbelt</button>`);
       if (it.slot) actions.push(`<button class="btn btn-xs btn-primary" data-action="equip-item" data-id="${selBagId}">${it.slot === 'ammo' ? '➶ Set Ammo' : '🛡️ Equip'}</button>`);
       if (it.category === 'food') actions.push(`<button class="btn btn-xs btn-success" data-action="eat-item" data-id="${selBagId}">🍖 Eat</button>`);
       if (it.category === 'potion') actions.push(`<button class="btn btn-xs btn-success" data-action="drink-item" data-id="${selBagId}">🧪 Drink</button>`);
@@ -5594,7 +5605,7 @@ window.Eldervale = window.Eldervale || {};
                   <span>🧩 Set ${synergy.count}/${synergy.max}</span>
                   <strong>+${Math.round(synergy.pct * 100)}%</strong>
                 </div>
-                ${run.equipment.weapon ? `<div class="loadout-stat-row"><span>✋ Grip</span><strong>${twoH ? '2H' : '1H'}</strong></div>` : ''}
+                ${run.equipment.weapon ? `<div class="loadout-stat-row"><span>${uiIcon('grip', '✋')} Grip</span><strong>${twoH ? '2H' : '1H'}</strong></div>` : ''}
                 <button class="loadout-stat-row" style="cursor:pointer" data-action="open-settings" title="Change Auto-Heal HP threshold">
                   <span>🧪 Auto-Heal</span>
                   <strong>${Math.round((typeof state.autoEatThreshold === 'number' ? state.autoEatThreshold : 0.35) * 100) > 0 ? Math.round((typeof state.autoEatThreshold === 'number' ? state.autoEatThreshold : 0.35) * 100) + '% ›' : 'Off ›'}</strong>
