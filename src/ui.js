@@ -5751,13 +5751,13 @@ window.Eldervale = window.Eldervale || {};
         ${renderBreakdownHtml(est)}
       </div>
       <div class="card">
-        <div class="card-header"><div class="card-title">${uiIcon('scroll_projection', '📜')} Floor Guide</div><span class="chip">Floor ${run.floor}</span></div>
-        <div class="list-stack">${guideRows}</div>
-      </div>
-      <div class="card">
         <div class="card-header"><div class="card-title">${uiIcon('blazer', '🔥')} Return to Campfire</div></div>
         <div class="card-sub" style="margin-bottom:8px">Returning early extracts your gathered materials, rare Dungeon reagents, and 60% of Rusty Coins as Gold straight into your Strongbox!</div>
         <button class="btn btn-danger btn-block" data-action="abandon-floor">${uiIcon('blazer', '🔥')} Return to Campfire & Strongbox Loot</button>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">${uiIcon('scroll_projection', '📜')} Floor Guide</div><span class="chip">Floor ${run.floor}</span></div>
+        <div class="list-stack">${guideRows}</div>
       </div>
     `;
   }
