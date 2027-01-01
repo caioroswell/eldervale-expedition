@@ -9150,6 +9150,152 @@ body[data-mode="day"] .plant-preview-ic {
   border-color: rgba(154, 114, 52, 0.38);
 }
 
+/* ==========================================================================
+   CRAFTING STATIONS — STICKY INSPECT CARD, QUALITY ODDS & 4-COL GRID
+   ========================================================================== */
+.inline-inspect-bar.craft-inspect-card {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  margin: 0 0 8px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #161E27 0%, #0D131A 100%);
+  border: 1px solid rgba(200, 155, 84, 0.44);
+  border-bottom-color: rgba(200, 155, 84, 0.62);
+  box-shadow: 0 -10px 0 0 var(--bg-panel), 0 8px 16px rgba(0, 0, 0, 0.62);
+}
+
+.craft-bonus-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.craft-quality-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(15, 23, 34, 0.78);
+  border: 1px solid rgba(200, 155, 84, 0.28);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.craft-q-nov { color: #9ca3af; }
+.craft-q-app { color: #60a5fa; }
+.craft-q-mw { color: #fbbf24; }
+.craft-q-lock { color: #94a3b8; opacity: 0.85; }
+.craft-q-sep { color: var(--text-dim); opacity: 0.55; }
+
+.craft-cmp-block {
+  margin-top: 6px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: rgba(13, 19, 26, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.craft-cmp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--text-dim);
+  margin-bottom: 2px;
+}
+
+.craft-cmp-head strong {
+  color: var(--text);
+}
+
+.craft-cmp-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-dim);
+}
+
+.craft-cmp-line strong {
+  color: var(--text);
+}
+
+.craft-cmp-sep {
+  opacity: 0.45;
+}
+
+.craft-mats-list {
+  margin-top: 6px;
+  margin-bottom: 0;
+  gap: 3px;
+}
+
+.craft-inspect-actions {
+  margin-top: 7px;
+  justify-content: flex-end;
+}
+
+.craft-action-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.craft-section-head {
+  margin-bottom: 5px;
+}
+
+.craft-section-head .card-title {
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+}
+
+.craft-filter-strip {
+  margin-bottom: 7px;
+}
+
+.craft-recipe-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.craft-recipe-grid .stash-tile.selected {
+  border-color: rgba(200, 155, 84, 0.9);
+  box-shadow: 0 0 0 1px rgba(200, 155, 84, 0.55);
+}
+
+body[data-mode="day"] .inline-inspect-bar.craft-inspect-card {
+  background: linear-gradient(180deg, #F6F0E4 0%, #EAE1CE 100%);
+  border-color: rgba(154, 114, 52, 0.48);
+  box-shadow: 0 -10px 0 0 var(--bg-panel), 0 6px 14px rgba(55, 40, 20, 0.16);
+}
+
+body[data-mode="day"] .craft-quality-strip {
+  background: rgba(255, 252, 245, 0.88);
+  border-color: rgba(154, 114, 52, 0.34);
+}
+
+body[data-mode="day"] .craft-q-nov { color: #57534e; }
+body[data-mode="day"] .craft-q-app { color: #1d4ed8; }
+body[data-mode="day"] .craft-q-mw { color: #b45309; }
+body[data-mode="day"] .craft-q-lock { color: #64748b; }
+
+body[data-mode="day"] .craft-cmp-block {
+  background: rgba(255, 252, 245, 0.72);
+  border-color: rgba(154, 114, 52, 0.22);
+}
+
 
 
 

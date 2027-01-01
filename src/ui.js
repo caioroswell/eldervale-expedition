@@ -2208,7 +2208,7 @@ window.Eldervale = window.Eldervale || {};
   function renderRecipeInspector(recipe, inline = false) {
     if (!recipe) {
       return inline
-        ? `<div class="inline-inspect-bar" style="margin-bottom:10px"><div class="empty-state">Tap any recipe below to inspect materials, bonuses & gear comparison.</div></div>`
+        ? `<div class="inline-inspect-bar craft-inspect-card"><div class="empty-state">Tap any recipe below to inspect materials, bonuses & gear comparison.</div></div>`
         : `<div class="card"><div class="empty-state">Tap any recipe on the right to inspect applicable bonuses & gear comparison.</div></div>`;
     }
     const state = DH.State.get();
@@ -2223,7 +2223,6 @@ window.Eldervale = window.Eldervale || {};
     const canCraft = unlocked && DH.Dungeon.hasRecipeInputs(recipe);
     const cb = DH.State.getCraftBonuses(recipe);
     const speedBonus = cb.speed;
-    const speedStat = cb.toolSpeed > 0 ? `${cb.speedStat} + Tool` : cb.speedStat;
     const finalTime = DH.State.getActionTime(recipe.baseTime, speedBonus);
     const inStash = (state.bank[recipe.outId] || 0) + (state.bank[DH.Data.toMasterworkId(recipe.outId)] || 0);
     const batchQty = recipe.outQty || 1;
@@ -2232,12 +2231,18 @@ window.Eldervale = window.Eldervale || {};
     b.masterworkChance = cb.masterwork;
     b.saveMatChance = cb.saveMat;
 
-    if (isTool) {
-      bonusChips.push(`<span class="recipe-bonus-chip">★ ${pctStr(b.masterworkChance)} MW</span>`);
-      bonusChips.push(`<span class="recipe-bonus-chip">✨ ${pctStr(b.saveMatChance)} Save</span>`);
-    } else if (isGear) {
-      bonusChips.push(`<span class="recipe-bonus-chip">★ ${pctStr(b.masterworkChance)} MW</span>`);
-      bonusChips.push(`<span class="recipe-bonus-chip">✨ ${pctStr(b.saveMatChance)} Save</span>`);
+    if (isTool || isGear) {
+      const odds = DH.State.getCraftQualityOdds(out.tier || 1, artLvl, cb.masterwork);
+      const novPct = Math.round(odds.novice * 100);
+      const appPct = Math.round(odds.apprentice * 100);
+      const mwPct = Math.round(odds.master * 100);
+      const mwPart = odds.masterLocked
+        ? `<span class="craft-q-lock">🔒 MW (Lv.${odds.rule.masterUnlockLv})</span>`
+        : `<span class="craft-q-mw">★ MW ${mwPct}%</span>`;
+      bonusChips.push(
+        `<span class="craft-quality-strip"><span class="craft-q-nov">NOV ${novPct}%</span><span class="craft-q-sep">•</span><span class="craft-q-app">APP ${appPct}%</span><span class="craft-q-sep">•</span>${mwPart}</span>`
+      );
+      bonusChips.push(`<span class="recipe-bonus-chip">✨ Save ${pctStr(b.saveMatChance)}</span>`);
     } else {
       if (recipe.category === 'arrows' || recipe.category === 'runes' || recipe.category === 'ammo') {
         bonusChips.push(`<span class="recipe-bonus-chip is-pos">📦 ${batchQty}×</span>`);
@@ -2258,7 +2263,7 @@ window.Eldervale = window.Eldervale || {};
       const d = nv - cv;
       if (d > 0) return `<span class="text-pos">+${d}${suf}</span>`;
       if (d < 0) return `<span class="text-neg">${d}${suf}</span>`;
-      return `<span class="card-sub">=</span>`;
+      return '';
     };
 
     if (isTool && out.toolType) {
@@ -2275,26 +2280,27 @@ window.Eldervale = window.Eldervale || {};
         ? `${curTs.isMasterwork ? '★ ' : ''}${curItem.name}`
         : `Empty ${slotDef ? slotDef.name : out.toolType}`;
 
-      let secCell = '';
+      const parts = [`<span>⚡ Spd <strong>+${newSpd}%</strong>${fmtDelta(newSpd, curSpd, '%') ? ' ' + fmtDelta(newSpd, curSpd, '%') : ''}</span>`];
       if (isArtTool) {
         const isSave = (out.saveMatBonus || 0) > 0;
         const nv = Math.round((isSave ? newTs.saveMatBonus : newTs.masterworkBonus) * 100);
         const cv = Math.round((isSave ? curTs.saveMatBonus : curTs.masterworkBonus) * 100);
-        secCell = `<div class="cmp-cell"><span>${isSave ? '✨ Save' : '★ MW'}</span><span><strong>+${nv}%</strong> ${fmtDelta(nv, cv, '%')}</span></div>`;
+        const dStr = fmtDelta(nv, cv, '%');
+        parts.push(`<span>${isSave ? '✨ Save' : '★ MW'} <strong>+${nv}%</strong>${dStr ? ' ' + dStr : ''}</span>`);
       } else {
         const newYld = Math.round(newTs.yieldBonus * 100);
         const curYld = Math.round(curTs.yieldBonus * 100);
-        secCell = `<div class="cmp-cell"><span>⛏️ Yield</span><span><strong>+${newYld}%</strong> ${fmtDelta(newYld, curYld, '%')}</span></div>`;
+        const dStr = fmtDelta(newYld, curYld, '%');
+        parts.push(`<span>⛏ Yld <strong>+${newYld}%</strong>${dStr ? ' ' + dStr : ''}</span>`);
       }
 
       compareHtml = `
-        <div class="cmp-head">
-          <span><strong>🧰 vs. ${eqLabel}</strong></span>
-          ${sameEquipped ? `<span class="badge badge-clear">Equipped</span>` : ''}
-        </div>
-        <div class="cmp-grid">
-          <div class="cmp-cell"><span>⚡ Speed</span><span><strong>+${newSpd}%</strong> ${fmtDelta(newSpd, curSpd, '%')}</span></div>
-          ${secCell}
+        <div class="craft-cmp-block">
+          <div class="craft-cmp-head">
+            <span>vs. <strong>${eqLabel}</strong></span>
+            ${sameEquipped ? `<span class="badge badge-clear">Equipped</span>` : ''}
+          </div>
+          <div class="craft-cmp-line">${parts.join('<span class="craft-cmp-sep">•</span>')}</div>
         </div>
       `;
     } else if (isGear && out.slot) {
@@ -2314,21 +2320,25 @@ window.Eldervale = window.Eldervale || {};
       const newHp = Math.round((out.hpBonus || 0) * mwMult * qualMult);
       const newGear = DH.State.getItemGearBonus(recipe.outId);
 
-      const cmpCells = [];
-      if (newPwr || curEs.power) cmpCells.push(`<div class="cmp-cell"><span>⚔️ Pwr</span><span><strong>${newPwr}</strong> ${fmtDelta(newPwr, curEs.power)}</span></div>`);
-      if (newArm || curEs.armour) cmpCells.push(`<div class="cmp-cell"><span>🛡️ Arm</span><span><strong>${newArm}</strong> ${fmtDelta(newArm, curEs.armour)}</span></div>`);
-      if (newHp || curEs.hpBonus) cmpCells.push(`<div class="cmp-cell"><span>❤️ HP</span><span><strong>+${newHp}</strong> ${fmtDelta(newHp, curEs.hpBonus)}</span></div>`);
+      const parts = [];
+      const pushStat = (lbl, nv, cv, prefix = '', suf = '') => {
+        const dStr = fmtDelta(nv, cv, suf);
+        parts.push(`<span>${lbl} <strong>${prefix}${nv}${suf}</strong>${dStr ? ' ' + dStr : ''}</span>`);
+      };
+      if (newPwr || curEs.power) pushStat('⚔ Pwr', newPwr, curEs.power);
+      if (newArm || curEs.armour) pushStat('🛡 Arm', newArm, curEs.armour);
+      if (newHp || curEs.hpBonus) pushStat('HP', newHp, curEs.hpBonus, '+');
 
       for (const [k, lbl] of [['atk', 'ATK'], ['str', 'STR'], ['con', 'CON'], ['int', 'INT'], ['per', 'PER']]) {
         const nv = newGear[k] || 0;
         const cv = curEs.gearStats[k] || 0;
-        if (nv || cv) cmpCells.push(`<div class="cmp-cell"><span>${lbl}</span><span><strong>+${nv}</strong> ${fmtDelta(nv, cv)}</span></div>`);
+        if (nv || cv) pushStat(lbl, nv, cv, '+');
       }
 
       const newGPct = Math.round((newGear.gatherMultBonus || 0) * 100);
       const curGPct = Math.round((curEs.gearStats.gatherMultBonus || 0) * 100);
-      if (newGPct || curGPct) cmpCells.push(`<div class="cmp-cell"><span>⛏️ Yld</span><span><strong>+${newGPct}%</strong> ${fmtDelta(newGPct, curGPct, '%')}</span></div>`);
-      if (out.ringEffect) cmpCells.push(`<div class="cmp-cell" style="grid-column:span 2"><span>💍 Perk</span><strong class="text-pos">${formatRingEffectText(out)}</strong></div>`);
+      if (newGPct || curGPct) pushStat('⛏ Yld', newGPct, curGPct, '+', '%');
+      if (out.ringEffect) parts.push(`<span>💍 <strong class="text-pos">${formatRingEffectText(out)}</strong></span>`);
 
       const sameEquipped = curId === recipe.outId;
       const eqLabel = curItem
@@ -2336,31 +2346,27 @@ window.Eldervale = window.Eldervale || {};
         : `Empty ${out.slot.toUpperCase()}`;
 
       compareHtml = `
-        <div class="cmp-head">
-          <span><strong>⚖️ vs. ${eqLabel}</strong>${out.handed ? ` <span class="card-sub">(${out.handed.toUpperCase()})</span>` : ''}</span>
-          ${sameEquipped ? `<span class="badge badge-clear">Equipped</span>` : ''}
+        <div class="craft-cmp-block">
+          <div class="craft-cmp-head">
+            <span>vs. <strong>${eqLabel}</strong>${out.handed ? ` <span class="card-sub">(${out.handed.toUpperCase()})</span>` : ''}</span>
+            ${sameEquipped ? `<span class="badge badge-clear">Equipped</span>` : ''}
+          </div>
+          <div class="craft-cmp-line">${parts.join('<span class="craft-cmp-sep">•</span>')}</div>
         </div>
-        <div class="cmp-grid">${cmpCells.join('')}</div>
       `;
     } else if (out.foodBuff) {
       const fb = out.foodBuff;
       const durSec = Math.round((fb.duration || 180) * (1 + (b.foodDurationBonus || 0)));
-      const cells = [
-        `<div class="cmp-cell"><span>⭐ All Stats</span><strong class="text-pos">+${fb.stat || 0}</strong></div>`,
-        `<div class="cmp-cell"><span>⏱️ Duration</span><strong>${durSec}s</strong></div>`,
+      const parts = [
+        `<span>⭐ All Stats <strong class="text-pos">+${fb.stat || 0}</strong></span>`,
+        `<span>⏱ <strong>${durSec}s</strong></span>`,
       ];
-      if (fb.conExtra) {
-        cells.push(`<div class="cmp-cell" style="grid-column:span 2"><span>❤️ Extra CON</span><strong class="text-pos">+${fb.conExtra} CON</strong></div>`);
-      }
+      if (fb.conExtra) parts.push(`<span>❤️ <strong class="text-pos">+${fb.conExtra} CON</strong></span>`);
       compareHtml = `
-        <div class="cmp-head">
-          <span><strong>🍲 Meal Buff Effects</strong></span>
-          <span class="card-sub">📦 In Strongbox: <strong>${inStash}</strong></span>
+        <div class="craft-cmp-block">
+          <div class="craft-cmp-line">${parts.join('<span class="craft-cmp-sep">•</span>')}</div>
         </div>
-        <div class="cmp-grid">${cells.join('')}</div>
       `;
-    } else {
-      compareHtml = `<div class="card-sub" style="margin-top:6px">📦 In Strongbox: <strong>${inStash}</strong></div>`;
     }
 
     const actionVerb = recipe.category === 'alchemy' ? 'Brew' : (recipe.category === 'cooking' ? 'Cook' : 'Craft');
@@ -2402,7 +2408,7 @@ window.Eldervale = window.Eldervale || {};
       ? Math.min(...recipe.inputs.map((inp) => Math.floor((state.bank[inp.id] || 0) / Math.max(1, inp.qty))))
       : 0;
     let primaryBtnHtml = `
-      <div style="display:flex;gap:5px;flex-shrink:0">
+      <div class="craft-action-row">
         <button class="btn btn-xs ${actionBtnCls}" data-action="start-craft" data-id="${recipe.id}" ${!canCraft ? 'disabled' : ''}>${actionVerb}</button>
         ${maxCrafts > 1 ? `<button class="btn btn-xs" data-action="start-craft-all" data-id="${recipe.id}" title="Auto-repeat (${maxCrafts}×) for training">🔁 All (${maxCrafts})</button>` : ''}
       </div>
@@ -2410,10 +2416,12 @@ window.Eldervale = window.Eldervale || {};
     if (unlocked && !canCraft && matInfo.allBuyable) {
       const totalTxt = formatMoneyText(matInfo.totalBuyCost);
       primaryBtnHtml = `
-        <button class="btn btn-xs ${matInfo.canAffordAll ? 'btn-gold' : 'btn-buy-short'}"
-                data-action="buy-and-craft" data-id="${recipe.id}"
-                title="Quick-Buy includes +${matInfo.markupPct}% convenience fee (visit Merchant for base price)"
-                ${!matInfo.canAffordAll ? 'disabled' : ''}>🪙 Buy & ${actionVerb} (${totalTxt})</button>
+        <div class="craft-action-row">
+          <button class="btn btn-xs ${matInfo.canAffordAll ? 'btn-gold' : 'btn-buy-short'}"
+                  data-action="buy-and-craft" data-id="${recipe.id}"
+                  title="Quick-Buy includes +${matInfo.markupPct}% convenience fee (visit Merchant for base price)"
+                  ${!matInfo.canAffordAll ? 'disabled' : ''}>🪙 Buy & ${actionVerb} (${totalTxt})</button>
+        </div>
       `;
     }
 
@@ -2422,7 +2430,7 @@ window.Eldervale = window.Eldervale || {};
       : (isGear && out.slot ? `${out.slot.toUpperCase()}${out.tier ? ' T' + out.tier : ''}` : (out.tier ? `T${out.tier}` : recipe.category.toUpperCase()));
     const reqPart = isGear ? ` • Cbt Lv.${out.req || 1}` : '';
 
-    const wrapOpen = inline ? `<div class="inline-inspect-bar" style="margin-bottom:10px">` : `<div class="card card-themed">`;
+    const wrapOpen = inline ? `<div class="inline-inspect-bar craft-inspect-card">` : `<div class="card card-themed">`;
     return `
       ${wrapOpen}
         <div class="stash-info-top">
@@ -2435,12 +2443,12 @@ window.Eldervale = window.Eldervale || {};
             <div class="item-meta"><span class="${reqBadgeCls}">Art Lv.${recipe.req}</span> • +${recipe.xp} XP • ⏱ ${finalTime.toFixed(1)}s${reqPart}</div>
           </div>
         </div>
-        <div class="recipe-bonus-strip">${bonusChips.join('')}</div>
+        <div class="recipe-bonus-strip craft-bonus-strip">${bonusChips.join('')}</div>
         ${compareHtml}
-        <div class="recipe-mats-list" style="margin-top:8px;margin-bottom:0">
+        <div class="recipe-mats-list craft-mats-list">
           ${matRowsHtml}
         </div>
-        <div class="stash-info-actions" style="margin-top:8px;justify-content:flex-end">${primaryBtnHtml}</div>
+        <div class="stash-info-actions craft-inspect-actions">${primaryBtnHtml}</div>
       </div>
     `;
   }
@@ -2458,7 +2466,6 @@ window.Eldervale = window.Eldervale || {};
   }
 
   function renderCraftGridPane(recipes, activeFilter, selectedRecipe, artLvl) {
-    const state = DH.State.get();
     const candidates = [
       { id: 'all', label: 'All', icon: '📦' },
       { id: 'craftable', label: 'Craftable', icon: '✅' },
@@ -2494,7 +2501,7 @@ window.Eldervale = window.Eldervale || {};
 
     const visible = filterCraftRecipes(recipes, effFilter, artLvl);
     const gridHtml = visible.length > 0
-      ? `<div class="stash-grid">${visible.map((r) => {
+      ? `<div class="stash-grid craft-recipe-grid">${visible.map((r) => {
           const out = DH.Data.ITEMS[r.outId];
           const unlocked = artLvl >= r.req;
           const canCraft = unlocked && DH.Dungeon.hasRecipeInputs(r);
@@ -2514,7 +2521,7 @@ window.Eldervale = window.Eldervale || {};
       : `<div class="empty-state">No recipes match this filter.</div>`;
 
     return {
-      filterBar: `<div class="filter-strip">${pills}</div>`,
+      filterBar: `<div class="filter-strip is-scrollable craft-filter-strip">${pills}</div>`,
       gridHtml,
       visible,
     };
@@ -2535,17 +2542,17 @@ window.Eldervale = window.Eldervale || {};
     const { filterBar, gridHtml } = renderCraftGridPane(recipes, activeFilter, selectedRecipe, artLvl);
 
     const catLabels = {
-      melee: '⚔️ Melee Plate, Weapons & Rings',
-      ranged: '🏹 Ranged Bows, Crossbows & Leather',
-      arrows: '➶ Tiered Arrows (Batch)',
-      tools: '🧰 Gathering & Artisan Toolbelt',
+      melee: '⚔️ MELEE',
+      ranged: '🏹 RANGED',
+      arrows: '➶ ARROWS',
+      tools: '🧰 TOOLS',
     };
 
     return `
       <div class="split-single">
         <div class="card card-themed">
           <div class="card-header" style="margin-bottom:6px">
-            <div class="card-title">🔨 Artificer (Artisan Lv.${artLvl}/99)</div>
+            <div class="card-title">🔨 Artificer (Lv.${artLvl})</div>
             <span class="chip">💪 STR Speed</span>
           </div>
           <div class="seg-row" style="margin-bottom:8px">
@@ -2555,9 +2562,8 @@ window.Eldervale = window.Eldervale || {};
             <button class="seg-btn ${cat === 'tools' ? 'active' : ''}" data-action="craft-cat" data-cat="tools"><span>🧰 Tools</span><span class="seg-sub">Toolbelt</span></button>
           </div>
           ${renderRecipeInspector(selectedRecipe, true)}
-          <div class="card-header" style="margin-bottom:4px">
-            <div class="card-title" style="font-size:12px">${catLabels[cat] || '📜 Recipes'} (${visible.length}/${recipes.length})</div>
-            <span class="card-sub">Tap tile to inspect</span>
+          <div class="card-header craft-section-head">
+            <div class="card-title">${catLabels[cat] || '📜 RECIPES'} (${visible.length}/${recipes.length})</div>
           </div>
           ${filterBar}
           ${gridHtml}
@@ -2581,16 +2587,16 @@ window.Eldervale = window.Eldervale || {};
     const { filterBar, gridHtml } = renderCraftGridPane(recipes, activeFilter, selectedRecipe, artLvl);
 
     const rightLabels = {
-      potions: `⚗️ Alchemy Brewing Cauldron (Art Lv.${artLvl})`,
-      magic: '🪄 Staves, Wands, Robes & Spellbooks',
-      runes: '✨ Combat & Teleport Runes (Batch)',
+      potions: '⚗️ POTIONS',
+      magic: '🪄 MAGIC',
+      runes: '✨ RUNES',
     };
 
     return `
       <div class="split-single">
         <div class="card card-themed">
           <div class="card-header" style="margin-bottom:6px">
-            <div class="card-title">🧪 Apothecary (Artisan Lv.${artLvl}/99)</div>
+            <div class="card-title">🧪 Apothecary (Lv.${artLvl})</div>
             <span class="chip">✨ INT Speed</span>
           </div>
           <div class="seg-row" style="margin-bottom:8px">
@@ -2599,9 +2605,8 @@ window.Eldervale = window.Eldervale || {};
             <button class="seg-btn ${aCat === 'runes' ? 'active' : ''}" data-action="apoth-cat" data-cat="runes"><span>✨ Runes</span><span class="seg-sub">15× Batch</span></button>
           </div>
           ${renderRecipeInspector(selectedRecipe, true)}
-          <div class="card-header" style="margin-bottom:4px">
-            <div class="card-title" style="font-size:12px">${rightLabels[aCat]} (${visible.length}/${recipes.length})</div>
-            <span class="card-sub">Tap tile to inspect</span>
+          <div class="card-header craft-section-head">
+            <div class="card-title">${rightLabels[aCat]} (${visible.length}/${recipes.length})</div>
           </div>
           ${filterBar}
           ${gridHtml}
@@ -2624,15 +2629,13 @@ window.Eldervale = window.Eldervale || {};
     return `
       <div class="split-single">
         <div class="card card-themed">
-          <div class="card-header" style="margin-bottom:4px">
-            <div class="card-title">🍳 Camp Kitchen (Artisan Lv.${artLvl}/99)</div>
+          <div class="card-header" style="margin-bottom:6px">
+            <div class="card-title">🍳 Camp Kitchen (Lv.${artLvl})</div>
             <span class="chip">✨ INT Speed</span>
           </div>
-          <div class="card-sub" style="margin-bottom:8px">Cook fish gathered in dungeons into instant healing rations. Boosted by <strong>INT</strong> speed, <strong>CON</strong> healing, and <strong>PER</strong> 2× output!</div>
           ${renderRecipeInspector(selectedRecipe, true)}
-          <div class="card-header" style="margin-bottom:4px">
-            <div class="card-title" style="font-size:12px">🍖 Recipes (${visible.length}/${recipes.length})</div>
-            <span class="card-sub">Tap tile to inspect</span>
+          <div class="card-header craft-section-head">
+            <div class="card-title">🍖 RECIPES (${visible.length}/${recipes.length})</div>
           </div>
           ${filterBar}
           ${gridHtml}
