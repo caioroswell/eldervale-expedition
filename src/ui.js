@@ -2276,7 +2276,10 @@ window.Eldervale = window.Eldervale || {};
     const cb = DH.State.getCraftBonuses(recipe);
     const speedBonus = cb.speed;
     const finalTime = DH.State.getActionTime(recipe.baseTime, speedBonus);
-    const inStash = (state.bank[recipe.outId] || 0) + (state.bank[DH.Data.toMasterworkId(recipe.outId)] || 0);
+    const inStash = (state.bank[recipe.outId] || 0)
+      + (state.bank[DH.Data.toQualityId(recipe.outId, 'worn')] || 0)
+      + (state.bank[DH.Data.toQualityId(recipe.outId, 'apprentice')] || 0)
+      + (state.bank[DH.Data.toMasterworkId(recipe.outId)] || 0);
     const batchQty = recipe.outQty || 1;
 
     const bonusChips = [];
@@ -2363,13 +2366,10 @@ window.Eldervale = window.Eldervale || {};
         ? DH.Combat.getItemEffectiveStats(curId)
         : { power: 0, armour: 0, hpBonus: 0, isMasterwork: false, gearStats: { atk: 0, str: 0, con: 0, int: 0, per: 0, gatherMultBonus: 0 } };
 
-      const mwMult = 1.0;
-      const effQual = Math.max((state.craftQuality && state.craftQuality[recipe.outId]) || 0, DH.State.getArtisanCraftQuality(recipe.req || 1));
-      const qualMult = 1 + effQual;
       const effStrBonus = Math.max((state.craftPowerBonus && state.craftPowerBonus[recipe.outId]) || 0, b.craftGearPowerBonus);
-      const newPwr = Math.round(((out.power || 0) + effStrBonus) * mwMult * qualMult);
-      const newArm = Math.round((out.armour || 0) * mwMult * qualMult);
-      const newHp = Math.round((out.hpBonus || 0) * mwMult * qualMult);
+      const newPwr = Math.round((out.power || 0) + effStrBonus);
+      const newArm = Math.round(out.armour || 0);
+      const newHp = Math.round(out.hpBonus || 0);
       const newGear = DH.State.getItemGearBonus(recipe.outId);
 
       const parts = [];
