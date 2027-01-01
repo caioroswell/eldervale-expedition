@@ -4646,10 +4646,17 @@ window.Eldervale = window.Eldervale || {};
     kalger: 'har_lakk',
   };
 
+  const ELITE_MONSTER_TOKEN_IDS = new Set([
+    'forgotten_ranger', 'frost_dragon', 'lesser_demon', 'ice_warrior', 'frost_spider',
+  ]);
+
   function renderMonsterAvatar(m) {
     const tid = m && m.templateId;
     if (m && m.isBoss && tid && BOSS_TOKEN_FILES[tid]) {
       return `<div class="melvor-avatar is-token"><img class="melvor-token-img" src="assets/icons/bosses/${BOSS_TOKEN_FILES[tid]}.png" alt="${esc(m.name || '')}" /></div>`;
+    }
+    if (m && m.isElite && tid && ELITE_MONSTER_TOKEN_IDS.has(tid)) {
+      return `<div class="melvor-avatar is-token"><img class="melvor-token-img" src="assets/monsters/elite/${tid}.png" alt="${esc(m.name || '')}" /></div>`;
     }
     if (tid && MONSTER_TOKEN_IDS.has(tid)) {
       return `<div class="melvor-avatar is-token"><img class="melvor-token-img" src="assets/monsters/${tid}.png" alt="${esc(m.name || '')}" /></div>`;
