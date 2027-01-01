@@ -173,6 +173,7 @@ window.Eldervale = window.Eldervale || {};
       triangleAdvMult: 1.16,
       triangleDisadvMult: 0.92,
       armourSoftCapDivisor: 360,
+      rejuvFocus: { ratio: 0.70, medicScale: 0.50, maxRestorePct: 0.75 },
       armourDrFactor: 0.58,
       maxDmgReduction: 0.72,
       manaPassiveRegenPerSec: 0.25,

@@ -808,7 +808,11 @@ window.Eldervale = window.Eldervale || {};
         run.mana = Math.min(run.maxMana, run.mana + mana);
         DH.UI.toast(`⚗️ Restored ${heal} HP & ${mana} Mana!`, 'success');
       } else if (res.style === 'ranged') {
-        const focus = Math.round(res.max * ((item.manaPct || item.healPct || 50) / 100) * medicMult);
+        const rf = (DH.Balance.combat && DH.Balance.combat.rejuvFocus) || { ratio: 0.70, medicScale: 0.50, maxRestorePct: 0.75 };
+        const basePct = ((item.manaPct || item.healPct || 50) / 100) * rf.ratio;
+        const focusMedicMult = 1 + (medicMult - 1) * rf.medicScale;
+        const cappedPct = Math.min(rf.maxRestorePct, basePct * focusMedicMult);
+        const focus = Math.round(res.max * cappedPct);
         run.focus = Math.min(res.max, (run.focus || 0) + focus);
         DH.UI.toast(`⚗️ Restored ${heal} HP & ${focus} Focus!`, 'success');
       } else {
