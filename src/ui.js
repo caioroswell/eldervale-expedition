@@ -4631,8 +4631,26 @@ window.Eldervale = window.Eldervale || {};
     'edimmu', 'kalgerion', 'warped_gulega', 'frost_dragon', 'primal_guard', 'kalger', 'blink',
   ]);
 
+  const BOSS_TOKEN_FILES = {
+    gluttonous_behemoth: 'gluttonous_behemoth',
+    tokash: 'icy_bones',
+    stomp: 'stomp',
+    luminescent_icefiend: 'luminescent_icefiend',
+    night_gazer: 'warped_gulega',
+    skeletal_horde: 'lexicus_runewright',
+    shadow_forger: 'shadow_forger',
+    cursebearer: 'gravecreeper',
+    necrolord: 'necrolord',
+    yklagor: 'yklagor',
+    blink: 'blink',
+    kalger: 'har_lakk',
+  };
+
   function renderMonsterAvatar(m) {
     const tid = m && m.templateId;
+    if (m && m.isBoss && tid && BOSS_TOKEN_FILES[tid]) {
+      return `<div class="melvor-avatar is-token"><img class="melvor-token-img" src="assets/icons/bosses/${BOSS_TOKEN_FILES[tid]}.png" alt="${esc(m.name || '')}" /></div>`;
+    }
     if (tid && MONSTER_TOKEN_IDS.has(tid)) {
       return `<div class="melvor-avatar is-token"><img class="melvor-token-img" src="assets/monsters/${tid}.png" alt="${esc(m.name || '')}" /></div>`;
     }
