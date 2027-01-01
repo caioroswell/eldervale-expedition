@@ -3,7 +3,7 @@
 // Online: fetches fresh updates & refreshes cache.
 // Offline: serves the full game straight from local cache (zero Wi-Fi needed).
 // ============================================================================
-const CACHE_NAME = 'eldervale-cache-v0.7.62';
+const CACHE_NAME = 'eldervale-cache-v0.7.63';
 
 const PRECACHE_ASSETS = [
   './',
@@ -11,6 +11,10 @@ const PRECACHE_ASSETS = [
   './styles.css',
   './manifest.json',
   './icon.svg',
+  './assets/icons/icon-192.png',
+  './assets/icons/icon-512.png',
+  './assets/icons/apple-touch-icon.png',
+  './assets/icons/favicon-32.png',
   './assets/camp-clearing-bg.jpg',
   './assets/camp-monolith.png',
   './assets/camp-artificer.png',
