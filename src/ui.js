@@ -4176,7 +4176,7 @@ window.Eldervale = window.Eldervale || {};
                 data-action="select-skill" data-skill="${sk.id}"
                 title="${esc(tooltipText)}">
           <div class="skill-ring-wrap">
-            <svg class="skill-ring-svg" viewBox="0 0 80 80" aria-hidden="true">
+            <svg class="skill-ring-svg node-progress-ring" viewBox="0 0 80 80" aria-hidden="true">
               ${m.isMastered ? `
                 <defs>
                   <linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -4186,9 +4186,8 @@ window.Eldervale = window.Eldervale || {};
                   </linearGradient>
                 </defs>
               ` : ''}
-              <circle class="skill-ring-track" cx="40" cy="40" r="${RING_R}" />
-              <circle class="skill-ring-fill" cx="40" cy="40" r="${RING_R}"
-                      transform="rotate(-90 40 40)"
+              <circle class="skill-ring-track ring-track" cx="40" cy="40" r="${RING_R}" />
+              <circle class="skill-ring-fill ring-fill" cx="40" cy="40" r="${RING_R}"
                       stroke="${m.isMastered ? `url(#${gradId})` : accent}"
                       stroke-dasharray="${RING_CIRC.toFixed(2)}"
                       stroke-dashoffset="${dashOffset.toFixed(2)}" />
@@ -4211,7 +4210,7 @@ window.Eldervale = window.Eldervale || {};
       skillDetailHtml = `
         <div class="skill-xp-detail">
           <div class="skill-xp-detail-top">
-            <span>${selSk.icon} ${selSk.name} Lv.${m.baseLvl}${capTxt}${boostTxt}</span>
+            <span>${uiIcon(selSk.id === 'dungeoneering' ? 'expedition' : selSk.id, selSk.icon)} ${selSk.name} Lv.${m.baseLvl}${capTxt}${boostTxt}</span>
             <span style="color:${m.isMastered ? '#f59e0b' : 'var(--accent)'}">${showMax ? '★ MAX' : `${m.progressPercent.toFixed(1)}%`}</span>
           </div>
           <div class="item-meta">
