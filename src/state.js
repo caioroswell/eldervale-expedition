@@ -1182,6 +1182,7 @@ window.Eldervale = window.Eldervale || {};
         masterworkPct: 0,
         healPct: 0,
         autoEatCdCutSec: 0,
+        autoEatEffPct: 0,
       };
     }
     return {
@@ -1201,6 +1202,7 @@ window.Eldervale = window.Eldervale || {};
       masterworkPct: Number(((cfg.masterworkPctPerTier || 0) * tier).toFixed(2)),
       healPct: Number(((cfg.healPctPerTier || 0) * tier).toFixed(2)),
       autoEatCdCutSec: Number(((cfg.autoEatCdCutSecPerTier || 0) * tier).toFixed(3)),
+      autoEatEffPct: Number(((cfg.autoEatEffPctPerTier || 0) * tier).toFixed(2)),
     };
   }
 
@@ -1244,10 +1246,15 @@ window.Eldervale = window.Eldervale || {};
     const step = getAutoEatTier(guildRankOverride);
     const tier = tiers.find((t) => t.step === step) || tiers[0];
     const nextTier = tiers.find((t) => t.step === step + 1) || null;
-    const cutSec = getRingEffect('medic').autoEatCdCutSec || 0;
+    const medicEff = getRingEffect('medic');
+    const cutSec = medicEff.autoEatCdCutSec || 0;
+    const effBonus = (medicEff.autoEatEffPct || 0) / 100;
     const effectiveCooldownMs = tier.cooldownMs > 0
       ? Math.max(1000, Math.round(tier.cooldownMs - cutSec * 1000))
       : 0;
+    const healEff = tier.step > 0
+      ? Math.min(1.0, Number((tier.healEff + effBonus).toFixed(4)))
+      : tier.healEff;
     return {
       step: tier.step,
       name: tier.name,
@@ -1255,7 +1262,7 @@ window.Eldervale = window.Eldervale || {};
       maxThresholdPct: tier.maxThresholdPct,
       cooldownMs: tier.cooldownMs,
       effectiveCooldownMs,
-      healEff: tier.healEff,
+      healEff,
       nextUnlockRank: nextTier ? nextTier.guildRankReq : null,
       nextName: nextTier ? nextTier.name : null,
     };

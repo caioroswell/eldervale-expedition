@@ -1620,7 +1620,7 @@ window.Eldervale = window.Eldervale || {};
   // --- Town Monolith Blessings (sourced from DH.Balance.blessings) ---
   const BB = DH.Balance.blessings;
   const ALTAR_BLESSINGS = [
-    { id: 'valor',   name: 'Blessing of Valor',     icon: '⚔️', cost: BB.valor.baseCost,   maxTier: BB.maxTier, ...BB.valor,   desc: '+10% → +22% Damage, +12% → +24% Combat XP & +15% → +35% Ammo Saver / Rage Surge.' },
+    { id: 'valor',   name: 'Blessing of Valor',     icon: '⚔️', cost: BB.valor.baseCost,   maxTier: BB.maxTier, ...BB.valor,   desc: '+10% → +22% Damage, +12% → +24% Combat XP, +20% → +44% Ammo Saver & +15% → +35% Rage Surge.' },
     { id: 'ward',    name: 'Blessing of Flow',      icon: '❤️', cost: BB.ward.baseCost,    maxTier: BB.maxTier, ...BB.ward,    desc: '+15% → +35% Max HP, +30% → +70% Resource Flow (Mana/Focus/Rage) & Triangle Ward (-0.04×→-0.12× incoming / +0.02×→+0.08× outgoing).' },
     { id: 'fortune', name: 'Blessing of Fortune',   icon: '💎', cost: BB.fortune.baseCost, maxTier: BB.maxTier, ...BB.fortune, desc: '+20% → +40% Rare Material drops & +15% → +35% Gathering XP.' },
     { id: 'craft',   name: 'Blessing of the Forge', icon: '🔨', cost: BB.craft.baseCost,   maxTier: BB.maxTier, ...BB.craft,   desc: '+12% → +28% Masterwork gear & 2× Consumables at Camp stations.' },
@@ -1743,7 +1743,7 @@ window.Eldervale = window.Eldervale || {};
     { id: 'tank',      name: 'Warden',      icon: '🛡️', desc: '+1.5% Damage Reduction & +15 Max HP per tier.', bonusPerTier: BR.classes.tank.drPctPerTier, maxTier: BR.maxTier },
     { id: 'gatherer',  name: 'Harvester',   icon: '⛏️', desc: '+4% Gathering XP & +4% extra yield (all 4 skills) per tier.', bonusPerTier: BR.classes.gatherer.xpPctPerTier, maxTier: BR.maxTier },
     { id: 'artisan',   name: 'Forgemaster', icon: '🔨', desc: '+3% Save Mats & +3% Masterwork chance per tier.', bonusPerTier: BR.classes.artisan.saveMatPctPerTier, maxTier: BR.maxTier },
-    { id: 'medic',     name: 'Healer',      icon: '❤️', desc: '+4% Healing/Rejuv pot power & -0.05s Auto-Eat CD per tier.', bonusPerTier: BR.classes.medic.healPctPerTier, maxTier: BR.maxTier },
+    { id: 'medic',     name: 'Healer',      icon: '❤️', desc: '+4% Healing/Rejuv pot power, -0.05s Auto-Eat CD & +0.5% Auto-Eat eff per tier.', bonusPerTier: BR.classes.medic.healPctPerTier, maxTier: BR.maxTier },
   ];
 
   // --- Quartermaster Orin Rewards (Token costs scaled to match 20% floor XP curve!) ---
