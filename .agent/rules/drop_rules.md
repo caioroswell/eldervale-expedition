@@ -32,6 +32,9 @@
   - Base style table (`monsterTables`) → multiplied by `bodyTypeModifiers[bodyType].weights` + `extraEntries` + `monsterOverrides[templateId]` → filtered by `isBeastBlockedItem` (for `bodyType === 'beast'` only) → normalized to exact integer sum `100`.
   - Regular Mob trigger: `Math.min(0.95, 0.48 + rareDropBonus * 0.20)`.
   - Boss trigger: **Guaranteed `100%`**.
+- **Roll 3 — Independent Trash / Vendor Loot (`balance.js:drops.trash`, `combat.js:handleEnemyDeath`):**
+  - Never displaces `monsterTables[style]`; strictly floor-clamped to `getTierForFloor(effectiveFloor)` (`T1–T8`), mapped by `enemy.bodyType` → `trash_t{T}_{hum|bst|und|con}` (`category: 'trash'`, no `slot`, never `__worn`, `craftTag`: `scrap_metal` / `hide_trim` / `rune_dust` / `mech_part`).
+  - Rates & Qty: Normal `40%` (`1×`), Elite `70%` (`1–2×`), Boss `100%` (`2–4×`).
 - **Bracket Helpers:** `ringTier = T >= 7 ? 3 : (T >= 4 ? 2 : 1)` (matches Utility Ring reqs Lv.1/36/80); Melee `potId`: `T1 heal_pot_1 | T2 heal_pot_2 | T3 heal_pot_t3 | T4 heal_pot_3 | T5 heal_pot_t5 | T6 heal_pot_4 | T7 heal_pot_t7 | T8 heal_pot_t8`.
 - **Coin Drop (`generator.js:buildMonster`, `combat.js:handleEnemyDeath`):** `enemy.coins = Math.max(1, Math.round(rawCoins * bodyType.coinMult))` (applied **once** in `buildMonster`), then `Math.max(1, Math.round(enemy.coins * (1 + ring.goldFindBonus)))` on kill.
 - **`bodyType` Modifiers (`data.js:THEMES`, `balance.js:bodyTypeModifiers`, default `'humanoid'`):**

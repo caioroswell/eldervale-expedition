@@ -1542,6 +1542,51 @@ window.Eldervale = window.Eldervale || {};
   ];
   for (const m of RARE_MATERIALS) regItem(m);
 
+  // T1–T8 Vendor / Salvage Trash Loot (independent bonus drops; no slot, never quality-tiered)
+  const TRASH_LOOT = [
+    // T1 — Glacial Depths (F1–F5)
+    { id: 'trash_t1_hum', name: 'Rusted Buckle',      icon: '🔩', category: 'trash', stackable: true, tier: 1, bodyType: 'humanoid',        zone: 'Glacial Depths',     price: 12,   craftTag: 'scrap_metal', guide: 'Salvaged from Glacial Depths humanoids. Sell to Merchant or save for future dismantling.' },
+    { id: 'trash_t1_bst', name: 'Frostbitten Pelt',   icon: '🧶', category: 'trash', stackable: true, tier: 1, bodyType: 'beast',           zone: 'Glacial Depths',     price: 13,   craftTag: 'hide_trim',   guide: 'Salvaged from Glacial Depths beasts. Sell to Merchant or save for future dismantling.' },
+    { id: 'trash_t1_und', name: 'Rime-Crusted Bone',  icon: '🦴', category: 'trash', stackable: true, tier: 1, bodyType: 'undead_eldritch', zone: 'Glacial Depths',     price: 14,   craftTag: 'rune_dust',   guide: 'Salvaged from Glacial Depths spirits. Sell to Merchant or save for future dismantling.' },
+    { id: 'trash_t1_con', name: 'Cracked Ice Gear',   icon: '⚙️', category: 'trash', stackable: true, tier: 1, bodyType: 'construct',       zone: 'Glacial Depths',     price: 15,   craftTag: 'mech_part',   guide: 'Salvaged from Glacial Depths constructs. Sell to Merchant or save for future dismantling.' },
+    // T2 — Glacial Depths (F6–F11)
+    { id: 'trash_t2_hum', name: 'Bent Iron Clasp',    icon: '🔩', category: 'trash', stackable: true, tier: 2, bodyType: 'humanoid',        zone: 'Glacial Depths',     price: 28,   craftTag: 'scrap_metal', guide: 'Salvaged from deep Glacial Depths humanoids. Sell to Merchant or save for future dismantling.' },
+    { id: 'trash_t2_bst', name: 'Torn Weaver Silk',   icon: '🧶', category: 'trash', stackable: true, tier: 2, bodyType: 'beast',           zone: 'Glacial Depths',     price: 30,   craftTag: 'hide_trim',   guide: 'Salvaged from deep Glacial Depths beasts. Sell to Merchant or save for future dismantling.' },
+    { id: 'trash_t2_und', name: 'Dim Wisp Ash',       icon: '🦴', category: 'trash', stackable: true, tier: 2, bodyType: 'undead_eldritch', zone: 'Glacial Depths',     price: 32,   craftTag: 'rune_dust',   guide: 'Salvaged from deep Glacial Depths spirits. Sell to Merchant or save for future dismantling.' },
+    { id: 'trash_t2_con', name: 'Seized Frost Coil',  icon: '⚙️', category: 'trash', stackable: true, tier: 2, bodyType: 'construct',       zone: 'Glacial Depths',     price: 35,   craftTag: 'mech_part',   guide: 'Salvaged from deep Glacial Depths constructs. Sell to Merchant or save for future dismantling.' },
+    // T3 — Sunken Ruins (F12–F17)
+    { id: 'trash_t3_hum', name: 'Corroded Rivet',     icon: '🔩', category: 'trash', stackable: true, tier: 3, bodyType: 'humanoid',        zone: 'Sunken Ruins',       price: 54,   craftTag: 'scrap_metal', guide: 'Salvaged from Sunken Ruins humanoids. Sell to Merchant or save for future dismantling.' },
+    { id: 'trash_t3_bst', name: 'Waterlogged Hide',   icon: '🧶', category: 'trash', stackable: true, tier: 3, bodyType: 'beast',           zone: 'Sunken Ruins',       price: 58,   craftTag: 'hide_trim',   guide: 'Salvaged from Sunken Ruins beasts. Sell to Merchant or save for future dismantling.' },
+    { id: 'trash_t3_und', name: 'Silt-Caked Talisman',icon: '🦴', category: 'trash', stackable: true, tier: 3, bodyType: 'undead_eldritch', zone: 'Sunken Ruins',       price: 62,   craftTag: 'rune_dust',   guide: 'Salvaged from Sunken Ruins undead. Sell to Merchant or save for future dismantling.' },
+    { id: 'trash_t3_con', name: 'Barnacled Piston',   icon: '⚙️', category: 'trash', stackable: true, tier: 3, bodyType: 'construct',       zone: 'Sunken Ruins',       price: 66,   craftTag: 'mech_part',   guide: 'Salvaged from Sunken Ruins constructs. Sell to Merchant or save for future dismantling.' },
+    // T4 — Gilded Halls (F18–F29)
+    { id: 'trash_t4_hum', name: 'Tarnished Filigree', icon: '🔩', category: 'trash', stackable: true, tier: 4, bodyType: 'humanoid',        zone: 'Gilded Halls',       price: 96,   craftTag: 'scrap_metal', guide: 'Salvaged from Gilded Halls humanoids. Sell to Merchant or save for future dismantling.' },
+    { id: 'trash_t4_bst', name: 'Singed Hound Fur',   icon: '🧶', category: 'trash', stackable: true, tier: 4, bodyType: 'beast',           zone: 'Gilded Halls',       price: 102,  craftTag: 'hide_trim',   guide: 'Salvaged from Gilded Halls beasts. Sell to Merchant or save for future dismantling.' },
+    { id: 'trash_t4_und', name: 'Cinder-Etched Seal', icon: '🦴', category: 'trash', stackable: true, tier: 4, bodyType: 'undead_eldritch', zone: 'Gilded Halls',       price: 110,  craftTag: 'rune_dust',   guide: 'Salvaged from Gilded Halls spirits. Sell to Merchant or save for future dismantling.' },
+    { id: 'trash_t4_con', name: 'Gilded Hinge Pin',   icon: '⚙️', category: 'trash', stackable: true, tier: 4, bodyType: 'construct',       zone: 'Gilded Halls',       price: 118,  craftTag: 'mech_part',   guide: 'Salvaged from Gilded Halls constructs. Sell to Merchant or save for future dismantling.' },
+    // T5 — Blighted Catacombs (F30–F35)
+    { id: 'trash_t5_hum', name: 'Pitted Mail Link',   icon: '🔩', category: 'trash', stackable: true, tier: 5, bodyType: 'humanoid',        zone: 'Blighted Catacombs', price: 168,  craftTag: 'scrap_metal', guide: 'Salvaged from Blighted Catacombs humanoids. Sell to Merchant or save for future dismantling.' },
+    { id: 'trash_t5_bst', name: 'Blighted Carapace',  icon: '🧶', category: 'trash', stackable: true, tier: 5, bodyType: 'beast',           zone: 'Blighted Catacombs', price: 180,  craftTag: 'hide_trim',   guide: 'Salvaged from Blighted Catacombs beasts. Sell to Merchant or save for future dismantling.' },
+    { id: 'trash_t5_und', name: 'Mildewed Rune Slip', icon: '🦴', category: 'trash', stackable: true, tier: 5, bodyType: 'undead_eldritch', zone: 'Blighted Catacombs', price: 192,  craftTag: 'rune_dust',   guide: 'Salvaged from Blighted Catacombs undead. Sell to Merchant or save for future dismantling.' },
+    { id: 'trash_t5_con', name: 'Rotted Automaton Cog',icon: '⚙️', category: 'trash', stackable: true, tier: 5, bodyType: 'construct',      zone: 'Blighted Catacombs', price: 205,  craftTag: 'mech_part',   guide: 'Salvaged from Blighted Catacombs constructs. Sell to Merchant or save for future dismantling.' },
+    // T6 — Eldritch Sanctum (F36–F47)
+    { id: 'trash_t6_hum', name: 'Scorched Pauldron',  icon: '🔩', category: 'trash', stackable: true, tier: 6, bodyType: 'humanoid',        zone: 'Eldritch Sanctum',   price: 285,  craftTag: 'scrap_metal', guide: 'Salvaged from Eldritch Sanctum humanoids. Sell to Merchant or save for future dismantling.' },
+    { id: 'trash_t6_bst', name: 'Mutated Sinew',      icon: '🧶', category: 'trash', stackable: true, tier: 6, bodyType: 'beast',           zone: 'Eldritch Sanctum',   price: 305,  craftTag: 'hide_trim',   guide: 'Salvaged from Eldritch Sanctum beasts. Sell to Merchant or save for future dismantling.' },
+    { id: 'trash_t6_und', name: 'Fractured Sigil',    icon: '🦴', category: 'trash', stackable: true, tier: 6, bodyType: 'undead_eldritch', zone: 'Eldritch Sanctum',   price: 325,  craftTag: 'rune_dust',   guide: 'Salvaged from Eldritch Sanctum entities. Sell to Merchant or save for future dismantling.' },
+    { id: 'trash_t6_con', name: 'Warped Conduit',     icon: '⚙️', category: 'trash', stackable: true, tier: 6, bodyType: 'construct',       zone: 'Eldritch Sanctum',   price: 345,  craftTag: 'mech_part',   guide: 'Salvaged from Eldritch Sanctum constructs. Sell to Merchant or save for future dismantling.' },
+    // T7 — Rift Abyss (F48–F53)
+    { id: 'trash_t7_hum', name: 'Bent Warden Plate',  icon: '🔩', category: 'trash', stackable: true, tier: 7, bodyType: 'humanoid',        zone: 'Rift Abyss',         price: 500,  craftTag: 'scrap_metal', guide: 'Salvaged from Rift Abyss humanoids. Sell to Merchant or save for future dismantling.' },
+    { id: 'trash_t7_bst', name: 'Phase-Torn Scale',   icon: '🧶', category: 'trash', stackable: true, tier: 7, bodyType: 'beast',           zone: 'Rift Abyss',         price: 535,  craftTag: 'hide_trim',   guide: 'Salvaged from Rift Abyss beasts. Sell to Merchant or save for future dismantling.' },
+    { id: 'trash_t7_und', name: 'Faded Void Ash',     icon: '🦴', category: 'trash', stackable: true, tier: 7, bodyType: 'undead_eldritch', zone: 'Rift Abyss',         price: 575,  craftTag: 'rune_dust',   guide: 'Salvaged from Rift Abyss wraiths. Sell to Merchant or save for future dismantling.' },
+    { id: 'trash_t7_con', name: 'Shattered Gyro',     icon: '⚙️', category: 'trash', stackable: true, tier: 7, bodyType: 'construct',       zone: 'Rift Abyss',         price: 610,  craftTag: 'mech_part',   guide: 'Salvaged from Rift Abyss constructs. Sell to Merchant or save for future dismantling.' },
+    // T8 — Rift Abyss (F54–F60)
+    { id: 'trash_t8_hum', name: 'Grimsteel Shrapnel', icon: '🔩', category: 'trash', stackable: true, tier: 8, bodyType: 'humanoid',        zone: 'Rift Abyss',         price: 860,  craftTag: 'scrap_metal', guide: 'Salvaged from deep Rift Abyss humanoids. Sell to Merchant or save for future dismantling.' },
+    { id: 'trash_t8_bst', name: 'Abyssal Drake Scale',icon: '🧶', category: 'trash', stackable: true, tier: 8, bodyType: 'beast',           zone: 'Rift Abyss',         price: 920,  craftTag: 'hide_trim',   guide: 'Salvaged from deep Rift Abyss beasts. Sell to Merchant or save for future dismantling.' },
+    { id: 'trash_t8_und', name: 'Null-Rune Residue',  icon: '🦴', category: 'trash', stackable: true, tier: 8, bodyType: 'undead_eldritch', zone: 'Rift Abyss',         price: 985,  craftTag: 'rune_dust',   guide: 'Salvaged from deep Rift Abyss entities. Sell to Merchant or save for future dismantling.' },
+    { id: 'trash_t8_con', name: 'Sentinel Core Husk', icon: '⚙️', category: 'trash', stackable: true, tier: 8, bodyType: 'construct',       zone: 'Rift Abyss',         price: 1050, craftTag: 'mech_part',   guide: 'Salvaged from deep Rift Abyss constructs. Sell to Merchant or save for future dismantling.' },
+  ];
+  for (const tr of TRASH_LOOT) regItem(tr);
+
   // Teleport Rune (charges your Teleporter equipment slot up to 10 Teleport Charges before entering a dungeon)
   regItem({ id: 'law_rune', name: 'Teleport Rune', icon: '🌀', category: 'material', stackable: true, price: 16, guide: 'Charge your Teleporter slot in Loadout (1 Rune = 1 Teleport Charge, max 10).' });
 
@@ -1962,6 +2007,7 @@ window.Eldervale = window.Eldervale || {};
     hasTag,
     UTILITY_RINGS,
     RARE_MATERIALS,
+    TRASH_LOOT,
     POTIONS,
     ALTAR_BLESSINGS,
     GARDEN_PLOT_COSTS,

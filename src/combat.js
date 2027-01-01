@@ -719,6 +719,27 @@ window.Eldervale = window.Eldervale || {};
       });
     }
 
+    const trashCfg = DH.Balance.drops && DH.Balance.drops.trash;
+    if (trashCfg) {
+      const trashChance = enemy.isBoss ? trashCfg.bossChance : (enemy.isElite ? trashCfg.eliteChance : trashCfg.normalChance);
+      if (Math.random() < trashChance) {
+        const trashSuffixMap = { humanoid: 'hum', beast: 'bst', undead_eldritch: 'und', construct: 'con' };
+        const suffix = trashSuffixMap[(enemy && enemy.bodyType) || 'humanoid'] || 'hum';
+        const trashTier = Math.max(1, Math.min(8, resourceTierCap));
+        const trashId = `trash_t${trashTier}_${suffix}`;
+        if (DH.Data.ITEMS[trashId]) {
+          const [qMin, qMax] = enemy.isBoss ? trashCfg.bossQty : (enemy.isElite ? trashCfg.eliteQty : trashCfg.normalQty);
+          const trashQty = qMin === qMax ? qMin : qMin + Math.floor(Math.random() * (qMax - qMin + 1));
+          room.loot.push({
+            uid: `trash_${Math.random().toString(36).slice(2, 8)}`,
+            type: 'item',
+            itemId: trashId,
+            qty: trashQty,
+          });
+        }
+      }
+    }
+
     if (DH.Dungeon && DH.Dungeon.recordContractProgress) {
       DH.Dungeon.recordContractProgress('slay_mobs', 1);
       if (enemy.isBoss) DH.Dungeon.recordContractProgress('slay_boss', 1);

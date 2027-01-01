@@ -365,6 +365,16 @@ window.Eldervale = window.Eldervale || {};
       nodeRareMatBaseChance: 0.07,
       nodeRareMatPerScale: 0.20,
 
+      // Independent bonus vendor/salvage trash roll (never displaces monsterTables)
+      trash: {
+        normalChance: 0.40,
+        normalQty: [1, 1],
+        eliteChance: 0.70,
+        eliteQty: [1, 2],
+        bossChance: 1.00,
+        bossQty: [2, 4],
+      },
+
       // Monster & Boss Drop Table weights and quantities (combat.js)
       monsterTables: {
         boss: {
