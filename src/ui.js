@@ -5246,18 +5246,24 @@ window.Eldervale = window.Eldervale || {};
     const mode = station || 'all';
 
     if (mode === 'all' || mode === 'craft_cauldron') {
+      const cauldronIconKey = {
+        pot_gatherer: 'boost_gather_low',
+        pot_artisan: 'boost_artisan_low',
+        pot_combat: 'boost_combat_low',
+        pot_rejuv: 'heal_vial',
+      };
       for (let t = 1; t <= DH.Data.TIERS.length; t++) {
         const td = DH.Data.TIERS[t - 1];
         const raw = run.bag[`raw_fish_t${t}`] || 0;
         if (raw > 0) {
           const canCook = artLvl >= td.req;
-          rows.push(`<div class="item-row"><div class="item-left"><div class="item-ic">🔥</div><div><div class="item-title">Cook ${td.fish} (${raw})</div><div class="item-meta">Artisan Lv.${td.req}</div></div></div><button class="btn btn-xs btn-success" data-action="craft" data-recipe="cook" data-arg="${t}" ${!canCook ? 'disabled' : ''}>Cook</button></div>`);
+          rows.push(`<div class="item-row"><div class="item-left"><div class="item-ic">${uiIcon('meal_meat', '🔥')}</div><div><div class="item-title">Cook ${td.fish} (${raw})</div><div class="item-meta">Artisan Lv.${td.req}</div></div></div><button class="btn btn-xs btn-success" data-action="craft" data-recipe="cook" data-arg="${t}" ${!canCook ? 'disabled' : ''}>Cook</button></div>`);
         }
       }
       const vials = run.bag.empty_vial || 0;
       const h1 = run.bag.herb_t1 || 0;
       const canHealPot = vials >= 1 && h1 >= 1 && artLvl >= 1;
-      rows.push(`<div class="item-row"><div class="item-left"><div class="item-ic">🧪</div><div><div class="item-title">Minor Healing Potion (${vials} vials)</div><div class="item-meta">Artisan Lv.1 • 1 Vial + 1 Silverleaf (${h1})</div></div></div><div class="item-actions"><button class="btn btn-xs btn-success" data-action="craft" data-recipe="brew_pot" data-arg="heal_pot_1" ${!canHealPot ? 'disabled' : ''}>Brew</button></div></div>`);
+      rows.push(`<div class="item-row"><div class="item-left"><div class="item-ic">${uiIcon('heal_vial', '🧪')}</div><div><div class="item-title">Minor Healing Potion (${vials} vials)</div><div class="item-meta">Artisan Lv.1 • 1 Vial + 1 Silverleaf (${h1})</div></div></div><div class="item-actions"><button class="btn btn-xs btn-success" data-action="craft" data-recipe="brew_pot" data-arg="heal_pot_1" ${!canHealPot ? 'disabled' : ''}>Brew</button></div></div>`);
 
       const cauldronPots = DH.Data.POTIONS.filter((p) => p.dungeonOnly && p.station === 'cauldron');
       for (const p of cauldronPots) {
@@ -5270,7 +5276,8 @@ window.Eldervale = window.Eldervale || {};
         const locked = artLvl < (p.artisanReq || 1);
         const canBrew = !locked && vials >= 1 && hQty >= 1 && (!cId || cQty >= 1);
         const matTxt = `1 Vial (${vials}) + 1 ${hName} (${hQty})${cId ? ` + 1 ${cName} (${cQty})` : ''}`;
-        rows.push(`<div class="item-row ${locked ? 'is-locked' : ''}"><div class="item-left"><div class="item-ic">${p.icon}</div><div><div class="item-title">${p.name}</div><div class="item-meta">${locked ? `🔒 Artisan Lv.${p.artisanReq}` : `Artisan Lv.${p.artisanReq}`} • ${matTxt}</div></div></div><div class="item-actions"><button class="btn btn-xs ${locked ? '' : 'btn-primary'}" data-action="craft" data-recipe="brew_pot" data-arg="${p.id}" ${!canBrew ? 'disabled' : ''}>${locked ? 'Locked' : 'Brew'}</button></div></div>`);
+        const potIc = cauldronIconKey[p.id] ? uiIcon(cauldronIconKey[p.id], p.icon) : p.icon;
+        rows.push(`<div class="item-row ${locked ? 'is-locked' : ''}"><div class="item-left"><div class="item-ic">${potIc}</div><div><div class="item-title">${p.name}</div><div class="item-meta">${locked ? `🔒 Artisan Lv.${p.artisanReq}` : `Artisan Lv.${p.artisanReq}`} • ${matTxt}</div></div></div><div class="item-actions"><button class="btn btn-xs ${locked ? '' : 'btn-primary'}" data-action="craft" data-recipe="brew_pot" data-arg="${p.id}" ${!canBrew ? 'disabled' : ''}>${locked ? 'Locked' : 'Brew'}</button></div></div>`);
       }
     }
 
