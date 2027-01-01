@@ -1822,31 +1822,68 @@ window.Eldervale = window.Eldervale || {};
     rareQty: 1,
   };
 
-  // --- Per-Instance Masterwork Key Helpers (<baseId>__mw) ---
-  const MW_SUFFIX = '__mw';
+  // --- Per-Instance 4-Tier Quality Key Helpers (__worn / plain / __app / __mw) ---
+  const QUALITY_TIERS = DH.Balance.quality.tiers;
+  const QUALITY_SUFFIX_LIST = [
+    QUALITY_TIERS.worn,
+    QUALITY_TIERS.apprentice,
+    QUALITY_TIERS.master,
+  ];
+  function getQualityKey(id) {
+    if (typeof id !== 'string') return 'novice';
+    for (const q of QUALITY_SUFFIX_LIST) {
+      if (q.suffix && id.endsWith(q.suffix)) return q.key;
+    }
+    return 'novice';
+  }
+  function getQualityMeta(id) {
+    return QUALITY_TIERS[getQualityKey(id)] || QUALITY_TIERS.novice;
+  }
+  function getQualityStatMult(id) {
+    return getQualityMeta(id).statMult;
+  }
+  function getQualitySellMult(id) {
+    return getQualityMeta(id).sellMult;
+  }
   function isMasterworkId(id) {
-    return typeof id === 'string' && id.endsWith(MW_SUFFIX);
+    return getQualityKey(id) === 'master';
   }
   function baseItemId(id) {
-    return isMasterworkId(id) ? id.slice(0, -MW_SUFFIX.length) : id;
+    if (typeof id !== 'string') return id;
+    for (const q of QUALITY_SUFFIX_LIST) {
+      if (q.suffix && id.endsWith(q.suffix)) return id.slice(0, -q.suffix.length);
+    }
+    return id;
+  }
+  function toQualityId(id, qualityKey) {
+    const base = baseItemId(id);
+    const meta = QUALITY_TIERS[qualityKey] || QUALITY_TIERS.novice;
+    return meta.suffix ? `${base}${meta.suffix}` : base;
   }
   function toMasterworkId(id) {
-    return `${baseItemId(id)}${MW_SUFFIX}`;
+    return toQualityId(id, 'master');
   }
   function getItem(id) {
     if (!id) return null;
     return ITEMS[baseItemId(id)] || null;
   }
+  function isQualityEligible(id) {
+    const it = getItem(id);
+    if (!it) return false;
+    return Boolean((it.slot && it.slot !== 'ammo') || it.toolType);
+  }
   const ITEMS_PROXY = new Proxy(ITEMS, {
     get(target, prop, receiver) {
-      if (typeof prop === 'string' && prop.endsWith(MW_SUFFIX) && !(prop in target)) {
-        return target[prop.slice(0, -MW_SUFFIX.length)];
+      if (typeof prop === 'string' && !(prop in target)) {
+        const base = baseItemId(prop);
+        if (base !== prop && base in target) return target[base];
       }
       return Reflect.get(target, prop, receiver);
     },
     has(target, prop) {
-      if (typeof prop === 'string' && prop.endsWith(MW_SUFFIX) && !(prop in target)) {
-        return prop.slice(0, -MW_SUFFIX.length) in target;
+      if (typeof prop === 'string' && !(prop in target)) {
+        const base = baseItemId(prop);
+        if (base !== prop) return base in target;
       }
       return Reflect.has(target, prop);
     },
@@ -1875,9 +1912,16 @@ window.Eldervale = window.Eldervale || {};
     TIERS,
     ITEM_FILTER_GROUPS,
     ITEMS: ITEMS_PROXY,
+    QUALITY_TIERS,
+    getQualityKey,
+    getQualityMeta,
+    getQualityStatMult,
+    getQualitySellMult,
     isMasterworkId,
     baseItemId,
+    toQualityId,
     toMasterworkId,
+    isQualityEligible,
     getItem,
     hasTag,
     UTILITY_RINGS,

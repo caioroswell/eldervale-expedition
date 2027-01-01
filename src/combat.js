@@ -19,21 +19,21 @@ window.Eldervale = window.Eldervale || {};
     const state = DH.State.get();
     const item = DH.Data.getItem(itemId);
     if (!item) {
-      return { power: 0, armour: 0, hpBonus: 0, isMasterwork: false, artQual: 0, gearStats: { atk: 0, str: 0, con: 0, int: 0, per: 0, gatherMultBonus: 0 } };
+      return { power: 0, armour: 0, hpBonus: 0, isMasterwork: false, quality: 'novice', artQual: 0, gearStats: { atk: 0, str: 0, con: 0, int: 0, per: 0, gatherMultBonus: 0 } };
     }
     const baseId = DH.Data.baseItemId(itemId);
-    const isMw = DH.Data.isMasterworkId(itemId);
-    const mwMult = isMw ? DH.Balance.gear.masterworkStatMult : 1.0;
-    const artQual = (state.craftQuality && state.craftQuality[baseId]) || 0;
-    const qualMult = 1 + artQual;
+    const quality = DH.Data.getQualityKey(itemId);
+    const isMw = quality === 'master';
+    const qMult = DH.Data.getQualityStatMult(itemId);
     const strBonus = (state.craftPowerBonus && state.craftPowerBonus[baseId]) || 0;
     const gearStats = DH.State.getItemGearBonus(itemId);
     return {
-      power: Math.round(((item.power || 0) + strBonus) * mwMult * qualMult),
-      armour: Math.round((item.armour || 0) * mwMult * qualMult),
-      hpBonus: Math.round((item.hpBonus || 0) * mwMult * qualMult),
+      power: Math.round(((item.power || 0) + strBonus) * qMult),
+      armour: Math.round((item.armour || 0) * qMult),
+      hpBonus: Math.round((item.hpBonus || 0) * qMult),
       isMasterwork: isMw,
-      artQual,
+      quality,
+      artQual: 0,
       gearStats,
     };
   }
@@ -614,7 +614,10 @@ window.Eldervale = window.Eldervale || {};
         }
       }
       const validPool = picked.pool.filter((id) => DH.Data.ITEMS[id]);
-      const itemId = validPool[Math.floor(Math.random() * validPool.length)] || 'heal_pot_1';
+      const rawItemId = validPool[Math.floor(Math.random() * validPool.length)] || 'heal_pot_1';
+      const itemId = DH.Data.isQualityEligible(rawItemId)
+        ? DH.Data.toQualityId(rawItemId, 'worn')
+        : rawItemId;
       const qty = picked.qtyMin === picked.qtyMax
         ? picked.qtyMin
         : picked.qtyMin + Math.floor(Math.random() * (picked.qtyMax - picked.qtyMin + 1));
@@ -623,7 +626,7 @@ window.Eldervale = window.Eldervale || {};
         uid: `drop_${Math.random().toString(36).slice(2, 8)}`,
         type: 'item',
         itemId,
-        qty: itemId === 'law_rune' && enemy.isBoss ? 4 : qty,
+        qty: rawItemId === 'law_rune' && enemy.isBoss ? 4 : qty,
       });
     }
 

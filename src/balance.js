@@ -312,6 +312,34 @@ window.Eldervale = window.Eldervale || {};
     },
 
     // ------------------------------------------------------------------------
+    // 5b. 4-TIER ITEM QUALITY SCALE & PER-TIER CRAFTING Q-TABLE (T1..T8)
+    // ------------------------------------------------------------------------
+    quality: {
+      tiers: {
+        worn:       { key: 'worn',       suffix: '__worn', label: 'Worn',       statMult: 0.90, sellMult: 0.85 },
+        novice:     { key: 'novice',     suffix: '',       label: 'Novice',     statMult: 1.00, sellMult: 1.00 },
+        apprentice: { key: 'apprentice', suffix: '__app',  label: 'Apprentice', statMult: 1.07, sellMult: 1.12 },
+        master:     { key: 'master',     suffix: '__mw',   label: 'Master',     statMult: 1.15, sellMult: 1.25 },
+      },
+      appBaseStart: 0.20,
+      appBaseCap: 0.60,
+      appBonusWeight: 0.50,
+      masterBaseStart: 0.05,
+      masterBaseCap: 0.25,
+      masterMaxCap: 0.65,
+      tierRules: {
+        1: { req: 1,  appUnlockLv: 5,  masterUnlockLv: 15, masterCapLv: 30 },
+        2: { req: 10, appUnlockLv: 14, masterUnlockLv: 24, masterCapLv: 40 },
+        3: { req: 22, appUnlockLv: 26, masterUnlockLv: 36, masterCapLv: 52 },
+        4: { req: 36, appUnlockLv: 40, masterUnlockLv: 50, masterCapLv: 66 },
+        5: { req: 50, appUnlockLv: 54, masterUnlockLv: 64, masterCapLv: 78 },
+        6: { req: 65, appUnlockLv: 68, masterUnlockLv: 76, masterCapLv: 88 },
+        7: { req: 80, appUnlockLv: 82, masterUnlockLv: 88, masterCapLv: 96 },
+        8: { req: 95, appUnlockLv: 95, masterUnlockLv: 97, masterCapLv: 99 },
+      },
+    },
+
+    // ------------------------------------------------------------------------
     // 6. LOOT & RARE DUNGEON MATERIAL DROP CHANCES
     // ------------------------------------------------------------------------
     drops: {

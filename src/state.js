@@ -524,10 +524,11 @@ window.Eldervale = window.Eldervale || {};
   function getItemGearBonus(itemId) {
     const it = DH.Data.getItem(itemId);
     if (!it) {
-      return { atk: 0, str: 0, con: 0, int: 0, per: 0, gatherMultBonus: 0, isMasterwork: false };
+      return { atk: 0, str: 0, con: 0, int: 0, per: 0, gatherMultBonus: 0, isMasterwork: false, quality: 'novice' };
     }
-    const isMw = DH.Data.isMasterworkId(itemId);
-    const mult = isMw ? DH.Balance.gear.masterworkStatMult : 1.0;
+    const quality = DH.Data.getQualityKey(itemId);
+    const isMw = quality === 'master';
+    const mult = DH.Data.getQualityStatMult(itemId);
     const sb = it.statBonus || {};
     return {
       atk: Math.round((sb.atk || 0) * mult),
@@ -537,6 +538,7 @@ window.Eldervale = window.Eldervale || {};
       per: Math.round((sb.per || 0) * mult),
       gatherMultBonus: Number(((it.gatherMultBonus || 0) * mult).toFixed(2)),
       isMasterwork: isMw,
+      quality,
     };
   }
 
@@ -581,15 +583,15 @@ window.Eldervale = window.Eldervale || {};
     const ringId = eq && eq.ring;
     const it = ringId ? DH.Data.getItem(ringId) : null;
     const eff = (it && it.ringEffect) || {};
-    const mwMult = DH.Data.isMasterworkId(ringId) ? DH.Balance.gear.masterworkStatMult : 1.0;
+    const qMult = ringId ? DH.Data.getQualityStatMult(ringId) : 1.0;
     return {
-      critBonus: Number(((eff.critBonus || 0) * mwMult).toFixed(4)),
-      goldFindBonus: Number(((eff.goldFindBonus || 0) * mwMult).toFixed(4)),
-      rareDropBonus: Number(((eff.rareDropBonus || 0) * mwMult).toFixed(4)),
-      gatherSpeedBonus: Number(((eff.gatherSpeedBonus || 0) * mwMult).toFixed(4)),
-      saveMatBonus: Number(((eff.saveMatBonus || 0) * mwMult).toFixed(4)),
-      masterworkBonus: Number(((eff.masterworkBonus || 0) * mwMult).toFixed(4)),
-      drBonus: Number(((eff.drBonus || 0) * mwMult).toFixed(4)),
+      critBonus: Number(((eff.critBonus || 0) * qMult).toFixed(4)),
+      goldFindBonus: Number(((eff.goldFindBonus || 0) * qMult).toFixed(4)),
+      rareDropBonus: Number(((eff.rareDropBonus || 0) * qMult).toFixed(4)),
+      gatherSpeedBonus: Number(((eff.gatherSpeedBonus || 0) * qMult).toFixed(4)),
+      saveMatBonus: Number(((eff.saveMatBonus || 0) * qMult).toFixed(4)),
+      masterworkBonus: Number(((eff.masterworkBonus || 0) * qMult).toFixed(4)),
+      drBonus: Number(((eff.drBonus || 0) * qMult).toFixed(4)),
     };
   }
 
@@ -783,21 +785,23 @@ window.Eldervale = window.Eldervale || {};
 
   function getToolEffectiveStats(toolId) {
     if (!toolId) {
-      return { speedBonus: 0, yieldBonus: 0, artisanSpeedBonus: 0, masterworkBonus: 0, saveMatBonus: 0, isMasterwork: false, tier: 0, kind: 'gathering' };
+      return { speedBonus: 0, yieldBonus: 0, artisanSpeedBonus: 0, masterworkBonus: 0, saveMatBonus: 0, isMasterwork: false, quality: 'novice', tier: 0, kind: 'gathering' };
     }
     const it = DH.Data.getItem(toolId);
     if (!it || !it.toolType) {
-      return { speedBonus: 0, yieldBonus: 0, artisanSpeedBonus: 0, masterworkBonus: 0, saveMatBonus: 0, isMasterwork: false, tier: 0, kind: 'gathering' };
+      return { speedBonus: 0, yieldBonus: 0, artisanSpeedBonus: 0, masterworkBonus: 0, saveMatBonus: 0, isMasterwork: false, quality: 'novice', tier: 0, kind: 'gathering' };
     }
-    const isMw = DH.Data.isMasterworkId(toolId);
-    const mwMult = isMw ? DH.Balance.gear.masterworkStatMult : 1.0;
+    const quality = DH.Data.getQualityKey(toolId);
+    const isMw = quality === 'master';
+    const qMult = DH.Data.getQualityStatMult(toolId);
     return {
-      speedBonus: Number(((it.gatherSpeedBonus || 0) * mwMult).toFixed(3)),
-      yieldBonus: Number(((it.gatherYieldBonus || 0) * mwMult).toFixed(3)),
-      artisanSpeedBonus: Number(((it.artisanSpeedBonus || 0) * mwMult).toFixed(3)),
-      masterworkBonus: Number(((it.masterworkBonus || 0) * mwMult).toFixed(3)),
-      saveMatBonus: Number(((it.saveMatBonus || 0) * mwMult).toFixed(3)),
+      speedBonus: Number(((it.gatherSpeedBonus || 0) * qMult).toFixed(3)),
+      yieldBonus: Number(((it.gatherYieldBonus || 0) * qMult).toFixed(3)),
+      artisanSpeedBonus: Number(((it.artisanSpeedBonus || 0) * qMult).toFixed(3)),
+      masterworkBonus: Number(((it.masterworkBonus || 0) * qMult).toFixed(3)),
+      saveMatBonus: Number(((it.saveMatBonus || 0) * qMult).toFixed(3)),
       isMasterwork: isMw,
+      quality,
       tier: it.tier || 1,
       kind: it.toolKind || 'gathering',
     };
@@ -1766,10 +1770,54 @@ window.Eldervale = window.Eldervale || {};
     return ready;
   }
 
-  function getArtisanCraftQuality(reqLvl) {
-    const artLvl = getSkillLevel('artisan');
-    const over = Math.max(0, artLvl - (reqLvl || 1));
-    return Math.min(0.20, Math.round(over * 20) / 1000);
+  function getArtisanCraftQuality() {
+    // Deprecated: replaced by per-instance 4-tier quality scale (Worn -> Novice -> Apprentice -> Master)
+    return 0;
+  }
+
+  function getCraftQualityOdds(tier, artLvl, bonusChance = 0) {
+    const q = DH.Balance.quality;
+    const t = Math.max(1, Math.min(8, Math.round(tier || 1)));
+    const rule = q.tierRules[t] || q.tierRules[1];
+    const lv = artLvl != null ? artLvl : getSkillLevel('artisan');
+    const bonus = Math.max(0, Number(bonusChance) || 0);
+
+    let master = 0;
+    if (lv >= rule.masterUnlockLv) {
+      const span = Math.max(1, rule.masterCapLv - rule.masterUnlockLv);
+      const frac = Math.max(0, Math.min(1, (lv - rule.masterUnlockLv) / span));
+      const baseMaster = q.masterBaseStart + (q.masterBaseCap - q.masterBaseStart) * frac;
+      master = Math.min(q.masterMaxCap, baseMaster + bonus);
+    }
+
+    let apprentice = 0;
+    if (lv >= rule.appUnlockLv) {
+      const appSpan = Math.max(1, rule.masterCapLv - rule.appUnlockLv);
+      const appFrac = Math.max(0, Math.min(1, (lv - rule.appUnlockLv) / appSpan));
+      let rawApp = q.appBaseStart + (q.appBaseCap - q.appBaseStart) * appFrac;
+      if (lv < rule.masterUnlockLv) {
+        rawApp += bonus * q.appBonusWeight;
+      }
+      apprentice = Math.max(0, Math.min(rawApp, 1 - master));
+    }
+
+    const novice = Math.max(0, 1 - master - apprentice);
+    return {
+      tier: t,
+      rule,
+      novice: Number(novice.toFixed(4)),
+      apprentice: Number(apprentice.toFixed(4)),
+      master: Number(master.toFixed(4)),
+      masterLocked: lv < rule.masterUnlockLv,
+    };
+  }
+
+  function rollCraftQuality(tier, artLvl, bonusChance = 0, rng = Math.random) {
+    const odds = getCraftQualityOdds(tier, artLvl, bonusChance);
+    const r = rng();
+    if (r < odds.master) return 'master';
+    if (r < odds.master + odds.apprentice) return 'apprentice';
+    return 'novice';
   }
 
   DH.State = {
@@ -1785,6 +1833,8 @@ window.Eldervale = window.Eldervale || {};
     getActiveArtisanToolForCategory,
     getCraftBonuses,
     getArtisanCraftQuality,
+    getCraftQualityOdds,
+    rollCraftQuality,
     isTwoHanded,
     getSetSynergy,
     enforceHandedRules,
