@@ -67,7 +67,7 @@
 - **v2 → v3 Migration (`state.js:249-298, 1163-1310`):**
   - Reads `daemonheim_delve_save_v2` if v3 absent and deletes it after migrating.
   - `migrateItemId()`: remaps `T9–T10 → T7`, `T11+ → T8`, `daemon_arrows → arrows_t1`, `elemental_rune → runes_t1`, removes `ring_of_kinship`; migrates `daemonheim_aura → eldervale_aura`.
-  - Clears `equipment.ammo === 'law_rune'`, enforces 2H off-hand stowing (`enforceHandedRules`), enforces pack slot/stack caps (`enforcePackLimits`), and relinks shared door references (`relinkMapDoors`).
+  - Clears `equipment.ammo === 'law_rune'`, enforces 2H off-hand stowing (`enforceHandedRules`), enforces pack slot/stack caps (`enforcePackLimits`), clamps `autoEatThreshold` to the active Guild Rank Auto-Eat tier (`R1: 0`, `R2: 20%`, `R4: 40%`, `R6: 60%`), and relinks shared door references (`relinkMapDoors`).
   - **Rule:** Never rename existing item IDs without adding a mapping in `migrateItemId()`.
 - **Multi-Tab & Anti-Overwrite Guard (`state.js:200-214, 1124-1146`):** Refuses to overwrite progressed saves with untouched fresh state; syncs newer tabs when incoming `lastSavedAt` exceeds `lastSavedTs` by `>500ms` (`storage` event) or `>1500ms` (pre-save check).
 

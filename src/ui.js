@@ -656,7 +656,12 @@ window.Eldervale = window.Eldervale || {};
         statusChips.push(`<span id="live-ammo-chip" class="chip chip-gold">${resInfo.ammoSymbol} ${resInfo.ammoQty}</span>`);
       }
     }
-    statusChips.push(`<span class="chip" style="${autoEatPct <= 0 ? 'opacity:0.55' : ''}">🍖 Auto ${autoEatPct > 0 ? autoEatPct + '%' : 'Off'}</span>`);
+    const aeCfg = DH.State.getAutoEatConfig();
+    statusChips.push(
+      aeCfg.step <= 0
+        ? `<span class="chip" style="opacity:0.55" title="Auto-Eat unlocks at Guild Rank 2">🔒 Auto-Eat (R2)</span>`
+        : `<span class="chip" style="${autoEatPct <= 0 ? 'opacity:0.55' : ''}">🍖 Auto ${autoEatPct > 0 ? autoEatPct + '%' : 'Off'}</span>`
+    );
 
     return `
       <div class="card combat-dash-card" style="padding:7px 8px">
@@ -1167,6 +1172,7 @@ window.Eldervale = window.Eldervale || {};
           if (r.refreshMin < baseRefreshMin) perks.push(`${r.refreshMin}m Refresh`);
           if (r.extraCache > 0) perks.push(`+${r.extraCache} Cache`);
           if (r.eliteChance > 0) perks.push(`${Math.round(r.eliteChance * 100)}% ★ Elite`);
+          if (ae) perks.push(`🍖 ${ae.label} (${ae.maxThresholdPct}% HP · ${Math.round(ae.healEff * 100)}% · ${(ae.cooldownMs / 1000).toFixed(1)}s)`);
           const statusIcon = isUnlocked ? '<span class="rank-perk-check">✓</span>' : `<span class="rank-perk-lock">${uiIcon('lock', '🔒')}</span>`;
           const reqTxt = r.req > 0 ? `${r.req}` : '0';
           return `
