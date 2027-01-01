@@ -571,6 +571,10 @@ window.Eldervale = window.Eldervale || {};
       ['meal', 'resources_gathering', 'meals'],
       ['ore', 'resources_gathering', 'ores'],
       ['raw_fish', 'resources_gathering', 'raw_fish'],
+      // Off-hands & Shields (24)
+      ['shield', 'offhands', 'shield'],
+      ['ranged_off', 'offhands', 'ranged_off'],
+      ['magic_off', 'offhands', 'magic_off'],
     ];
     for (const [idPrefix, cat, filePrefix] of tiered) {
       for (let t = 1; t <= 8; t++) {
