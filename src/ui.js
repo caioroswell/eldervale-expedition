@@ -4650,6 +4650,8 @@ window.Eldervale = window.Eldervale || {};
     'forgotten_ranger', 'frost_dragon', 'lesser_demon', 'ice_warrior', 'frost_spider',
     'icefiend', 'thrower_troll', 'forgotten_warrior', 'zombie', 'forgotten_mage',
     'giant_skeleton', 'shade', 'anim_book',
+    'merc_adventurer', 'pyrefiend', 'hobgoblin', 'hellhound', 'shadow_spider',
+    'brute', 'necromancer', 'flesh_spoiler', 'mystic_guard',
   ]);
 
   function renderMonsterAvatar(m) {
