@@ -7436,8 +7436,8 @@ body[data-mode="day"] .gather-modal-sub {
 .monster-box-main {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 5px 5px;
+  gap: 5px;
+  padding: 3px 4px 4px;
   border-radius: 8px;
   background: radial-gradient(ellipse at 78% 50%, rgba(182, 138, 74, 0.13), rgba(14, 19, 25, 0.72) 72%);
   border: 1px solid rgba(182, 138, 74, 0.42);
@@ -7528,7 +7528,7 @@ body[data-mode="day"] .gather-modal-sub {
 }
 
 .monster-box-token {
-  width: clamp(132px, 42%, 172px);
+  width: clamp(150px, 47%, 196px);
   aspect-ratio: 1 / 1;
   flex-shrink: 0;
   display: grid;
@@ -7555,6 +7555,7 @@ body[data-mode="day"] .gather-modal-sub {
 }
 
 .monster-box-footer {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 8px;
