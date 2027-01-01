@@ -43,7 +43,7 @@
   - Combat gear grants **no `gatherMultBonus`** (including Masterwork copies); Gathering yield/speed comes strictly from Toolbelt Tools, the Gatherer Relic, and the non-combat `ring_gather_t1..t3` utility ring.
 - **Player Power Stack (`combat.js:73-176`, multiplicative order):**
   1. Base: `12 + 2.6 * CombatLv + round(primaryStat * 1.90) + sum(gear.power)` (`STR` melee, `PER` ranged, `INT` magic).
-  2. 2H Bonus: `1.14×` (`twoHandedDmgMult = 1.14`) when wielding a `2h` weapon (~10–15% sustained Raw DPS lead over equivalent `1h` + off-hand).
+  2. 2H Bonus: `1.14×` (`twoHandedDmgMult = 1.14`) when wielding a `2h` weapon (target `~10–15%` auto DPS lead; verified T1/T4/T8 `__worn`/`__app`/`__mw` actuals: **Auto DPS `+8.5%..+14.9%`**, **Sustained + Power Strike `+10.9%..+20.3%`**, **1H+Off-hand EHP `+3.9%..+10.7%`**, `0 FAIL`).
   3. Ammo: `1 + ammoBonusPct / 100` (`+8%` T1 → `+22%` T8) OR `0.50×` weak basic attack fallback if out of ammo (never hard-blocks combat).
   4. Set Synergy: `1 + synergy.pct` (`0%` → `+16%`).
   5. Style Relic (always 100%): `1 + getRingBonus(berserker|sniper|blazer) / 100` (`+2.5%/tier` → `+25%`; Ravager / Ranger / Runecaster).
@@ -55,7 +55,7 @@
 - **Player Auto-Attack Damage (`combat.js:684-691`):**
   - `raw = power * 1.0 * tri * vulnMult * (0.85 + rand(0..0.32)) * (isCrit ? 1.55 : 1.0)`
   - `dmg = Math.max(4, Math.round(raw * (100 / (100 + target.defence * 0.7))))`
-- **Power Strike (`balance.js`, `combat.js`):** Mapped to active style's resource (`15 MP` Magic, reduced by Runecaster Relic `-1.5%/tier` → `13 MP` at T10; `35 RG` Melee; `35 FC` Ranged), `2.5s` CD, skips `hitChance` (guaranteed hit), consumes no ammo, `1.85×` power, variance `0.94..1.12`, `+12%` crit, min dmg `8`.
+- **Power Strike (`balance.js`, `combat.js`):** Mapped to active style's resource (`15 MP` Magic, reduced by Runecaster Relic `-1.5%/tier` → `13 MP` at T10; `35 RG` Melee; `35 FC` Ranged), `4.5s` CD (`cooldownMs: 4500`), skips `hitChance` (guaranteed hit), consumes no ammo, `1.85×` power, variance `0.94..1.12`, `+12%` crit, min dmg `8`.
 - **Defence, DR, Dodge & Enemy Hit (`combat.js:74, 175-178, 194, 850-865`):**
   - `armour = (6 + round(CON * 1.45) + 1.15 * CombatLv + sum(gear.armour)) * cloak(1.12) * combatPot(1.15) * titan(1.18) * stanceArm`
   - `dmgReduction = Math.min(0.72, (armour / (armour + 360)) * 0.58 + getRingBonus('tank') / 100 + stanceDrBonus + ringEffects.drBonus)`
