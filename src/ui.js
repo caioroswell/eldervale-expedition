@@ -4652,6 +4652,8 @@ window.Eldervale = window.Eldervale || {};
     'giant_skeleton', 'shade', 'anim_book',
     'merc_adventurer', 'pyrefiend', 'hobgoblin', 'hellhound', 'shadow_spider',
     'brute', 'necromancer', 'flesh_spoiler', 'mystic_guard',
+    'bloodveld', 'infernal_mage', 'soulgazer', 'reborn_mage',
+    'edimmu', 'kalgerion', 'warped_gulega', 'primal_guard',
   ]);
 
   function renderMonsterAvatar(m) {
