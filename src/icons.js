@@ -575,6 +575,12 @@ window.Eldervale = window.Eldervale || {};
       ['shield', 'offhands', 'shield'],
       ['ranged_off', 'offhands', 'ranged_off'],
       ['magic_off', 'offhands', 'magic_off'],
+      // Artisan Tools & Alembics (40)
+      ['sickle', 'tools', 'sickle'],
+      ['hammer', 'tools', 'hammer'],
+      ['knife', 'tools', 'knife'],
+      ['pan', 'tools', 'pan'],
+      ['alembic', 'tools', 'alembic'],
     ];
     for (const [idPrefix, cat, filePrefix] of tiered) {
       for (let t = 1; t <= 8; t++) {
