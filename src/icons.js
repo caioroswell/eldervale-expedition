@@ -621,10 +621,13 @@ window.Eldervale = window.Eldervale || {};
     ]) {
       map[id] = `assets/icons/ui_icons/${id}.png`;
     }
-    // High-tier Boost Potion Aliases (3)
+    // High-tier Boost Potion & UI Key Aliases
     map.pot_gatherer_high = 'assets/icons/ui_icons/boost_gather_high.png';
     map.pot_artisan_high = 'assets/icons/ui_icons/boost_artisan_high.png';
     map.pot_combat_high = 'assets/icons/ui_icons/boost_combat_high.png';
+    map.boost_gatherer_low = 'assets/icons/ui_icons/boost_gather_low.png';
+    map.boost_gatherer_high = 'assets/icons/ui_icons/boost_gather_high.png';
+    map.coin = 'assets/icons/ui_icons/coin_gold.png';
     return map;
   })();
 
