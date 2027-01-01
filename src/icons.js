@@ -581,14 +581,14 @@ window.Eldervale = window.Eldervale || {};
     for (const id of ['crop_node', 'fishing_node', 'herb_node', 'ore_node', 'rune_node', 'tree_node']) {
       map[id] = `assets/icons/resource_nodes/${id}.png`;
     }
-    // UI Icons (66)
+    // UI Icons (65)
     for (const id of [
       'armour', 'artisan', 'atk', 'blazer', 'combat', 'con', 'expedition',
       'fishing_rod', 'gathering', 'grip', 'hatchet', 'herb_sickle', 'int',
       'loadout_presets', 'per', 'pickaxe', 'set_bonus', 'smithing_hammer',
       'str', 'toolbelt',
       'max_mp', 'relics', 'dungeon_pack', 'lock', 'merchant_scales', 'career_trophy',
-      'refill', 'enter_door', 'quartermaster', 'skills_chart', 'attributes_star', 'coin',
+      'refill', 'enter_door', 'quartermaster', 'skills_chart', 'attributes_star',
       'filter_all', 'filter_potions', 'filter_food', 'filter_materials',
       'ranged_bow', 'magic_wand', 'flee_boots', 'boss_crown', 'warning_counter', 'status_stun_vuln',
       'heal_vial', 'meal_meat', 'mana_orb', 'lightning_speed', 'drops_chest', 'timer_clock',
@@ -795,7 +795,6 @@ window.Eldervale = window.Eldervale || {};
     quartermaster: '🧔',
     skills_chart: '📈',
     attributes_star: '⭐',
-    coin: '🪙',
     filter_all: '📦',
     filter_potions: '🧪',
     filter_food: '🍖',

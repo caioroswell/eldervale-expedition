@@ -787,17 +787,17 @@ window.Eldervale = window.Eldervale || {};
     } else if (item.effect === 'combat') {
       const sec = Math.round(item.duration * durMult);
       run.buffs.combatPotUntil = now + sec * 1000;
-      DH.UI.toast(`🔥 Combat Potion active for ${sec}s (+18% Dmg, +15% Arm)!`, 'success');
+      DH.UI.toast(`🔥 ${item.name} active for ${sec}s (+18% Dmg, +15% Arm)!`, 'success');
     } else if (item.effect === 'skill_boost') {
       const sec = Math.round(item.duration * durMult);
       run.buffs.skillBoostUntil = now + sec * 1000;
       run.buffs.skillBoostAmt = item.boostAmount;
-      DH.UI.toast(`🟢 Gatherer's Potion active for ${sec}s (+${item.boostAmount} Gathering)!`, 'success');
+      DH.UI.toast(`🟢 ${item.name} active for ${sec}s (+${item.boostAmount} Gathering)!`, 'success');
     } else if (item.effect === 'artisan_boost') {
       const sec = Math.round(item.duration * durMult);
       run.buffs.artisanBoostUntil = now + sec * 1000;
       run.buffs.artisanBoostAmt = item.boostAmount;
-      DH.UI.toast(`🟣 Artisan's Potion active for ${sec}s (+${item.boostAmount} Artisan)!`, 'success');
+      DH.UI.toast(`🟣 ${item.name} active for ${sec}s (+${item.boostAmount} Artisan)!`, 'success');
     } else if (item.effect === 'rejuv') {
       const res = DH.Combat.getResourceInfo(run);
       const heal = Math.round(run.maxHp * (item.healPct / 100) * medicMult * autoHealEff);

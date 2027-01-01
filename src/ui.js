@@ -4120,6 +4120,14 @@ window.Eldervale = window.Eldervale || {};
 
     const expandedStatId = state.ui.expandedStatId || null;
 
+    const attrIcons = {
+      atk: uiIcon('atk', '🎯'),
+      str: uiIcon('str', '💪'),
+      con: uiIcon('con', '❤️'),
+      int: uiIcon('int', '🔮'),
+      per: uiIcon('per', '👁️'),
+    };
+
     const statRows = DH.Data.STAT_DEFS.map((sd) => {
       const baseVal = state.stats[sd.id];
       const gearVal = b.effectiveStats.gear[sd.id] || 0;
@@ -4129,7 +4137,7 @@ window.Eldervale = window.Eldervale || {};
         <div class="stat-row ${isExp ? 'expanded' : ''}" data-action="toggle-stat-row" data-stat="${sd.id}">
           <div class="stat-top">
             <div class="attr-left">
-              <span class="attr-ic">${uiIcon(sd.id, sd.icon)}</span>
+              <span class="attr-ic">${attrIcons[sd.id] || uiIcon(sd.id, sd.icon)}</span>
               <span class="attr-name">${sd.name}</span>
               <span class="attr-val">${totalVal}</span>
               <span class="attr-breakdown">(${baseVal} + ${gearVal})</span>
@@ -5292,6 +5300,9 @@ window.Eldervale = window.Eldervale || {};
         pot_gatherer: 'boost_gather_low',
         pot_artisan: 'boost_artisan_low',
         pot_combat: 'boost_combat_low',
+        pot_gatherer_high: 'boost_gather_high',
+        pot_artisan_high: 'boost_artisan_high',
+        pot_combat_high: 'boost_combat_high',
         pot_rejuv: 'heal_vial',
       };
       for (let t = 1; t <= DH.Data.TIERS.length; t++) {
