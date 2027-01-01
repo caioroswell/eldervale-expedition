@@ -54,7 +54,7 @@ Tidsreduktion ved gathering/crafting følger: $\text{finalTime} = \max(0.25\text
 
 ### Gear-tiers (`T1–T8`) & Materialer
 Alle materialer og udstyr skalerer over **8 Tiers (`T1–T8`, krav Lv. `1, 12, 25, 40, 55, 70, 85, 99`)**:
-- **Metaller:** Copper, Iron, Steel, Cobalt, Mythril, Orichalcum, Starsteel, Aetherium.
+- **Metaller:** Copper, Iron, Steel, Cobalt, Mythril, Orichalcum, Starsteel, Grimsteel.
 - **Træsorter:** Ashwood, Frostpine, Redoak, Ironbark, Crimsonwood, Gloomwood, Ancientwood, Worldtree.
 - **Stof:** Linen, Woolweave, Duskcloth, Shadowsilk, Spellweave, Astralweave, Celestia, Voidweave.
 

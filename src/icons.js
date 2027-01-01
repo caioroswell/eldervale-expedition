@@ -14,7 +14,7 @@ window.Eldervale = window.Eldervale || {};
     5: { p: '#38BDF8', h: '#A5F3FC', s: '#0E5B7A', a: '#E0F2FE' }, // T5 Mythril / Crimsonwood
     6: { p: '#E0A948', h: '#FCE196', s: '#855814', a: '#FDE68A' }, // T6 Orichalcum / Gloomwood
     7: { p: '#A78BFA', h: '#DDD6FE', s: '#5B21B6', a: '#C4B5FD' }, // T7 Starsteel / Ancientwood
-    8: { p: '#F43F5E', h: '#FDA4AF', s: '#881337', a: '#7AD4F0' }, // T8 Aetherium / Worldtree
+    8: { p: '#F43F5E', h: '#FDA4AF', s: '#881337', a: '#7AD4F0' }, // T8 Grimsteel / Hollowwood
   };
 
   const RING_GEMS = {

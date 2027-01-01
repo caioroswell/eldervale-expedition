@@ -27,7 +27,7 @@ Fuldskærms-hub (uden scroll) med hurtig adgang til de 5 camp-stationer:
 3. **🧪 Apothecary (INT-drevet):**
    - Brygger **Potions** (Minor/Greater/Hearty/Super Healing, Vitality/Warden's/Eldervale Elixir, Grimbloom Draught, Mana Draughts, Combat/Gatherer/Artisan Buffs), **Magic-gear** (Staff, Wand, Wizard Hat, Vestments, Trousers, Spellbook) og **Combat/Teleport Runes** (kræver mineable **Gem Shards** + Arcane Dust).
 4. **🍳 Camp Kitchen (INT-drevet):**
-   - Tilbereder både fangede fisk (`Cave Perch` → `Leviathan Fin`) og dyrkede afgrøder (`Sunroot Stew` → `Aether Ambrosia`).
+   - Tilbereder både fangede fisk (`Cave Perch` → `Leviathan Fin`) og dyrkede afgrøder (`Sunroot Stew` → `Hollow Fig Feast`).
 5. **🌱 Camp Garden (Basecamp Farm Plot):**
    - Realtids-farming (`Date.now()`) med frø fundet udelukkende i Dungeons (detaljerede priser/krav i `.agent/rules/economy_rules.md`).
    - **8 Standard-felter** (2 Courtyards) + **2 Centrale Tree Patches** (med cirkulær SVG-fremdriftsring).

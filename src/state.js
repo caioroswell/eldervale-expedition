@@ -1851,11 +1851,6 @@ window.Eldervale = window.Eldervale || {};
     return ready;
   }
 
-  function getArtisanCraftQuality() {
-    // Deprecated: replaced by per-instance 4-tier quality scale (Worn -> Novice -> Apprentice -> Master)
-    return 0;
-  }
-
   function getCraftQualityOdds(tier, artLvl, bonusChance = 0) {
     const q = DH.Balance.quality;
     const t = Math.max(1, Math.min(8, Math.round(tier || 1)));
@@ -1913,7 +1908,6 @@ window.Eldervale = window.Eldervale || {};
     getActiveToolForDiscipline,
     getActiveArtisanToolForCategory,
     getCraftBonuses,
-    getArtisanCraftQuality,
     getCraftQualityOdds,
     rollCraftQuality,
     isTwoHanded,
