@@ -3662,10 +3662,10 @@ window.Eldervale = window.Eldervale || {};
     };
 
     const BUY_FILTERS = [
-      { id: 'all', label: 'All', icon: '' },
-      { id: 'potions', label: 'Potions', icon: '' },
-      { id: 'food', label: 'Food', icon: '' },
-      { id: 'materials', label: 'Materials', icon: '' },
+      { id: 'all', label: 'All', icon: uiIcon('filter_all', '') },
+      { id: 'potions', label: 'Potions', icon: uiIcon('filter_potions', '') },
+      { id: 'food', label: 'Food', icon: uiIcon('filter_food', '') },
+      { id: 'materials', label: 'Materials', icon: uiIcon('filter_materials', '') },
     ];
     const buyFilter = state.ui.buyFilter || 'all';
     const buyQty = [1, 5, 10].includes(Number(state.ui.buyQty)) ? Number(state.ui.buyQty) : 1;
@@ -5277,7 +5277,7 @@ window.Eldervale = window.Eldervale || {};
         const canBrew = !locked && vials >= 1 && hQty >= 1 && (!cId || cQty >= 1);
         const matTxt = `1 Vial (${vials}) + 1 ${hName} (${hQty})${cId ? ` + 1 ${cName} (${cQty})` : ''}`;
         const potIc = cauldronIconKey[p.id] ? uiIcon(cauldronIconKey[p.id], p.icon) : p.icon;
-        rows.push(`<div class="item-row ${locked ? 'is-locked' : ''}"><div class="item-left"><div class="item-ic">${potIc}</div><div><div class="item-title">${p.name}</div><div class="item-meta">${locked ? `🔒 Artisan Lv.${p.artisanReq}` : `Artisan Lv.${p.artisanReq}`} • ${matTxt}</div></div></div><div class="item-actions"><button class="btn btn-xs ${locked ? '' : 'btn-primary'}" data-action="craft" data-recipe="brew_pot" data-arg="${p.id}" ${!canBrew ? 'disabled' : ''}>${locked ? 'Locked' : 'Brew'}</button></div></div>`);
+        rows.push(`<div class="item-row ${locked ? 'is-locked' : ''}"><div class="item-left"><div class="item-ic">${potIc}</div><div><div class="item-title">${p.name}</div><div class="item-meta">${locked ? `${uiIcon('lock_padlock', '🔒')} Artisan Lv.${p.artisanReq}` : `Artisan Lv.${p.artisanReq}`} • ${matTxt}</div></div></div><div class="item-actions"><button class="btn btn-xs ${locked ? '' : 'btn-primary'}" data-action="craft" data-recipe="brew_pot" data-arg="${p.id}" ${!canBrew ? 'disabled' : ''}>${locked ? 'Locked' : 'Brew'}</button></div></div>`);
       }
     }
 
@@ -5291,7 +5291,7 @@ window.Eldervale = window.Eldervale || {};
           const rareTxt = td.rareReq ? ` + 1 ${rareName}` : '';
           const canWep = artLvl >= td.req && ore >= 2 && rareHave >= 1;
           const canArm = artLvl >= td.req && ore >= 3 && rareHave >= 1;
-          rows.push(`<div class="item-row"><div class="item-left"><div class="item-ic">🔨</div><div><div class="item-title">${td.metal} Furnace (${ore} ore)</div><div class="item-meta">Lv.${td.req} • 2/3 Ore${rareTxt} → T${t} Sword/Plate</div></div></div><div class="item-actions"><button class="btn btn-xs btn-primary" data-action="craft" data-recipe="smith_wep" data-arg="${t}" ${!canWep ? 'disabled' : ''}>Sword</button><button class="btn btn-xs" data-action="craft" data-recipe="smith_arm" data-arg="${t}" ${!canArm ? 'disabled' : ''}>Plate</button></div></div>`);
+          rows.push(`<div class="item-row"><div class="item-left"><div class="item-ic">${uiIcon('smithing_hammer', '🔨')}</div><div><div class="item-title">${td.metal} Furnace (${ore} ore)</div><div class="item-meta">Lv.${td.req} • 2/3 Ore${rareTxt} → T${t} Sword/Plate</div></div></div><div class="item-actions"><button class="btn btn-xs btn-primary" data-action="craft" data-recipe="smith_wep" data-arg="${t}" ${!canWep ? 'disabled' : ''}>Sword</button><button class="btn btn-xs" data-action="craft" data-recipe="smith_arm" data-arg="${t}" ${!canArm ? 'disabled' : ''}>Plate</button></div></div>`);
         }
         const log = run.bag[`log_t${t}`] || 0;
         if (log > 0) {
@@ -5299,7 +5299,7 @@ window.Eldervale = window.Eldervale || {};
           const rareName = td.rareReq && DH.Data.ITEMS[td.rareReq] ? DH.Data.ITEMS[td.rareReq].name : '';
           const rareTxt = td.rareReq ? ` + 1 ${rareName}` : '';
           const canWood = artLvl >= td.req && log >= 2 && rareHave >= 1;
-          rows.push(`<div class="item-row"><div class="item-left"><div class="item-ic">🧵</div><div><div class="item-title">${td.wood} Bench (${log} logs)</div><div class="item-meta">Lv.${td.req} • 2 Logs${rareTxt} → T${t} Bow/Staff</div></div></div><div class="item-actions"><button class="btn btn-xs btn-primary" data-action="craft" data-recipe="fletch_bow" data-arg="${t}" ${!canWood ? 'disabled' : ''}>Bow</button><button class="btn btn-xs" data-action="craft" data-recipe="craft_staff" data-arg="${t}" ${!canWood ? 'disabled' : ''}>Staff</button></div></div>`);
+          rows.push(`<div class="item-row"><div class="item-left"><div class="item-ic">${uiIcon('ranged_bow', '🧵')}</div><div><div class="item-title">${td.wood} Bench (${log} logs)</div><div class="item-meta">Lv.${td.req} • 2 Logs${rareTxt} → T${t} Bow/Staff</div></div></div><div class="item-actions"><button class="btn btn-xs btn-primary" data-action="craft" data-recipe="fletch_bow" data-arg="${t}" ${!canWood ? 'disabled' : ''}>Bow</button><button class="btn btn-xs" data-action="craft" data-recipe="craft_staff" data-arg="${t}" ${!canWood ? 'disabled' : ''}>Staff</button></div></div>`);
         }
       }
       if (mode === 'craft_anvil' && rows.length === 0) {
@@ -5309,7 +5309,7 @@ window.Eldervale = window.Eldervale || {};
 
     if (mode === 'all' || mode === 'craft_obelisk') {
       if (compDef.hasSummoning) {
-        rows.push(`<div class="item-row" style="border-color:rgba(200,155,84,0.45)"><div class="item-left"><div class="item-ic">🐺</div><div><div class="item-title">Summoning Obelisk ${run.familiar ? '(' + (run.familiar === 'bloodrager' ? 'Ember Wolf' : 'Stone Golem') + ')' : ''}</div><div class="item-meta">${formatMoneyText(150)} → Ember Wolf / Stone Golem</div></div></div><div class="item-actions"><button class="btn btn-xs btn-gold" data-action="craft" data-recipe="summon" data-arg="bloodrager" ${run.coins < 150 ? 'disabled' : ''}>Dmg</button><button class="btn btn-xs" data-action="craft" data-recipe="summon" data-arg="titan" ${run.coins < 150 ? 'disabled' : ''}>Tank</button></div></div>`);
+        rows.push(`<div class="item-row" style="border-color:rgba(200,155,84,0.45)"><div class="item-left"><div class="item-ic">${uiIcon('relic_token', '🐺')}</div><div><div class="item-title">Summoning Obelisk ${run.familiar ? '(' + (run.familiar === 'bloodrager' ? 'Ember Wolf' : 'Stone Golem') + ')' : ''}</div><div class="item-meta">${formatMoneyText(150)} → Ember Wolf / Stone Golem</div></div></div><div class="item-actions"><button class="btn btn-xs btn-gold" data-action="craft" data-recipe="summon" data-arg="bloodrager" ${run.coins < 150 ? 'disabled' : ''}>Dmg</button><button class="btn btn-xs" data-action="craft" data-recipe="summon" data-arg="titan" ${run.coins < 150 ? 'disabled' : ''}>Tank</button></div></div>`);
       } else if (mode === 'craft_obelisk') {
         rows.push(`<div class="card-sub" style="padding:4px 2px">Summoning &amp; rune infusion unlock at higher Floor Complexity.</div>`);
       }
