@@ -897,18 +897,22 @@ window.Eldervale = window.Eldervale || {};
     }
 
     const bc = DH.Balance.combat;
-    const tri = styleMultiplier(pStats.style, target.style);
+    let tri = styleMultiplier(pStats.style, target.style);
+    if (tri < 1.0) {
+      const triLift = DH.State.getBlessingBonus('ward').triangleLift || 0;
+      if (triLift > 0) tri = Math.min(1.0, Number((tri + triLift).toFixed(3)));
+    }
     const vulnMult = target.vulnerableTimer > 0 ? bc.bossCounterVulnMult : 1.0;
     const variance = 0.85 + Math.random() * 0.32;
     const isCrit = Math.random() < pStats.critChance;
     const rawDmg = pStats.power * bc.autoAttackMult * tri * vulnMult * variance * (isCrit ? DH.Balance.stats.atk.critDmgMult : 1.0);
     const mitigated = Math.max(4, Math.round(rawDmg * (100 / (100 + target.defence * 0.7))));
 
-    // Melee builds Rage when dealing hits (boosted by Valor Rage Surge)
+    // Melee builds Rage when dealing hits (boosted by Valor Rage Surge & Ravager Relic)
     if (pStats.style === 'melee') {
       const mCfg = bc.resources && bc.resources.melee;
       const baseGain = ((mCfg && mCfg.gainOnHit) || 10) + (isCrit ? ((mCfg && mCfg.gainOnCritBonus) || 4) : 0);
-      const rageMult = 1 + (DH.State.getBlessingBonus('valor').rageGainPct || 0);
+      const rageMult = 1 + (DH.State.getBlessingBonus('valor').rageGainPct || 0) + (DH.State.getRingEffect('berserker').rageGainPct || 0) / 100;
       run.rage = Math.min(run.maxRage || 100, (run.rage || 0) + Math.round(baseGain * rageMult));
     }
 
@@ -1023,7 +1027,8 @@ window.Eldervale = window.Eldervale || {};
     if (room.kind !== 'home') {
       if (run.mana < run.maxMana) {
         const baseRegen = mgCfg.passiveRegenPerSec || bc.manaPassiveRegenPerSec || 0.25;
-        run.mana = Math.min(run.maxMana, run.mana + baseRegen * (1 + flowBless.resourceFlowPct) * dt);
+        const blazerRegen = DH.State.getRingEffect('blazer').manaRegenPerSec || 0;
+        run.mana = Math.min(run.maxMana, run.mana + (baseRegen + blazerRegen) * (1 + flowBless.resourceFlowPct) * dt);
       }
       if (run.focus < run.maxFocus) {
         const stance = state.combatStance || 'balanced';
@@ -1132,7 +1137,7 @@ window.Eldervale = window.Eldervale || {};
             run.mana = Math.max(0, run.mana - msCost);
           }
           if (pStats.style === 'melee') {
-            const rageMult = 1 + (DH.State.getBlessingBonus('valor').rageGainPct || 0);
+            const rageMult = 1 + (DH.State.getBlessingBonus('valor').rageGainPct || 0) + (DH.State.getRingEffect('berserker').rageGainPct || 0) / 100;
             run.rage = Math.min(run.maxRage || 100, (run.rage || 0) + Math.round((mCfg.gainOnTakeHit || 8) * rageMult));
           }
           run.hp = Math.max(0, run.hp - hit);
@@ -1179,7 +1184,11 @@ window.Eldervale = window.Eldervale || {};
     run[res.key] = Math.max(0, (run[res.key] || 0) - res.psCost);
     run.specialCdTotal = ps.cooldownMs;
     run.specialCdUntil = now + run.specialCdTotal;
-    const tri = styleMultiplier(pStats.style, target.style);
+    let tri = styleMultiplier(pStats.style, target.style);
+    if (tri < 1.0) {
+      const triLift = DH.State.getBlessingBonus('ward').triangleLift || 0;
+      if (triLift > 0) tri = Math.min(1.0, Number((tri + triLift).toFixed(3)));
+    }
     const vulnMult = target.vulnerableTimer > 0 ? bc.bossCounterVulnMult : 1.0;
     const variance = ps.varianceMin + Math.random() * ps.varianceRange;
     const isCrit = Math.random() < (pStats.critChance + ps.critBonus);

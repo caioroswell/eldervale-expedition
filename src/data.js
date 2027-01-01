@@ -1621,7 +1621,7 @@ window.Eldervale = window.Eldervale || {};
   const BB = DH.Balance.blessings;
   const ALTAR_BLESSINGS = [
     { id: 'valor',   name: 'Blessing of Valor',     icon: '⚔️', cost: BB.valor.baseCost,   maxTier: BB.maxTier, ...BB.valor,   desc: '+10% → +22% Damage, +12% → +24% Combat XP & +15% → +35% Ammo Saver / Rage Surge.' },
-    { id: 'ward',    name: 'Blessing of Flow',      icon: '❤️', cost: BB.ward.baseCost,    maxTier: BB.maxTier, ...BB.ward,    desc: '+15% → +35% Max HP, +30% → +70% Resource Flow (Mana/Focus/Rage) & -0.04× → -0.12× Triangle Ward.' },
+    { id: 'ward',    name: 'Blessing of Flow',      icon: '❤️', cost: BB.ward.baseCost,    maxTier: BB.maxTier, ...BB.ward,    desc: '+15% → +35% Max HP, +30% → +70% Resource Flow (Mana/Focus/Rage) & Triangle Ward (-0.04×→-0.12× incoming / +0.02×→+0.08× outgoing).' },
     { id: 'fortune', name: 'Blessing of Fortune',   icon: '💎', cost: BB.fortune.baseCost, maxTier: BB.maxTier, ...BB.fortune, desc: '+20% → +40% Rare Material drops & +15% → +35% Gathering XP.' },
     { id: 'craft',   name: 'Blessing of the Forge', icon: '🔨', cost: BB.craft.baseCost,   maxTier: BB.maxTier, ...BB.craft,   desc: '+12% → +28% Masterwork gear & 2× Consumables at Camp stations.' },
   ];
@@ -1737,9 +1737,9 @@ window.Eldervale = window.Eldervale || {};
   // --- Eldervale Relics (All 7 Permanently Active at 100%, sourced from DH.Balance.relics) ---
   const BR = DH.Balance.relics;
   const RING_CLASSES = [
-    { id: 'berserker', name: 'Ravager',     icon: '⚔️', desc: '+2.5% Melee dmg & +3.5 starting combat Rage per tier.', bonusPerTier: BR.classes.berserker.powerPctPerTier, maxTier: BR.maxTier },
+    { id: 'berserker', name: 'Ravager',     icon: '⚔️', desc: '+2.5% Melee dmg, +3.5 starting Rage & +2% Rage gain per tier.', bonusPerTier: BR.classes.berserker.powerPctPerTier, maxTier: BR.maxTier },
     { id: 'sniper',    name: 'Ranger',      icon: '🏹', desc: '+2.5% Ranged dmg, +1.2% Ranged crit & +3% Focus regen per tier.', bonusPerTier: BR.classes.sniper.powerPctPerTier, maxTier: BR.maxTier },
-    { id: 'blazer',    name: 'Runecaster',  icon: '🔥', desc: '+2.5% Magic dmg & -1.5% Mana cost per tier.', bonusPerTier: BR.classes.blazer.powerPctPerTier, maxTier: BR.maxTier },
+    { id: 'blazer',    name: 'Runecaster',  icon: '🔥', desc: '+2.5% Magic dmg, -1.5% Mana cost & +0.07 MP/s regen per tier.', bonusPerTier: BR.classes.blazer.powerPctPerTier, maxTier: BR.maxTier },
     { id: 'tank',      name: 'Warden',      icon: '🛡️', desc: '+1.5% Damage Reduction & +15 Max HP per tier.', bonusPerTier: BR.classes.tank.drPctPerTier, maxTier: BR.maxTier },
     { id: 'gatherer',  name: 'Harvester',   icon: '⛏️', desc: '+4% Gathering XP & +4% extra yield (all 4 skills) per tier.', bonusPerTier: BR.classes.gatherer.xpPctPerTier, maxTier: BR.maxTier },
     { id: 'artisan',   name: 'Forgemaster', icon: '🔨', desc: '+3% Save Mats & +3% Masterwork chance per tier.', bonusPerTier: BR.classes.artisan.saveMatPctPerTier, maxTier: BR.maxTier },
