@@ -551,8 +551,8 @@ window.Eldervale = window.Eldervale || {};
       ];
     } else if (tab === 'market' || tab === 'rewards') {
       items = [
-        { tab: 'market', label: 'Coin Merchant', active: tab === 'market' },
-        { tab: 'rewards', label: 'Quartermaster', active: tab === 'rewards' },
+        { tab: 'market', label: `${uiIcon('merchant_scales', '⚖️')} Coin Merchant`, active: tab === 'market' },
+        { tab: 'rewards', label: `${uiIcon('quartermaster', '🧔')} Quartermaster`, active: tab === 'rewards' },
       ];
     }
 
@@ -602,7 +602,7 @@ window.Eldervale = window.Eldervale || {};
       <div class="card" style="padding:7px 8px">
         <div class="hud-bars">
           <div class="bar-wrap">
-            <div class="bar-meta"><span>❤️ HP</span><span id="live-hp-txt">${Math.ceil(run.hp)}/${run.maxHp}</span></div>
+            <div class="bar-meta"><span>${uiIcon('con', '❤️')} HP</span><span id="live-hp-txt">${Math.ceil(run.hp)}/${run.maxHp}</span></div>
             <div class="bar-track">
               <div id="live-hp-fill" class="bar-fill bar-hp" style="width:${hpPct.toFixed(1)}%"></div>
               ${autoEatPct > 0 ? `<div class="bar-threshold" style="left:${autoEatPct}%" title="Auto-Eat at ${autoEatPct}% HP"></div>` : ''}
@@ -623,8 +623,8 @@ window.Eldervale = window.Eldervale || {};
       ? Math.max(0, Math.min(100, (1 - (run.attackTimer || 0) / Math.max(0.1, pStats.attackInterval)) * 100))
       : 0;
 
-    const styleIcons = { melee: '⚔️', ranged: '🏹', magic: '🪄' };
-    const swingVerbs = { melee: '⚔️ Swing', ranged: '🏹 Shot', magic: '🪄 Cast' };
+    const styleIcons = { melee: uiIcon('atk', '⚔️'), ranged: uiIcon('ranged_bow', '🏹'), magic: uiIcon('magic_wand', '🪄') };
+    const swingVerbs = { melee: `${uiIcon('atk', '⚔️')} Swing`, ranged: `${uiIcon('ranged_bow', '🏹')} Shot`, magic: `${uiIcon('magic_wand', '🪄')} Cast` };
     const autoEatPct = Math.round((typeof state.autoEatThreshold === 'number' ? state.autoEatThreshold : 0.35) * 100);
 
     const statusChips = [
@@ -643,7 +643,7 @@ window.Eldervale = window.Eldervale || {};
       statusChips.push(`<span class="chip" style="opacity:0.7">= Neutral</span>`);
     }
     if (pStats.synergy && pStats.synergy.count > 0) {
-      statusChips.push(`<span class="chip chip-accent" title="Matching-style armour synergy">🧩 +${Math.round(pStats.synergy.pct * 100)}%</span>`);
+      statusChips.push(`<span class="chip chip-accent" title="Matching-style armour synergy">${uiIcon('set_bonus', '🧩')} +${Math.round(pStats.synergy.pct * 100)}%</span>`);
     }
     const resInfo = DH.Combat.getResourceInfo(run, pStats);
     if (resInfo.usesAmmo) {
@@ -687,7 +687,7 @@ window.Eldervale = window.Eldervale || {};
         </div>
         <div class="hud-bars">
           <div class="bar-wrap">
-            <div class="bar-meta"><span>❤️ HP</span><span id="live-hp-txt">${Math.ceil(run.hp)}/${run.maxHp}</span></div>
+            <div class="bar-meta"><span>${uiIcon('con', '❤️')} HP</span><span id="live-hp-txt">${Math.ceil(run.hp)}/${run.maxHp}</span></div>
             <div class="bar-track">
               <div id="live-hp-fill" class="bar-fill bar-hp" style="width:${hpPct.toFixed(1)}%"></div>
               ${autoEatPct > 0 ? `<div class="bar-threshold" style="left:${autoEatPct}%" title="Auto-Eat at ${autoEatPct}% HP"></div>` : ''}
@@ -717,7 +717,7 @@ window.Eldervale = window.Eldervale || {};
     const combatLvl = DH.State.getCombatLevel();
     const fb = run.buffs && run.buffs.foodBuff && run.buffs.foodBuff.until > Date.now() ? run.buffs.foodBuff : null;
     const fbBadge = fb ? `<span class="badge badge-clear" title="${esc(fb.name)}">${fb.icon} +${fb.stat} (${formatRemainSec(fb.until - Date.now())})</span>` : '';
-    const styleIcons = { melee: '⚔️', ranged: '🏹', magic: '🪄' };
+    const styleIcons = { melee: uiIcon('atk', '⚔️'), ranged: uiIcon('ranged_bow', '🏹'), magic: uiIcon('magic_wand', '🪄') };
 
     let stanceTxt = '= Neutral';
     let stanceCls = '';
@@ -771,7 +771,7 @@ window.Eldervale = window.Eldervale || {};
 
         <div class="hud-bars">
           <div class="bar-wrap">
-            <div class="bar-meta"><span>❤️ HP</span><span id="live-hp-txt">${Math.ceil(run.hp)}/${run.maxHp}</span></div>
+            <div class="bar-meta"><span>${uiIcon('con', '❤️')} HP</span><span id="live-hp-txt">${Math.ceil(run.hp)}/${run.maxHp}</span></div>
             <div class="bar-track">
               <div id="live-hp-fill" class="bar-fill bar-hp" style="width:${hpPct.toFixed(1)}%"></div>
               ${autoEatPct > 0 ? `<div class="bar-threshold" style="left:${autoEatPct}%" title="Auto-Heal at ${autoEatPct}% HP"></div>` : ''}
@@ -798,22 +798,22 @@ window.Eldervale = window.Eldervale || {};
 
           <div class="combat-wheel-stage">
             <button id="live-heal-btn" class="cw-quad cw-nw is-heal ${healCount > 0 ? 'is-ready' : ''}" data-action="eat-best" ${healCount <= 0 ? 'disabled' : ''}>
-              <span class="cw-row"><span class="cw-ic">🧪</span><span class="cw-lbl">Heal</span></span>
+              <span class="cw-row"><span class="cw-ic">${uiIcon('heal_vial', '🧪')}</span><span class="cw-lbl">Heal</span></span>
               <span class="act-cnt cw-sub">${healCount}</span>
               <span class="cw-cd-bar"><span id="live-heal-cd-fill" class="cw-cd-fill"></span></span>
             </button>
             <button id="live-meal-btn" class="cw-quad cw-ne is-meal ${mealCount > 0 ? 'is-ready' : ''}" data-action="eat-best-meal" ${mealCount <= 0 ? 'disabled' : ''} title="Eat best meal for Well-Fed Stat Buff">
-              <span class="cw-row"><span class="cw-lbl">Meal</span><span class="cw-ic">🍖</span></span>
+              <span class="cw-row"><span class="cw-lbl">Meal</span><span class="cw-ic">${uiIcon('meal_meat', '🍖')}</span></span>
               <span class="act-cnt cw-sub">${mealCount}</span>
               <span class="cw-cd-bar"><span id="live-meal-cd-fill" class="cw-cd-fill"></span></span>
             </button>
             <button id="live-mana-btn" class="cw-quad cw-sw is-mana ${manaCount > 0 ? 'is-ready' : ''}" data-action="drink-pot-eff" data-eff="mana" ${manaCount <= 0 ? 'disabled' : ''}>
-              <span class="cw-row"><span class="cw-ic">🔵</span><span class="cw-lbl">Mana</span></span>
+              <span class="cw-row"><span class="cw-ic">${uiIcon('mana_orb', '🔵')}</span><span class="cw-lbl">Mana</span></span>
               <span class="act-cnt cw-sub">${manaCount}</span>
               <span class="cw-cd-bar"><span id="live-mana-cd-fill" class="cw-cd-fill"></span></span>
             </button>
             <button class="cw-quad cw-se is-flee ${inDanger ? 'is-danger-ready' : ''}" data-action="flee-room" ${!inDanger ? 'disabled' : ''} title="Retreat to the last completed safe room">
-              <span class="cw-row"><span class="cw-lbl">Flee</span><span class="cw-ic">🏃</span></span>
+              <span class="cw-row"><span class="cw-lbl">Flee</span><span class="cw-ic">${uiIcon('flee_boots', '🏃')}</span></span>
               <span class="cw-sub">${inDanger ? 'Retreat' : 'Safe'}</span>
             </button>
 
@@ -823,16 +823,16 @@ window.Eldervale = window.Eldervale || {};
                 <circle id="live-special-ring" class="cw-cd-ring" cx="40" cy="40" r="36" stroke-dasharray="226.19" stroke-dashoffset="${canStrike ? '0' : '226.19'}" style="stroke:${canStrike ? '#22c55e' : '#ef4444'}"/>
               </svg>
               <span class="cw-hub-ring" aria-hidden="true"></span>
-              <span class="cw-hub-ic">⚡</span>
+              <span class="cw-hub-ic">${uiIcon('lightning_speed', '⚡')}</span>
               <span class="cw-hub-lbl">Strike</span>
               <span id="live-special-cost" class="cw-hub-cost">${res.psCost} ${res.shortLabel}</span>
             </button>
           </div>
 
           <div class="combat-buff-strip">
-            <button class="cw-buff-btn" data-action="drink-pot-eff" data-eff="combat" ${combatPotCount <= 0 ? 'disabled' : ''}>🔥 Combat <strong>${combatPotCount}</strong></button>
-            <button class="cw-buff-btn" data-action="drink-pot-eff" data-eff="skill" ${skillPotCount <= 0 ? 'disabled' : ''}>🟢 Skill <strong>${skillPotCount}</strong></button>
-            <button class="cw-buff-btn" data-action="drink-pot-eff" data-eff="rejuv" ${rejuvCount <= 0 ? 'disabled' : ''}>💖 Rejuv <strong>${rejuvCount}</strong></button>
+            <button class="cw-buff-btn" data-action="drink-pot-eff" data-eff="combat" ${combatPotCount <= 0 ? 'disabled' : ''}>${uiIcon('boost_combat_low', '🔥')} Combat <strong>${combatPotCount}</strong></button>
+            <button class="cw-buff-btn" data-action="drink-pot-eff" data-eff="skill" ${skillPotCount <= 0 ? 'disabled' : ''}>${uiIcon('boost_gather_low', '🟢')} Skill <strong>${skillPotCount}</strong></button>
+            <button class="cw-buff-btn" data-action="drink-pot-eff" data-eff="rejuv" ${rejuvCount <= 0 ? 'disabled' : ''}>${uiIcon('heal_vial', '💖')} Rejuv <strong>${rejuvCount}</strong></button>
           </div>
         </div>
       </div>
@@ -1257,7 +1257,7 @@ window.Eldervale = window.Eldervale || {};
         </div>
       `;
     }).join('');
-    openSheet('🪣 Compost Bin', `
+    openSheet(`${uiIcon('compost_bucket', '🪣')} Compost Bin`, `
       ${applySection}
       <div class="card-sub" style="margin-bottom:6px"><strong>Brew Compost</strong> — Herbs &amp; Crops in Strongbox: <strong>${orgCount}</strong></div>
       <div class="list-stack">${rows}</div>
@@ -1492,7 +1492,7 @@ window.Eldervale = window.Eldervale || {};
           ${isReady
             ? `<button class="btn btn-xs btn-success farm-btn" data-action="garden-harvest" data-plot="${i}">${SVG.harvest} Harvest</button>`
             : (!cDef && totalCompost > 0
-                ? `<button class="btn btn-xs farm-btn" data-action="garden-open-compost" data-plot="${i}">🪣 Add Compost</button>`
+                ? `<button class="btn btn-xs farm-btn" data-action="garden-open-compost" data-plot="${i}">${uiIcon('compost_bucket', '🪣')} Add Compost</button>`
                 : ``)}
         </div>
       `;
@@ -1564,8 +1564,8 @@ window.Eldervale = window.Eldervale || {};
             ${isReady
               ? `<button class="btn btn-xs btn-success farm-tree-btn" data-action="garden-harvest" data-plot="${treeKey}">${SVG.harvest} Harvest</button>`
               : (!tp.compostId && totalCompost > 0
-                  ? `<button class="btn btn-xs farm-tree-btn" data-action="garden-open-compost" data-plot="${treeKey}">🪣 Compost</button>`
-                  : `<div class="farm-plot-sub">${tp.compostId ? '🪣 Composted' : 'Growing timber…'}</div>`)}
+                  ? `<button class="btn btn-xs farm-tree-btn" data-action="garden-open-compost" data-plot="${treeKey}">${uiIcon('compost_bucket', '🪣')} Compost</button>`
+                  : `<div class="farm-plot-sub">${tp.compostId ? `${uiIcon('compost_bucket', '🪣')} Composted` : 'Growing timber…'}</div>`)}
           </div>
         </div>
       `;
@@ -1967,7 +1967,7 @@ window.Eldervale = window.Eldervale || {};
         <div class="card card-themed predive-card">
           <div class="predive-readiness-row">
             <button class="predive-ready-pill ${relicTotals.total <= 0 ? 'is-empty' : ''}" data-action="open-monolith-relic" title="Open Eldervale Relics at the Monolith">
-              <span class="predive-ready-txt">🔮 Relics T${relicTotals.total}/${relicTotals.max}</span>
+              <span class="predive-ready-txt">${uiIcon('relics', '🔮')} Relics T${relicTotals.total}/${relicTotals.max}</span>
               <span class="predive-ready-chev">›</span>
             </button>
             <button class="predive-ready-pill ${!activeBlessing ? 'is-empty' : ''}" data-action="open-monolith-blessing" title="Open Monolith Blessings">
@@ -2021,8 +2021,8 @@ window.Eldervale = window.Eldervale || {};
 
           <div class="predive-section predive-section-bordered">
             <div class="predive-row-head">
-              <span class="predive-label">Dungeon Pack <span class="predive-pack-count">${packIds.length}/${maxPackSlots} • Max ${packLimit}</span></span>
-              <button type="button" class="btn btn-xs btn-gold" data-action="refill-pack" ${!hasPackTemplate ? 'disabled' : ''} title="Refill Pack from Strongbox up to ${packLimit}">Refill</button>
+              <span class="predive-label">${uiIcon('dungeon_pack', '🎒')} Dungeon Pack <span class="predive-pack-count">${packIds.length}/${maxPackSlots} • Max ${packLimit}</span></span>
+              <button type="button" class="btn btn-xs btn-gold" data-action="refill-pack" ${!hasPackTemplate ? 'disabled' : ''} title="Refill Pack from Strongbox up to ${packLimit}">${uiIcon('refill', '🔁')} Refill</button>
             </div>
             <div class="predive-pack-grid" style="--pack-cols:${Math.min(4, Math.max(2, maxPackSlots))}">
               ${packSlotTiles.join('')}
@@ -2031,7 +2031,7 @@ window.Eldervale = window.Eldervale || {};
         </div>
 
         <button class="btn btn-primary btn-block" style="min-height:46px;font-size:13px" data-action="start-floor" ${!floorUnlocked || (setup.size === 'large' && !largeOk) ? 'disabled' : ''}>
-          Enter ${floorTheme.name} — Floor ${setup.floor} (DLv.${dungeonLvl} • ${packedCount} Packed)
+          ${uiIcon('enter_door', '🚪')} Enter ${floorTheme.name} — Floor ${setup.floor} (DLv.${dungeonLvl} • ${packedCount} Packed)
         </button>
         ${!floorUnlocked ? `<div class="card-sub text-neg" style="text-align:center">Requires Expedition Lv.${floorReq} (You: ${dgLvl}) & Floor ${setup.floor - 1} cleared.</div>` : ''}
 
@@ -2155,7 +2155,7 @@ window.Eldervale = window.Eldervale || {};
       const cells = [];
       if (newEs.power || curEs.power) cells.push(`<div class="cmp-cell"><span>⚔️ Pwr</span><span><strong>${newEs.power}</strong> ${fmtDelta(newEs.power, curEs.power)}</span></div>`);
       if (newEs.armour || curEs.armour) cells.push(`<div class="cmp-cell"><span>🛡️ Arm</span><span><strong>${newEs.armour}</strong> ${fmtDelta(newEs.armour, curEs.armour)}</span></div>`);
-      if (newEs.hpBonus || curEs.hpBonus) cells.push(`<div class="cmp-cell"><span>❤️ HP</span><span><strong>+${newEs.hpBonus}</strong> ${fmtDelta(newEs.hpBonus, curEs.hpBonus)}</span></div>`);
+      if (newEs.hpBonus || curEs.hpBonus) cells.push(`<div class="cmp-cell"><span>${uiIcon('con', '❤️')} HP</span><span><strong>+${newEs.hpBonus}</strong> ${fmtDelta(newEs.hpBonus, curEs.hpBonus)}</span></div>`);
       for (const [k, lbl] of [['atk', 'ATK'], ['str', 'STR'], ['con', 'CON'], ['int', 'INT'], ['per', 'PER']]) {
         const nv = newEs.gearStats[k] || 0;
         const cv = curEs.gearStats[k] || 0;
@@ -3474,7 +3474,7 @@ window.Eldervale = window.Eldervale || {};
         <div class="split-left loadout-pane">
           <div class="card card-themed">
             <div class="card-header" style="margin-bottom:4px">
-              <div class="card-title">🛡️ Loadout</div>
+              <div class="card-title">${uiIcon('armour', '🛡️')} Loadout</div>
               <div style="display:flex;align-items:center;gap:4px">
                 ${activeIdx !== null
                   ? `<button class="btn btn-xs" data-action="open-preset-icons" data-idx="${activeIdx}" title="Change Loadout Style Icon">${activeIcon}</button>
@@ -3487,9 +3487,9 @@ window.Eldervale = window.Eldervale || {};
                 <div class="loadout-stat-row"><span>${uiIcon('atk', '⚔️')} Power</span><strong>${Math.round(totalPwr)}</strong></div>
                 <div class="loadout-stat-row"><span>${uiIcon('armour', '🛡️')} Armour</span><strong>${Math.round(totalArm)}</strong></div>
                 <div class="loadout-stat-row"><span>${uiIcon('con', '❤️')} Max HP</span><strong>${Math.round(totalHp)}</strong></div>
-                <div class="loadout-stat-row"><span>✨ Max MP</span><strong>${b.maxMana}</strong></div>
+                <div class="loadout-stat-row"><span>${uiIcon('max_mp', '✨')} Max MP</span><strong>${b.maxMana}</strong></div>
                 <button class="loadout-stat-row is-relic" data-action="open-monolith-relic" title="Open Monolith to upgrade your Eldervale Relics">
-                  <span>🔮 Relics</span>
+                  <span>${uiIcon('relics', '🔮')} Relics</span>
                   <strong>T${relicTotals.total}/${relicTotals.max} ›</strong>
                 </button>
                 <div class="loadout-stat-row ${synergy.count > 0 ? 'is-accent' : ''}" title="+4% accuracy & damage per armour piece matching your weapon style">
@@ -4226,7 +4226,7 @@ window.Eldervale = window.Eldervale || {};
     const saveCard = !inRun
       ? `
         <div class="card">
-          <div class="card-header"><div class="card-title">Career Records</div></div>
+          <div class="card-header"><div class="card-title">${uiIcon('career_trophy', '🏆')} Career Records</div></div>
           <div class="breakdown-table">
             <div class="breakdown-row"><span>Floors Cleared / Bosses</span><strong>${state.records.floorsCleared} / ${state.records.bossesDefeated}</strong></div>
             <div class="breakdown-row"><span>Monsters Slain / Puzzles</span><strong>${state.records.totalKills} / ${state.records.puzzlesSolved}</strong></div>
@@ -4241,7 +4241,7 @@ window.Eldervale = window.Eldervale || {};
         <div class="split-left">
           <div class="card card-themed">
             <div class="card-header">
-              <div class="card-title">Skills & Levels</div>
+              <div class="card-title">${uiIcon('skills_chart', '📈')} Skills & Levels</div>
               <span class="card-sub">Tap ring for XP</span>
             </div>
             <div class="skill-grid">${skillCards}</div>
@@ -4254,7 +4254,7 @@ window.Eldervale = window.Eldervale || {};
         <div class="split-right">
           <div class="card">
             <div class="card-header" style="margin-bottom:4px">
-              <div class="card-title">Attributes</div>
+              <div class="card-title">${uiIcon('attributes_star', '⭐')} Attributes</div>
               <span class="chip ${pts > 0 ? 'chip-gold' : ''}">${pts} Pts</span>
             </div>
             <div class="attr-list">${statRows}</div>
@@ -4432,7 +4432,7 @@ window.Eldervale = window.Eldervale || {};
           </div>
         </div>
         <div class="map-legend">
-          <span>🏠 Home</span><span>💀 Boss</span><span>🧩 Puzzle</span><span>🔑 Key</span><span>✨ Loot</span><span>⛏️ Node</span>
+          <span>${uiIcon('map_home', '🏠')} Home</span><span>${uiIcon('map_boss_skull', '💀')} Boss</span><span>${uiIcon('map_puzzle', '🧩')} Puzzle</span><span>${uiIcon('map_key', '🔑')} Key</span><span>${uiIcon('drops_chest', '✨')} Loot</span><span>${uiIcon('pickaxe', '⛏️')} Node</span>
           <span style="color:#f43f5e">■ Guard</span><span style="color:#fbbf24">■ Key</span><span style="color:#38bdf8">■ Skill</span>
         </div>
       </div>
@@ -4455,14 +4455,14 @@ window.Eldervale = window.Eldervale || {};
     const room = run.map.rooms[run.currentKey];
 
     const badges = [];
-    if (room.kind === 'home') badges.push(`<span class="badge badge-crit">🏠 Home Base</span>`);
-    else if (room.kind === 'boss') badges.push(`<span class="badge badge-boss">💀 Boss Chamber</span>`);
-    else if (room.kind === 'puzzle') badges.push(`<span class="badge badge-puzzle">🧩 Puzzle Room</span>`);
+    if (room.kind === 'home') badges.push(`<span class="badge badge-crit">${uiIcon('map_home', '🏠')} Home Base</span>`);
+    else if (room.kind === 'boss') badges.push(`<span class="badge badge-boss">${uiIcon('map_boss_skull', '💀')} Boss Chamber</span>`);
+    else if (room.kind === 'puzzle') badges.push(`<span class="badge badge-puzzle">${uiIcon('map_puzzle', '🧩')} Puzzle Room</span>`);
     else badges.push(`<span class="badge">🪨 Chamber</span>`);
 
     const isCompleted = DH.Dungeon.isRoomCompleted(run, room);
     if (isCompleted && room.kind !== 'home') badges.push(`<span class="badge badge-clear">✓ Cleared</span>`);
-    if (run.pgsKey === room.key) badges.push(`<span class="badge" style="color:#38bdf8">🌀 Waystone</span>`);
+    if (run.pgsKey === room.key) badges.push(`<span class="badge" style="color:#38bdf8">${uiIcon('map_waystone', '🌀')} Waystone</span>`);
 
     const aliveCount = room.monsters ? room.monsters.filter((m) => m.hp > 0).length : 0;
     const hasUnsolvedPuzzle = !!(room.kind === 'puzzle' && room.puzzle && !room.puzzle.solved);
@@ -4488,11 +4488,11 @@ window.Eldervale = window.Eldervale || {};
     if (room.kind === 'boss' && run.bossDefeated && !aliveCount && lootCount === 0 && nodeCount === 0 && !run.activeGather) {
       bossCompleteHtml = `
         <div class="chamber-cleared-stage boss-vanquished-stage">
-          <div class="chamber-cleared-emblem is-victory">🏆</div>
+          <div class="chamber-cleared-emblem is-victory">${uiIcon('map_trophy', '🏆')}</div>
           <div class="chamber-cleared-title" style="color:#E8C068">Floor ${run.floor} Boss Vanquished!</div>
           <div class="card-sub" style="text-align:center;max-width:300px">Store your gathered materials &amp; rare reagents, claim Expedition XP &amp; 20% Tokens, or trade with the Peddler.</div>
           <div style="display:flex;gap:8px;width:100%;margin-top:6px">
-            <button class="btn btn-sm" data-action="open-smuggler-sheet" style="flex:1">🧔 Peddler</button>
+            <button class="btn btn-sm" data-action="open-smuggler-sheet" style="flex:1">${uiIcon('quartermaster', '🧔')} Peddler</button>
             <button class="btn btn-success" data-action="finish-floor" style="flex:1.6">✨ Finish &amp; Strongbox Loot</button>
           </div>
         </div>
@@ -4501,13 +4501,13 @@ window.Eldervale = window.Eldervale || {};
 
     let tickerRightHtml = `<span class="room-ticker-pill is-safe">✓ Safe</span>`;
     if (hasBossMech) {
-      tickerRightHtml = `<span class="room-ticker-pill is-danger">🚨 Counter!</span>`;
+      tickerRightHtml = `<span class="room-ticker-pill is-danger">${uiIcon('warning_counter', '🚨')} Counter!</span>`;
     } else if (aliveCount > 0) {
       tickerRightHtml = `<span class="room-ticker-pill is-combat">⚔️ ${aliveCount} ${aliveCount === 1 ? 'Enemy' : 'Enemies'}</span>`;
     } else if (nodeCount > 0) {
       tickerRightHtml = `<span class="room-ticker-pill is-node">⛏️ ${nodeCount}</span>`;
     } else if (room.kind === 'home') {
-      tickerRightHtml = `<span class="room-ticker-pill is-safe">🏠 Rested</span>`;
+      tickerRightHtml = `<span class="room-ticker-pill is-safe">${uiIcon('map_home', '🏠')} Rested</span>`;
     }
 
     const stageCardHtml = (bodyHtml || bossCompleteHtml)
@@ -4604,14 +4604,14 @@ window.Eldervale = window.Eldervale || {};
           <div class="chamber-cleared-title">✓ Room Cleared</div>
           <div class="card-sub" style="text-align:center">${room.autoMapDone ? 'Returning to Map...' : 'All clear! Open the Map to advance to the next room.'}</div>
           <div class="chamber-cleared-pills">
-            <span class="badge">🚪 ${openDoors} Open</span>
+            <span class="badge">${uiIcon('enter_door', '🚪')} ${openDoors} Open</span>
           </div>
         </div>
       `;
     }
     const m = DH.Combat.getActiveTarget(run) || alive[0];
     const pStats = DH.Combat.getPlayerStats(run);
-    const styleIcons = { melee: '⚔️', ranged: '🏹', magic: '🪄' };
+    const styleIcons = { melee: uiIcon('atk', '⚔️'), ranged: uiIcon('ranged_bow', '🏹'), magic: uiIcon('magic_wand', '🪄') };
 
     const totalCount = room.monsters.length;
     const defeatedCount = totalCount - alive.length;
@@ -4632,10 +4632,10 @@ window.Eldervale = window.Eldervale || {};
         : `<span class="badge">= Neutral</span>`;
 
     const traitBadges = [];
-    if (m.stunTimer > 0) traitBadges.push(`<span class="badge">💫 Stunned</span>`);
-    if (m.vulnerableTimer > 0) traitBadges.push(`<span class="badge badge-clear">🎯 +40% Vuln (${Math.ceil(m.vulnerableTimer)}s)</span>`);
+    if (m.stunTimer > 0) traitBadges.push(`<span class="badge">${uiIcon('status_stun_vuln', '💫')} Stunned</span>`);
+    if (m.vulnerableTimer > 0) traitBadges.push(`<span class="badge badge-clear">${uiIcon('status_stun_vuln', '🎯')} +40% Vuln (${Math.ceil(m.vulnerableTimer)}s)</span>`);
     if (m.isBoss && m.mechanicName && !m.mechanicActive) {
-      traitBadges.push(`<span class="badge badge-boss">👑 ${esc(m.mechanicName)}</span>`);
+      traitBadges.push(`<span class="badge badge-boss">${uiIcon('boss_crown', '👑')} ${esc(m.mechanicName)}</span>`);
     }
 
     const enemyRawMaxHit = Math.max(1, Math.round(m.maxHit || 12));
@@ -4651,7 +4651,7 @@ window.Eldervale = window.Eldervale || {};
     const mechAlert = m.isBoss && m.mechanicActive
       ? `<div class="boss-mechanic-alert is-overlay" role="alertdialog" aria-label="${esc(m.mechanicName)}">
            <div class="boss-mech-head">
-             <span class="boss-mech-title">🚨 ${esc(m.mechanicName)}</span>
+             <span class="boss-mech-title">${uiIcon('warning_counter', '🚨')} ${esc(m.mechanicName)}</span>
              <span class="boss-mech-timer"><span id="live-mech-win">${m.mechanicWindow.toFixed(1)}</span>s</span>
            </div>
            <div class="boss-mech-desc">${esc(m.mechanicPrompt)}</div>
@@ -4663,7 +4663,7 @@ window.Eldervale = window.Eldervale || {};
       : '';
 
     const footerLabel = m.isBoss && totalCount === 1
-      ? '👑 Boss Encounter'
+      ? `${uiIcon('boss_crown', '👑')} Boss Encounter`
       : `Enemy ${defeatedCount + 1} of ${totalCount}`;
 
     const singleCard = `
@@ -4683,7 +4683,7 @@ window.Eldervale = window.Eldervale || {};
 
             <div class="monster-bar-group">
               <div class="monster-bar-meta">
-                <span>❤️ HP</span>
+                <span>${uiIcon('con', '❤️')} HP</span>
                 <strong id="enemy-hp-txt-${m.uid}">${Math.ceil(m.hp)} / ${m.maxHp}</strong>
               </div>
               <div class="bar-track monster-bar-track">
@@ -4693,7 +4693,7 @@ window.Eldervale = window.Eldervale || {};
 
             <div class="monster-bar-group">
               <div class="monster-bar-meta">
-                <span>⏱ Attack</span>
+                <span>${uiIcon('timer_clock', '⏱')} Attack</span>
                 <strong>${maxCd.toFixed(1)}s</strong>
               </div>
               <div class="bar-track monster-bar-track">
@@ -4702,11 +4702,11 @@ window.Eldervale = window.Eldervale || {};
             </div>
 
             <div class="monster-stat-strip">
-              <span class="monster-stat-pill">⚔️ ATK <strong>${enemyRawMaxHit}</strong></span>
-              <span class="monster-stat-pill">🛡️ DEF <strong>${enemyDef}</strong></span>
+              <span class="monster-stat-pill">${uiIcon('atk', '⚔️')} ATK <strong>${enemyRawMaxHit}</strong></span>
+              <span class="monster-stat-pill">${uiIcon('armour', '🛡️')} DEF <strong>${enemyDef}</strong></span>
               <span class="monster-stat-pill">💥 Max <strong class="text-neg">${enemyMitMaxHit}</strong></span>
               <span class="monster-stat-pill">✨ XP <strong>${enemyXp}</strong></span>
-              <span class="monster-stat-pill">🪙 <strong>${enemyCoins}</strong></span>
+              <span class="monster-stat-pill">${uiIcon('coin_gold', '🪙')} <strong>${enemyCoins}</strong></span>
             </div>
           </div>
 
@@ -4728,7 +4728,7 @@ window.Eldervale = window.Eldervale || {};
             </div>
           </div>
           <button type="button" class="btn btn-xs monster-drops-pill" data-action="view-enemy-drops" data-uid="${m.uid}">
-            🎁 View Drops
+            ${uiIcon('drops_chest', '🎁')} View Drops
           </button>
         </div>
       </div>
@@ -4798,7 +4798,7 @@ window.Eldervale = window.Eldervale || {};
     return `
       <div class="card" id="room-gathering-card">
         <div class="card-header" style="margin-bottom:6px">
-          <div class="card-title">🌿 Room Gathering</div>
+          <div class="card-title">${uiIcon('herb_sickle', '🌿')} Room Gathering</div>
           <button type="button" class="room-gather-skip-btn" data-action="skip-gathering-to-map">Skip / Leave Room</button>
         </div>
         <div class="room-node-token-grid">${tokenBtns}</div>
@@ -5142,7 +5142,7 @@ window.Eldervale = window.Eldervale || {};
     const subtabs = `
       <div class="subtab-bar" style="margin-bottom:10px">
         <button class="subtab ${sub === 'table' ? 'active' : ''}" data-action="home-subtab" data-sub="table">📦 Table</button>
-        ${compDef.hasSmuggler ? `<button class="subtab ${sub === 'smuggler' ? 'active' : ''}" data-action="home-subtab" data-sub="smuggler">🧔 Peddler</button>` : ''}
+        ${compDef.hasSmuggler ? `<button class="subtab ${sub === 'smuggler' ? 'active' : ''}" data-action="home-subtab" data-sub="smuggler">${uiIcon('quartermaster', '🧔')} Peddler</button>` : ''}
         ${compDef.hasCrafting ? `<button class="subtab ${sub === 'craft' ? 'active' : ''}" data-action="home-subtab" data-sub="craft">🔨 Crafting</button>` : ''}
         <button class="subtab ${sub === 'guide' ? 'active' : ''}" data-action="home-subtab" data-sub="guide">❓ Guide</button>
       </div>
@@ -5430,7 +5430,7 @@ window.Eldervale = window.Eldervale || {};
       <div class="map-tab-shell">
         <div class="card map-grid-card">
           <div class="card-header" style="margin-bottom:6px">
-            <div class="card-title">🗺️ Floor ${run.floor} Grid (${run.map.cols}×${run.map.rows})</div>
+            <div class="card-title">${uiIcon('expedition', '🗺️')} Floor ${run.floor} Grid (${run.map.cols}×${run.map.rows})</div>
             <span class="chip chip-accent">${explored}/${run.map.roomCount}</span>
           </div>
           ${renderMinimap(run, false)}
@@ -5588,25 +5588,25 @@ window.Eldervale = window.Eldervale || {};
         <div class="split-left loadout-pane">
           <div class="card card-themed">
             <div class="card-header" style="margin-bottom:4px">
-              <div class="card-title">🛡️ Loadout</div>
+              <div class="card-title">${uiIcon('armour', '🛡️')} Loadout</div>
             </div>
             <div class="loadout-split-row">
               <div class="loadout-stats-col">
-                <div class="loadout-stat-row"><span>⚔️ Power</span><strong>${pStats.power}</strong></div>
-                <div class="loadout-stat-row"><span>🛡️ Armour</span><strong>${pStats.armour}</strong></div>
-                <div class="loadout-stat-row"><span>❤️ Max HP</span><strong>${pStats.maxHp}</strong></div>
-                <div class="loadout-stat-row"><span>✨ Max MP</span><strong>${pStats.maxMana}</strong></div>
+                <div class="loadout-stat-row"><span>${uiIcon('atk', '⚔️')} Power</span><strong>${pStats.power}</strong></div>
+                <div class="loadout-stat-row"><span>${uiIcon('armour', '🛡️')} Armour</span><strong>${pStats.armour}</strong></div>
+                <div class="loadout-stat-row"><span>${uiIcon('con', '❤️')} Max HP</span><strong>${pStats.maxHp}</strong></div>
+                <div class="loadout-stat-row"><span>${uiIcon('max_mp', '✨')} Max MP</span><strong>${pStats.maxMana}</strong></div>
                 <div class="loadout-stat-row is-relic" style="cursor:default" title="All 7 Eldervale Relics active at 100%">
-                  <span>🔮 Relics</span>
+                  <span>${uiIcon('relics', '🔮')} Relics</span>
                   <strong>T${relicTotals.total}/${relicTotals.max}</strong>
                 </div>
                 <div class="loadout-stat-row ${synergy.count > 0 ? 'is-accent' : ''}" title="+4% accuracy & damage per armour piece matching your weapon style">
-                  <span>🧩 Set ${synergy.count}/${synergy.max}</span>
+                  <span>${uiIcon('set_bonus', '🧩')} Set ${synergy.count}/${synergy.max}</span>
                   <strong>+${Math.round(synergy.pct * 100)}%</strong>
                 </div>
                 ${run.equipment.weapon ? `<div class="loadout-stat-row"><span>${uiIcon('grip', '✋')} Grip</span><strong>${twoH ? '2H' : '1H'}</strong></div>` : ''}
                 <button class="loadout-stat-row" style="cursor:pointer" data-action="open-settings" title="Change Auto-Heal HP threshold">
-                  <span>🧪 Auto-Heal</span>
+                  <span>${uiIcon('heal_vial', '🧪')} Auto-Heal</span>
                   <strong>${Math.round((typeof state.autoEatThreshold === 'number' ? state.autoEatThreshold : 0.35) * 100) > 0 ? Math.round((typeof state.autoEatThreshold === 'number' ? state.autoEatThreshold : 0.35) * 100) + '% ›' : 'Off ›'}</strong>
                 </button>
               </div>
@@ -5621,9 +5621,9 @@ window.Eldervale = window.Eldervale || {};
         <div class="split-right">
           <div class="card">
             <div class="card-header">
-              <div class="card-title">🎒 Dungeon Pack (${bagIds.length}/${allBagIds.length})</div>
+              <div class="card-title">${uiIcon('pack_bag', '🎒')} Dungeon Pack (${bagIds.length}/${allBagIds.length})</div>
               ${runUpgradeIds.length > 0
-                ? `<button type="button" class="btn btn-xs btn-success" data-action="run-equip-upgrades">⚡ Equip Upgrades (${runUpgradeIds.length})</button>`
+                ? `<button type="button" class="btn btn-xs btn-success" data-action="run-equip-upgrades">${uiIcon('lightning_speed', '⚡')} Equip Upgrades (${runUpgradeIds.length})</button>`
                 : `<span class="card-sub">Tap tile to use</span>`}
             </div>
             ${bagFilterBar}
@@ -5641,13 +5641,13 @@ window.Eldervale = window.Eldervale || {};
     const est = DH.Dungeon.calculateFloorRewards(run);
     return `
       <div class="card card-themed">
-        <div class="card-header"><div class="card-title">📜 Floor Projection</div><span class="chip chip-token">🔮 ~${est.tokens.toLocaleString()}</span></div>
+        <div class="card-header"><div class="card-title">${uiIcon('scroll_projection', '📜')} Floor Projection</div><span class="chip chip-token">${uiIcon('relic_token', '🔮')} ~${est.tokens.toLocaleString()}</span></div>
         ${renderBreakdownHtml(est)}
       </div>
       <div class="card">
-        <div class="card-header"><div class="card-title">🔥 Return to Campfire</div></div>
+        <div class="card-header"><div class="card-title">${uiIcon('blazer', '🔥')} Return to Campfire</div></div>
         <div class="card-sub" style="margin-bottom:8px">Returning early extracts your gathered materials, rare Dungeon reagents, and 60% of Rusty Coins as Gold straight into your Strongbox!</div>
-        <button class="btn btn-danger btn-block" data-action="abandon-floor">🔥 Return to Campfire & Strongbox Loot</button>
+        <button class="btn btn-danger btn-block" data-action="abandon-floor">${uiIcon('blazer', '🔥')} Return to Campfire & Strongbox Loot</button>
       </div>
     `;
   }
@@ -5674,8 +5674,8 @@ window.Eldervale = window.Eldervale || {};
       <div class="card-sub">The Dungeon Peddler extracted your Tokens, Gold, and Dungeon materials to your Strongbox!</div>
       ${renderBreakdownHtml(summary)}
       <div style="display:flex;gap:8px;margin-top:6px">
-        <button class="btn btn-block" data-action="exit-to-town">🔥 Return to Campfire</button>
-        <button class="btn btn-primary btn-block" data-action="quick-next-floor">⚔️ Next Floor</button>
+        <button class="btn btn-block" data-action="exit-to-town">${uiIcon('blazer', '🔥')} Return to Campfire</button>
+        <button class="btn btn-primary btn-block" data-action="quick-next-floor">${uiIcon('combat', '⚔️')} Next Floor</button>
       </div>
     `);
   }
