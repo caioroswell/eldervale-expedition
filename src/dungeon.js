@@ -761,7 +761,7 @@ window.Eldervale = window.Eldervale || {};
     if (isHealPot) {
       run.healCdTotal = (isAuto && opts.cooldownMs > 0)
         ? opts.cooldownMs
-        : Math.round(DH.State.getAutoEatCooldownSec() * 1000);
+        : Math.min(3000, Math.round(DH.State.getAutoEatCooldownSec() * 1000));
       run.healCdUntil = now + run.healCdTotal;
     }
     if (isManaPot) {
@@ -2263,9 +2263,10 @@ window.Eldervale = window.Eldervale || {};
       const reqItem = DH.Data.ITEMS[pick.id];
       const goldReward = Math.max(ba.minGold, Math.round(pick.qty * (reqItem.price || ba.fallbackItemPrice) * ba.goldPriceMult + t * ba.goldTierStipend));
       const rareMat = t >= 7 ? 'warped_crystal' : t >= 6 ? 'occult_essence' : t >= 4 ? 'dungeon_core' : t >= 2 ? 'frost_shard' : null;
+      const gotRare = !!(rareMat && Math.random() < ba.cacheRareMatChance);
       const cache = [
         { id: Math.random() < ba.cacheOreChance ? `ore_t${t}` : `log_t${t}`, qty: 4 + Math.floor(Math.random() * 3) },
-        { id: rareMat && Math.random() < ba.cacheRareMatChance ? rareMat : 'gem_shard', qty: rareMat ? 1 : 3 },
+        { id: gotRare ? rareMat : 'gem_shard', qty: gotRare ? 1 : 3 },
       ];
       return applyGuildRankToContract({
         uid: `ct_a_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,

@@ -272,7 +272,7 @@ window.Eldervale = window.Eldervale || {};
       mobCoinsMaxBase: 40,
       mobCoinsMaxLinear: 13,
 
-      bossHpMult: 8.2,
+      bossHpMult: 7.6,
       bossDefMult: 1.2,
       bossDmgMult: 2.05,
       bossXpMult: 3.4,
@@ -290,7 +290,7 @@ window.Eldervale = window.Eldervale || {};
       powerStrike: {
         manaCost: 15,
         costs: { magic: 15, melee: 35, ranged: 35 },
-        cooldownMs: 2500,
+        cooldownMs: 4500,
         dmgMult: 1.85,
         critBonus: 0.12,
         varianceMin: 0.94,
@@ -456,7 +456,7 @@ window.Eldervale = window.Eldervale || {};
         fallbackItemPrice: 15,
         goldPriceMult: 1.5,
         goldTierStipend: 90,
-        xpGatherMult: 1.5,
+        xpGatherMult: 2.5,
         cacheHerbChance: 0.5,
         cacheQtyLowChance: 0.5,
       },
