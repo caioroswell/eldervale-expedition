@@ -2383,19 +2383,33 @@ body[data-mode="day"] .skill-ring-svg.node-progress-ring .ring-track {
   transform: scale(0.96);
 }
 
-.tool-slot.filled {
-  border-color: var(--accent-glow);
-  background: radial-gradient(circle at 30% 20%, var(--accent-soft), rgba(18, 25, 38, 0.96));
+.tool-slot.is-equipped {
+  border-color: var(--border-strong);
+  background: radial-gradient(circle at 30% 20%, rgba(148, 163, 184, 0.12), rgba(18, 25, 38, 0.96));
 }
 
-.tool-slot.masterwork {
-  border-color: #fbbf24;
-  box-shadow: 0 0 8px rgba(251, 191, 36, 0.3);
+.tool-slot.is-equipped::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.85;
 }
 
-.tool-slot.selected {
+.tool-slot.is-mw {
+  border-color: rgba(251, 191, 36, 0.32);
+  background: radial-gradient(circle at 80% 15%, rgba(251, 191, 36, 0.14), rgba(18, 25, 38, 0.96));
+}
+
+.tool-slot.is-selected {
   border-color: #fbbf24;
-  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.4);
+  outline: 2px solid rgba(251, 191, 36, 0.85);
+  outline-offset: 1px;
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.4);
 }
 
 .tool-slot-ic {

@@ -3067,7 +3067,7 @@ window.Eldervale = window.Eldervale || {};
         : `+${Math.round(stats.yieldBonus * 100)}% yld`;
       const emptyIcon = TOOL_UI_ICON[ts.key] ? uiIcon(TOOL_UI_ICON[ts.key], ts.icon) : ts.icon;
       return `
-        <button class="tool-slot ${it ? 'filled' : ''} ${stats.isMasterwork ? 'masterwork' : ''} ${isSelected ? 'selected' : ''}" data-action="select-slot" data-slot="tool:${ts.key}" title="${it ? esc(it.name) : 'Empty ' + ts.name}">
+        <button class="tool-slot ${it ? 'is-equipped' : ''} ${stats.isMasterwork ? 'is-mw' : ''} ${isSelected ? 'is-selected' : ''}" data-action="select-slot" data-slot="tool:${ts.key}" data-equipped="${it ? 'true' : 'false'}" data-mw="${stats.isMasterwork ? 'true' : 'false'}" aria-pressed="${isSelected ? 'true' : 'false'}" title="${it ? esc(it.name) : 'Empty ' + ts.name}">
           ${it ? qualityBadgeHtml(id, 'tool-slot-qual') : ''}
           <span class="tool-slot-ic">${it ? itemIcon(id) : emptyIcon}</span>
           <span class="tool-slot-name">${ts.name}</span>
