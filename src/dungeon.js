@@ -1486,7 +1486,7 @@ window.Eldervale = window.Eldervale || {};
 
   function getApothecaryRecipes() {
     const spec = DH.Data.APOTHECARY_RECIPE_SPEC;
-    return DH.Data.POTIONS.map((p) => ({
+    return DH.Data.POTIONS.filter((p) => !p.dungeonOnly).map((p) => ({
       id: `brew_${p.id}`,
       category: 'alchemy',
       speedStat: 'INT',
@@ -2469,6 +2469,7 @@ window.Eldervale = window.Eldervale || {};
     const tier = DH.Generator.getTierForLevel((run && run.dungeonLevel) || 1, false);
     const resTier = Math.min(tier, DH.Generator.getTierForFloor((run && (run.effectiveFloor || (run.map && run.map.effectiveFloor) || run.floor)) || 1));
     const nextTier = Math.min(DH.Data.TIERS.length, tier + 1);
+    const pinnedVial = { id: 'empty_vial', qty: 1, stock: 10, remaining: 10, pinned: true };
     const baseEntries = [
       { id: `food_t${tier}`, qty: 1, remaining: 5 },
       { id: `food_t${nextTier}`, qty: 1, remaining: 3 },
@@ -2482,8 +2483,8 @@ window.Eldervale = window.Eldervale || {};
       { id: 'pot_combat', qty: 1, remaining: 3 },
       { id: 'pot_gatherer', qty: 1, remaining: 3 },
       { id: 'pot_artisan', qty: 1, remaining: 3 },
-    ];
-    return baseEntries.filter((e) => !!DH.Data.ITEMS[e.id]);
+    ].filter((e) => e.id !== 'empty_vial' && !!DH.Data.ITEMS[e.id]);
+    return [pinnedVial, ...baseEntries];
   }
 
   function getSmugglerStock(run) {
@@ -2687,6 +2688,7 @@ window.Eldervale = window.Eldervale || {};
       }
       const herbTier = potDef.herbTier || 1;
       const herbKey = `herb_t${herbTier}`;
+      const cropKey = potDef.cropTier ? `crop_t${potDef.cropTier}` : null;
       if ((run.bag.empty_vial || 0) < 1) {
         DH.UI.toast('Need 1× Crystal Vial in bag to brew!', 'danger');
         return false;
@@ -2694,6 +2696,11 @@ window.Eldervale = window.Eldervale || {};
       if ((run.bag[herbKey] || 0) < 1) {
         const hIt = DH.Data.ITEMS[herbKey];
         DH.UI.toast(`Need 1× ${hIt ? hIt.name : herbKey} in bag to brew ${potDef.name}!`, 'danger');
+        return false;
+      }
+      if (cropKey && (run.bag[cropKey] || 0) < 1) {
+        const cIt = DH.Data.ITEMS[cropKey];
+        DH.UI.toast(`Need 1× ${cIt ? cIt.name : cropKey} in bag to brew ${potDef.name}!`, 'danger');
         return false;
       }
       if (potDef.rareMat && (run.bag[potDef.rareMat] || 0) < 1) {
@@ -2706,6 +2713,7 @@ window.Eldervale = window.Eldervale || {};
       if (!saveMat) {
         removeBagItem(run, 'empty_vial', 1);
         removeBagItem(run, herbKey, 1);
+        if (cropKey) removeBagItem(run, cropKey, 1);
         if (potDef.rareMat) removeBagItem(run, potDef.rareMat, 1);
       }
       addBagItem(run, potId, extraOut);

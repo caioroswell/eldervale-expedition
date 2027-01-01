@@ -5256,10 +5256,22 @@ window.Eldervale = window.Eldervale || {};
       }
       const vials = run.bag.empty_vial || 0;
       const h1 = run.bag.herb_t1 || 0;
-      const h2 = run.bag.herb_t2 || 0;
       const canHealPot = vials >= 1 && h1 >= 1 && artLvl >= 1;
-      const canCbtPot = vials >= 1 && h2 >= 1 && artLvl >= 12;
-      rows.push(`<div class="item-row"><div class="item-left"><div class="item-ic">🧪</div><div><div class="item-title">Field Alchemy (${vials} vials)</div><div class="item-meta">1 Vial + 1 Silverleaf (Lv.1) / Frostmint (Lv.12)</div></div></div><div class="item-actions"><button class="btn btn-xs btn-success" data-action="craft" data-recipe="brew_pot" data-arg="heal_pot_1" ${!canHealPot ? 'disabled' : ''}>Heal</button><button class="btn btn-xs btn-primary" data-action="craft" data-recipe="brew_pot" data-arg="pot_combat" ${!canCbtPot ? 'disabled' : ''}>Combat</button></div></div>`);
+      rows.push(`<div class="item-row"><div class="item-left"><div class="item-ic">🧪</div><div><div class="item-title">Minor Healing Potion (${vials} vials)</div><div class="item-meta">Artisan Lv.1 • 1 Vial + 1 Silverleaf (${h1})</div></div></div><div class="item-actions"><button class="btn btn-xs btn-success" data-action="craft" data-recipe="brew_pot" data-arg="heal_pot_1" ${!canHealPot ? 'disabled' : ''}>Brew</button></div></div>`);
+
+      const cauldronPots = DH.Data.POTIONS.filter((p) => p.dungeonOnly && p.station === 'cauldron');
+      for (const p of cauldronPots) {
+        const hId = `herb_t${p.herbTier || 1}`;
+        const cId = p.cropTier ? `crop_t${p.cropTier}` : null;
+        const hQty = run.bag[hId] || 0;
+        const cQty = cId ? (run.bag[cId] || 0) : 1;
+        const hName = DH.Data.ITEMS[hId] ? DH.Data.ITEMS[hId].name : hId;
+        const cName = cId && DH.Data.ITEMS[cId] ? DH.Data.ITEMS[cId].name : '';
+        const locked = artLvl < (p.artisanReq || 1);
+        const canBrew = !locked && vials >= 1 && hQty >= 1 && (!cId || cQty >= 1);
+        const matTxt = `1 Vial (${vials}) + 1 ${hName} (${hQty})${cId ? ` + 1 ${cName} (${cQty})` : ''}`;
+        rows.push(`<div class="item-row ${locked ? 'is-locked' : ''}"><div class="item-left"><div class="item-ic">${p.icon}</div><div><div class="item-title">${p.name}</div><div class="item-meta">${locked ? `🔒 Artisan Lv.${p.artisanReq}` : `Artisan Lv.${p.artisanReq}`} • ${matTxt}</div></div></div><div class="item-actions"><button class="btn btn-xs ${locked ? '' : 'btn-primary'}" data-action="craft" data-recipe="brew_pot" data-arg="${p.id}" ${!canBrew ? 'disabled' : ''}>${locked ? 'Locked' : 'Brew'}</button></div></div>`);
+      }
     }
 
     if (mode === 'all' || mode === 'craft_anvil') {
