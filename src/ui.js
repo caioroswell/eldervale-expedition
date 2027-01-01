@@ -797,21 +797,16 @@ window.Eldervale = window.Eldervale || {};
           ${stanceBarHtml}
 
           <div class="combat-wheel-stage">
-            <button id="live-heal-btn" class="cw-quad cw-nw is-heal ${healCount > 0 ? 'is-ready' : ''}" data-action="eat-best" ${healCount <= 0 ? 'disabled' : ''}>
-              <span class="cw-row"><span class="cw-ic">${uiIcon('heal_vial', '🧪')}</span><span class="cw-lbl">Heal</span><span class="act-cnt cw-badge">${healCount}</span></span>
-              <span class="cw-cd-bar"><span id="live-heal-cd-fill" class="cw-cd-fill"></span></span>
-            </button>
-            <button id="live-meal-btn" class="cw-quad cw-ne is-meal ${mealCount > 0 ? 'is-ready' : ''}" data-action="eat-best-meal" ${mealCount <= 0 ? 'disabled' : ''} title="Eat best meal for Well-Fed Stat Buff">
-              <span class="cw-row"><span class="act-cnt cw-badge">${mealCount}</span><span class="cw-lbl">Meal</span><span class="cw-ic">${uiIcon('meal_meat', '🍖')}</span></span>
-              <span class="cw-cd-bar"><span id="live-meal-cd-fill" class="cw-cd-fill"></span></span>
-            </button>
-            <button id="live-mana-btn" class="cw-quad cw-sw is-mana ${manaCount > 0 ? 'is-ready' : ''}" data-action="drink-pot-eff" data-eff="mana" ${manaCount <= 0 ? 'disabled' : ''}>
-              <span class="cw-row"><span class="cw-ic">${uiIcon('mana_orb', '🔵')}</span><span class="cw-lbl">Mana</span><span class="act-cnt cw-badge">${manaCount}</span></span>
-              <span class="cw-cd-bar"><span id="live-mana-cd-fill" class="cw-cd-fill"></span></span>
-            </button>
-            <button class="cw-quad cw-se is-flee ${inDanger ? 'is-danger-ready' : ''}" data-action="flee-room" ${!inDanger ? 'disabled' : ''} title="Retreat to the last completed safe room">
-              <span class="cw-row"><span class="cw-flee-tag">${inDanger ? 'Retreat' : 'Safe'}</span><span class="cw-lbl">Flee</span><span class="cw-ic">${uiIcon('flee_boots', '🏃')}</span></span>
-            </button>
+            <div class="cw-col cw-col-left">
+              <button id="live-heal-btn" class="cw-quad cw-nw is-heal ${healCount > 0 ? 'is-ready' : ''}" data-action="eat-best" ${healCount <= 0 ? 'disabled' : ''}>
+                <span class="cw-row"><span class="cw-main"><span class="cw-ic">${uiIcon('heal_vial', '🧪')}</span><span class="cw-lbl">Heal</span></span><span class="act-cnt cw-badge">${healCount}</span></span>
+                <span class="cw-cd-bar"><span id="live-heal-cd-fill" class="cw-cd-fill"></span></span>
+              </button>
+              <button id="live-mana-btn" class="cw-quad cw-sw is-mana ${manaCount > 0 ? 'is-ready' : ''}" data-action="drink-pot-eff" data-eff="mana" ${manaCount <= 0 ? 'disabled' : ''}>
+                <span class="cw-row"><span class="cw-main"><span class="cw-ic">${uiIcon('mana_orb', '🔵')}</span><span class="cw-lbl">Mana</span></span><span class="act-cnt cw-badge">${manaCount}</span></span>
+                <span class="cw-cd-bar"><span id="live-mana-cd-fill" class="cw-cd-fill"></span></span>
+              </button>
+            </div>
 
             <button id="live-special-btn" class="cw-hub ${canStrike ? 'is-charged' : ''}" data-action="cast-special" ${!canStrike ? 'disabled' : ''} title="Power Strike: ${ps.dmgMult}× heavy hit (${res.psCost} ${res.label})">
               <svg class="cw-cd-svg" viewBox="0 0 80 80" aria-hidden="true">
@@ -823,6 +818,16 @@ window.Eldervale = window.Eldervale || {};
               <span class="cw-hub-lbl">Strike</span>
               <span id="live-special-cost" class="cw-hub-cost">${res.psCost} ${res.shortLabel}</span>
             </button>
+
+            <div class="cw-col cw-col-right">
+              <button id="live-meal-btn" class="cw-quad cw-ne is-meal ${mealCount > 0 ? 'is-ready' : ''}" data-action="eat-best-meal" ${mealCount <= 0 ? 'disabled' : ''} title="Eat best meal for Well-Fed Stat Buff">
+                <span class="cw-row"><span class="act-cnt cw-badge">${mealCount}</span><span class="cw-main"><span class="cw-lbl">Meal</span><span class="cw-ic">${uiIcon('meal_meat', '🍖')}</span></span></span>
+                <span class="cw-cd-bar"><span id="live-meal-cd-fill" class="cw-cd-fill"></span></span>
+              </button>
+              <button class="cw-quad cw-se is-flee ${inDanger ? 'is-danger-ready' : ''}" data-action="flee-room" ${!inDanger ? 'disabled' : ''} title="Retreat to the last completed safe room">
+                <span class="cw-row"><span class="cw-flee-tag">${inDanger ? 'Retreat' : 'Safe'}</span><span class="cw-main"><span class="cw-lbl">Flee</span><span class="cw-ic">${uiIcon('flee_boots', '🏃')}</span></span></span>
+              </button>
+            </div>
           </div>
 
           <div class="combat-buff-strip">
@@ -5208,12 +5213,20 @@ window.Eldervale = window.Eldervale || {};
   function renderSmugglerInner(run) {
     const stock = DH.Dungeon.getSmugglerStock(run);
     return `
-      <div class="card-sub" style="margin-bottom:8px">The Dungeon Peddler trades for dungeon coins (You have <strong>🪙 ${formatMoney(run.coins)}</strong>).</div>
-      <div class="list-stack">
+      <div class="card-sub" style="margin-bottom:8px">The Dungeon Peddler trades for dungeon coins (You have <strong>🪙 ${formatMoney(run.coins)}</strong>). Tap a tile to buy.</div>
+      <div class="merchant-buy-grid peddler-buy-grid">
         ${stock.map((entry) => {
           const it = DH.Data.ITEMS[entry.id];
           const cost = Math.round(it.price * entry.qty);
-          return `<div class="item-row"><div class="item-left"><div class="item-ic">${it.icon}</div><div><div class="item-title">${entry.qty > 1 ? entry.qty + '× ' : ''}${it.name}</div><div class="item-meta">${it.guide}</div></div></div><button class="btn btn-xs btn-gold" data-action="smuggler-buy" data-id="${entry.id}" data-qty="${entry.qty}" ${run.coins < cost ? 'disabled' : ''}>🪙 ${formatMoneyText(cost)}</button></div>`;
+          const cantAfford = run.coins < cost;
+          const stockLbl = entry.qty > 1 ? `×${entry.qty}` : `×${run.bag[entry.id] || 0}`;
+          return `
+            <button type="button" class="merchant-buy-tile peddler-buy-tile ${cantAfford ? 'unaffordable' : ''}" data-action="smuggler-buy" data-id="${entry.id}" data-qty="${entry.qty}" ${cantAfford ? 'disabled' : ''} title="${esc(entry.qty > 1 ? entry.qty + '× ' + it.name : it.name)} — ${formatMoneyText(cost)}${it.guide ? ' • ' + esc(it.guide) : ''}">
+              <span class="merchant-tile-stock">${stockLbl}</span>
+              <span class="merchant-tile-ic">${itemIcon(entry.id)}</span>
+              <span class="merchant-tile-price">${formatMoneyText(cost)}</span>
+            </button>
+          `;
         }).join('')}
       </div>
     `;
