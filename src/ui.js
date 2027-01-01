@@ -1267,40 +1267,65 @@ window.Eldervale = window.Eldervale || {};
     }
     const activeCompDef = curComp !== 'none' ? DH.Data.COMPOST_DEFS.find((c) => c.id === curComp) : null;
     const compostPills = [
-      `<button class="filter-pill ${curComp === 'none' ? 'active' : ''}" data-action="garden-select-compost" data-plot="${plotKey}" data-id="none">None</button>`,
+      `<button type="button" class="filter-pill ${curComp === 'none' ? 'active' : ''}" data-action="garden-select-compost" data-plot="${plotKey}" data-id="none">None</button>`,
       ...DH.Data.COMPOST_DEFS.map((c) => {
         const cnt = (g.compost && g.compost[c.id]) || 0;
-        return `<button class="filter-pill ${curComp === c.id ? 'active' : ''}" data-action="garden-select-compost" data-plot="${plotKey}" data-id="${c.id}" ${cnt <= 0 ? 'disabled style="opacity:0.4"' : ''}>${c.icon} ${c.name} (+${Math.round(c.yieldBonus * 100)}%) <span class="filter-cnt">${cnt}</span></button>`;
+        return `<button type="button" class="filter-pill ${curComp === c.id ? 'active' : ''}" data-action="garden-select-compost" data-plot="${plotKey}" data-id="${c.id}" ${cnt <= 0 ? 'disabled style="opacity:0.4"' : ''}>${c.icon} ${c.name} (+${Math.round(c.yieldBonus * 100)}%) <span class="filter-cnt">${cnt}</span></button>`;
       }),
     ].join('');
 
-    const seedRows = matchingSeeds.length > 0
-      ? matchingSeeds.map((s) => {
+    const selSeed = matchingSeeds.find((s) => s.id === state.ui.selectedPlantSeedId)
+      || matchingSeeds.find((s) => gathLvl >= (s.req || 1))
+      || matchingSeeds[0]
+      || null;
+
+    let previewHtml = '';
+    if (selSeed) {
+      const qty = state.bank[selSeed.id] || 0;
+      const out = DH.Data.ITEMS[selSeed.yieldId];
+      const adjSec = DH.Dungeon.getGardenGrowSec(selSeed);
+      const timeTxt = wellDef.speedCut > 0 ? `${selSeed.growSec}s → <strong>${adjSec}s</strong>` : `<strong>${adjSec}s</strong>`;
+      const canPlant = gathLvl >= (selSeed.req || 1);
+      const compTag = activeCompDef ? ` • <span class="text-pos">${activeCompDef.icon} +${Math.round(activeCompDef.yieldBonus * 100)}%</span>` : '';
+      previewHtml = `
+        <div class="inline-inspect-bar plant-preview-bar">
+          <div class="plant-preview-left">
+            <div class="plant-preview-ic">${itemIcon(selSeed.yieldId || selSeed.id)}</div>
+            <div class="plant-preview-meta">
+              <div class="plant-preview-title">
+                <span>${esc(out ? out.name : selSeed.name)}</span>
+                <span class="badge">×${qty}</span>
+              </div>
+              <div class="plant-preview-sub">Gath Lv.${selSeed.req || 1} • ⏱ ${timeTxt}${compTag}</div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-xs btn-success plant-cta-btn" data-action="garden-plant" data-plot="${plotKey}" data-seed="${selSeed.id}" ${!canPlant ? 'disabled' : ''}>Plant</button>
+        </div>
+      `;
+    }
+
+    const seedGridHtml = matchingSeeds.length > 0
+      ? `<div class="plant-seed-grid">${matchingSeeds.map((s) => {
           const qty = state.bank[s.id] || 0;
           const out = DH.Data.ITEMS[s.yieldId];
           const adjSec = DH.Dungeon.getGardenGrowSec(s);
-          const timeTxt = wellDef.speedCut > 0 ? `${s.growSec}s → <strong>${adjSec}s</strong>` : `${adjSec}s`;
           const canPlant = gathLvl >= (s.req || 1);
-          const compTag = activeCompDef ? ` • <span class="text-pos">${activeCompDef.icon} +${Math.round(activeCompDef.yieldBonus * 100)}%</span>` : '';
+          const isSel = selSeed && selSeed.id === s.id;
           return `
-            <div class="item-row">
-              <div class="item-left">
-                <div class="item-ic">${s.icon}</div>
-                <div style="min-width:0">
-                  <div class="item-title">${s.name} <span class="badge">×${qty}</span></div>
-                  <div class="item-meta">Grows ${out ? out.name : s.yieldId} • ⏱ ${timeTxt} • Gath Lv.${s.req || 1}${compTag}</div>
-                </div>
-              </div>
-              <button class="btn btn-xs btn-success" data-action="garden-plant" data-plot="${plotKey}" data-seed="${s.id}" ${!canPlant ? 'disabled' : ''}>Plant</button>
-            </div>
+            <button type="button" class="merchant-buy-tile plant-seed-tile ${isSel ? 'selected' : ''} ${!canPlant ? 'is-locked' : ''}" data-action="garden-select-seed" data-plot="${plotKey}" data-seed="${s.id}" title="${esc(out ? out.name : s.name)} (×${qty}) • ${adjSec}s">
+              ${s.tier ? `<span class="loadout-tile-tier">T${s.tier}</span>` : ''}
+              <span class="merchant-tile-stock">×${qty > 999 ? Math.floor(qty / 1000) + 'k' : qty}</span>
+              <span class="merchant-tile-ic">${itemIcon(s.yieldId || s.id)}</span>
+              <span class="merchant-tile-price ${!canPlant ? 'is-locked' : ''}">${adjSec}s</span>
+            </button>
           `;
-        }).join('')
+        }).join('')}</div>`
       : `<div class="empty-state">No matching ${isTree ? 'Tree Acorns' : (meta.seedKind === 'herb' ? 'Herb Seeds' : 'Crop Seeds')} in Strongbox. Forage patches, chop trees, or fight monsters in Dungeons to find seeds!</div>`;
 
     openSheet(`${meta.icon} Plant in ${meta.name}`, `
-      <div class="card-sub" style="margin-bottom:6px"><strong>🪣 Apply Compost before planting:</strong></div>
-      <div class="filter-strip" style="margin-bottom:10px">${compostPills}</div>
-      <div class="list-stack">${seedRows}</div>
+      <div class="filter-strip is-scrollable plant-compost-strip">${compostPills}</div>
+      ${previewHtml}
+      ${seedGridHtml}
     `);
   }
 
@@ -6884,6 +6909,10 @@ window.Eldervale = window.Eldervale || {};
           state.garden.selectedCompost = target.dataset.id || 'none';
           DH.State.save();
         }
+        openGardenPlantSheet(target.dataset.plot);
+        break;
+      case 'garden-select-seed':
+        state.ui.selectedPlantSeedId = target.dataset.seed;
         openGardenPlantSheet(target.dataset.plot);
         break;
       case 'garden-plant':
