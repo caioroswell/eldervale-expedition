@@ -733,7 +733,8 @@ window.Eldervale = window.Eldervale || {};
     let mealCount = 0;
     let manaCount = 0;
     let combatPotCount = 0;
-    let skillPotCount = 0;
+    let gatherPotCount = 0;
+    let artisanPotCount = 0;
     let rejuvCount = 0;
     for (const id of Object.keys(run.bag || {})) {
       const qty = run.bag[id] || 0;
@@ -743,7 +744,8 @@ window.Eldervale = window.Eldervale || {};
       if (it.category === 'food') mealCount += qty;
       if (it.effect === 'mana') manaCount += qty;
       if (it.effect === 'combat') combatPotCount += qty;
-      if (it.effect === 'skill_boost' || it.effect === 'artisan_boost') skillPotCount += qty;
+      if (it.effect === 'skill_boost') gatherPotCount += qty;
+      if (it.effect === 'artisan_boost') artisanPotCount += qty;
       if (it.effect === 'rejuv') rejuvCount += qty;
     }
 
@@ -831,9 +833,10 @@ window.Eldervale = window.Eldervale || {};
           </div>
 
           <div class="combat-buff-strip">
-            <button class="cw-buff-btn" data-action="drink-pot-eff" data-eff="combat" ${combatPotCount <= 0 ? 'disabled' : ''}>${uiIcon('boost_combat_low', '🔥')} Combat <span class="cw-buff-cnt">${combatPotCount}</span></button>
-            <button class="cw-buff-btn" data-action="drink-pot-eff" data-eff="skill" ${skillPotCount <= 0 ? 'disabled' : ''}>${uiIcon('boost_gather_low', '🟢')} Skill <span class="cw-buff-cnt">${skillPotCount}</span></button>
-            <button class="cw-buff-btn" data-action="drink-pot-eff" data-eff="rejuv" ${rejuvCount <= 0 ? 'disabled' : ''}>${uiIcon('heal_vial', '💖')} Rejuv <span class="cw-buff-cnt">${rejuvCount}</span></button>
+            <button class="cw-buff-btn" data-action="drink-pot-eff" data-eff="combat" ${combatPotCount <= 0 ? 'disabled' : ''}>${uiIcon('boost_combat_low', '🔥')}<span class="cw-buff-lbl">Combat</span><span class="cw-buff-cnt">${combatPotCount}</span></button>
+            <button class="cw-buff-btn" data-action="drink-pot-eff" data-eff="skill_boost" ${gatherPotCount <= 0 ? 'disabled' : ''}>${uiIcon('boost_gather_low', '🟢')}<span class="cw-buff-lbl">Gather</span><span class="cw-buff-cnt">${gatherPotCount}</span></button>
+            <button class="cw-buff-btn" data-action="drink-pot-eff" data-eff="artisan_boost" ${artisanPotCount <= 0 ? 'disabled' : ''}>${uiIcon('boost_artisan_low', '🟣')}<span class="cw-buff-lbl">Artisan</span><span class="cw-buff-cnt">${artisanPotCount}</span></button>
+            <button class="cw-buff-btn" data-action="drink-pot-eff" data-eff="rejuv" ${rejuvCount <= 0 ? 'disabled' : ''}>${uiIcon('heal_vial', '💖')}<span class="cw-buff-lbl">Rejuv</span><span class="cw-buff-cnt">${rejuvCount}</span></button>
           </div>
         </div>
       </div>
