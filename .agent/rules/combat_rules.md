@@ -77,7 +77,7 @@
   - Consumption roll/swing: `(1 - salvageRate) * (1 - (style === 'magic' ? wep.runeSaveBonus : 0)) * (1 - valor.ammoSavePct)`. At `0` ammo → `0.50×` weak basic attack fallback (never freezes combat).
 - **Potions & Meals (`dungeon.js:631-770`, `balance.js:158-160`):**
   - Healing (`effect: 'heal'`): `round(healFlat * (1 + foodHealBonus) * (1 + getRingEffect('medic').healPct / 100))`, shared `getAutoEatCooldownSec()` (`3.0s - 0.05s/tier` Healer) CD.
-  - Rejuv (`effect: 'rejuv'`): `round(maxHp * healPct% * (1 + getRingEffect('medic').healPct / 100))` HP & `manaPct%` MP, shared `getAutoEatCooldownSec()` CD.
+  - Rejuv (`effect: 'rejuv'`): `round(maxHp * healPct% * (1 + getRingEffect('medic').healPct / 100))` HP (+ `manaPct%` MP for Magic, `round(maxFocus * manaPct% * medicMult)` Focus for Ranged, HP-only for Melee), shared `getAutoEatCooldownSec()` CD.
   - Mana (`effect: 'mana'`): `round(manaFlat * (1 + foodHealBonus * 0.5))`, `manaPotCooldownMs` (`3000ms`) CD.
   - Buff potions (`combat`, `skill_boost`, `artisan_boost`): duration × `(1 + potionDurationBonus)`.
   - Food/Meals (`category: 'food'`): **Stat buff only** (`+stat` all stats + `conExtra`, duration × `1 + potionDurationBonus`), `mealCooldownMs` (`3000ms`) CD, **zero HP heal**.

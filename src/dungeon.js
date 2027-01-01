@@ -794,12 +794,21 @@ window.Eldervale = window.Eldervale || {};
       run.buffs.artisanBoostAmt = item.boostAmount;
       DH.UI.toast(`🟣 Artisan's Potion active for ${sec}s (+${item.boostAmount} Artisan)!`, 'success');
     } else if (item.effect === 'rejuv') {
+      const res = DH.Combat.getResourceInfo(run);
       const heal = Math.round(run.maxHp * (item.healPct / 100) * medicMult * autoHealEff);
-      const mana = Math.round(run.maxMana * ((item.manaPct || 50) / 100));
       run.hp = Math.min(run.maxHp, run.hp + heal);
-      run.mana = Math.min(run.maxMana, run.mana + mana);
       DH.Combat.pushSplat(`+${heal} HP`, 'heal');
-      DH.UI.toast(`⚗️ Restored ${heal} HP & ${mana} Mana!`, 'success');
+      if (res.style === 'magic') {
+        const mana = Math.round(run.maxMana * ((item.manaPct || 50) / 100));
+        run.mana = Math.min(run.maxMana, run.mana + mana);
+        DH.UI.toast(`⚗️ Restored ${heal} HP & ${mana} Mana!`, 'success');
+      } else if (res.style === 'ranged') {
+        const focus = Math.round(res.max * ((item.manaPct || item.healPct || 50) / 100) * medicMult);
+        run.focus = Math.min(res.max, (run.focus || 0) + focus);
+        DH.UI.toast(`⚗️ Restored ${heal} HP & ${focus} Focus!`, 'success');
+      } else {
+        DH.UI.toast(`⚗️ Restored ${heal} HP!`, 'success');
+      }
     }
     DH.Combat.getPlayerStats(run);
     return true;
