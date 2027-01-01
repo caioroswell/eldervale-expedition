@@ -8309,9 +8309,274 @@ body[data-mode="day"] .stash-inspect-ic {
   border-color: rgba(154, 114, 52, 0.35);
 }
 
+/* ==========================================================================
+   MERCHANT — BUY SUPPLIES (Sticky Inspector + Qty Toggle + 4-Column Grid)
+   ========================================================================== */
+.merchant-buy-header {
+  margin-bottom: 2px;
+}
 
+.merchant-buy-sub {
+  margin-bottom: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
+.inline-inspect-bar.merchant-inspect-card {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  margin: 0 0 8px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #161E27 0%, #0D131A 100%);
+  border: 1px solid rgba(200, 155, 84, 0.44);
+  border-bottom-color: rgba(200, 155, 84, 0.62);
+  box-shadow: 0 -10px 0 0 var(--bg-panel), 0 8px 16px rgba(0, 0, 0, 0.62);
+}
 
+.merchant-inspect-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.merchant-inspect-ic {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  background: #0D131A;
+  border: 1px solid rgba(200, 155, 84, 0.38);
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.merchant-inspect-ic img,
+.merchant-inspect-ic svg {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+}
+
+.merchant-inspect-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.merchant-inspect-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.merchant-inspect-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.merchant-stock-badge {
+  flex-shrink: 0;
+  font-size: 10px;
+}
+
+.merchant-inspect-desc {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--text-dim);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.merchant-inspect-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.merchant-qty-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px;
+  border-radius: 8px;
+  background: rgba(8, 12, 18, 0.85);
+  border: 1px solid rgba(200, 155, 84, 0.28);
+  flex-shrink: 0;
+}
+
+.merchant-qty-pill {
+  min-width: 34px;
+  height: 28px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.merchant-qty-pill.active {
+  background: rgba(200, 155, 84, 0.22);
+  border-color: rgba(200, 155, 84, 0.72);
+  color: #F4D59A;
+}
+
+.merchant-buy-cta {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.merchant-filter-strip {
+  margin-bottom: 8px;
+}
+
+.merchant-buy-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding-bottom: 12px;
+}
+
+.merchant-buy-tile {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  min-height: 68px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 4px 18px;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.08s ease, border-color 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
+}
+
+.merchant-buy-tile:active {
+  transform: scale(0.95);
+}
+
+.merchant-buy-tile.selected {
+  border-color: #C89B54;
+  background: rgba(200, 155, 84, 0.16);
+  box-shadow: 0 0 0 1px rgba(200, 155, 84, 0.65), inset 0 0 12px rgba(200, 155, 84, 0.14);
+}
+
+.merchant-buy-tile.unaffordable .merchant-tile-price {
+  color: #f87171;
+  opacity: 0.85;
+}
+
+.merchant-tile-stock {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--text-dim);
+  background: rgba(13, 19, 26, 0.78);
+  padding: 0 4px;
+  border-radius: 5px;
+  line-height: 1.35;
+}
+
+.merchant-tile-ic {
+  font-size: 24px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+
+.merchant-tile-ic img,
+.merchant-tile-ic svg {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+
+.merchant-tile-price {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 2px 3px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #F4D59A;
+  background: rgba(13, 19, 26, 0.88);
+  border-top: 1px solid rgba(200, 155, 84, 0.22);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body[data-mode="day"] .inline-inspect-bar.merchant-inspect-card {
+  background: linear-gradient(180deg, #F6F0E4 0%, #EAE1CE 100%);
+  border-color: rgba(154, 114, 52, 0.48);
+  box-shadow: 0 -10px 0 0 var(--bg-panel), 0 6px 14px rgba(55, 40, 20, 0.16);
+}
+
+body[data-mode="day"] .merchant-inspect-ic {
+  background: rgba(255, 252, 245, 0.92);
+  border-color: rgba(154, 114, 52, 0.38);
+}
+
+body[data-mode="day"] .merchant-inspect-controls {
+  border-top-color: rgba(130, 96, 46, 0.22);
+}
+
+body[data-mode="day"] .merchant-qty-bar {
+  background: rgba(236, 226, 206, 0.9);
+  border-color: rgba(154, 114, 52, 0.32);
+}
+
+body[data-mode="day"] .merchant-qty-pill.active {
+  background: rgba(180, 126, 46, 0.2);
+  border-color: rgba(154, 114, 52, 0.7);
+  color: #6B4414;
+}
+
+body[data-mode="day"] .merchant-tile-stock {
+  color: #3b2f22;
+  background: rgba(255, 252, 245, 0.9);
+  border: 1px solid rgba(130, 96, 46, 0.18);
+}
+
+body[data-mode="day"] .merchant-tile-price {
+  color: #6B4414;
+  background: rgba(242, 232, 212, 0.95);
+  border-top-color: rgba(154, 114, 52, 0.26);
+}
 
 
 

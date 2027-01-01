@@ -3485,22 +3485,87 @@ window.Eldervale = window.Eldervale || {};
 
     const merchStock = DH.State.getDynamicMerchantStock();
     const maxMatTier = DH.State.getMerchantMaxMatTier();
-    const buyRows = merchStock.map((e) => {
-      const it = DH.Data.ITEMS[e.id];
-      const cost = Math.round(it.price * e.qty);
-      return `
-        <div class="item-row">
-          <div class="item-left">
-            <div class="item-ic">${it.icon}</div>
-            <div>
-              <div class="item-title">${e.qty}× ${it.name}</div>
-              <div class="item-meta">In Strongbox: ${state.bank[e.id] || 0} • ${it.guide}</div>
+    const seenBuy = new Set();
+    const uniqueBuyIds = [];
+    for (const e of merchStock) {
+      if (!e || !e.id || seenBuy.has(e.id) || !DH.Data.ITEMS[e.id]) continue;
+      seenBuy.add(e.id);
+      uniqueBuyIds.push(e.id);
+    }
+
+    const matchBuyFilter = (id, flt) => {
+      if (!flt || flt === 'all') return true;
+      const it = DH.Data.ITEMS[id];
+      if (!it) return false;
+      if (flt === 'potions') return it.category === 'potion';
+      if (flt === 'food') return it.category === 'food';
+      if (flt === 'materials') return it.category !== 'potion' && it.category !== 'food';
+      return true;
+    };
+
+    const BUY_FILTERS = [
+      { id: 'all', label: 'All', icon: '📦' },
+      { id: 'potions', label: 'Potions', icon: '🧪' },
+      { id: 'food', label: 'Food', icon: '🍖' },
+      { id: 'materials', label: 'Materials', icon: '🪨' },
+    ];
+    const buyFilter = state.ui.buyFilter || 'all';
+    const buyQty = [1, 5, 10].includes(Number(state.ui.buyQty)) ? Number(state.ui.buyQty) : 1;
+    const filteredBuyIds = uniqueBuyIds.filter((id) => matchBuyFilter(id, buyFilter));
+    const selBuyId = (state.ui.selectedBuyId && filteredBuyIds.includes(state.ui.selectedBuyId))
+      ? state.ui.selectedBuyId
+      : (filteredBuyIds[0] || uniqueBuyIds[0] || null);
+
+    let buyInspectHtml = '';
+    if (selBuyId && DH.Data.ITEMS[selBuyId]) {
+      const it = DH.Data.ITEMS[selBuyId];
+      const ownedQty = state.bank[selBuyId] || 0;
+      const totalCost = Math.round(it.price * buyQty);
+      const canAfford = state.gold >= totalCost;
+      buyInspectHtml = `
+        <div class="inline-inspect-bar merchant-inspect-card">
+          <div class="merchant-inspect-top">
+            <div class="merchant-inspect-ic">${itemIcon(selBuyId)}</div>
+            <div class="merchant-inspect-meta">
+              <div class="merchant-inspect-head">
+                <span class="merchant-inspect-name">${esc(it.name)}</span>
+                <span class="badge merchant-stock-badge">In Strongbox: ${ownedQty}</span>
+              </div>
+              <div class="merchant-inspect-desc">${esc(it.guide || '')}</div>
             </div>
           </div>
-          <button class="btn btn-xs btn-gold market-buy-btn" data-action="market-buy" data-id="${e.id}" data-qty="${e.qty}" ${state.gold < cost ? 'disabled' : ''}>🪙 ${formatMoneyText(cost)}</button>
+          <div class="merchant-inspect-controls">
+            <div class="merchant-qty-bar" role="group" aria-label="Buy quantity">
+              ${[1, 5, 10].map((q) => `<button type="button" class="merchant-qty-pill ${buyQty === q ? 'active' : ''}" data-action="set-buy-qty" data-qty="${q}">${q}×</button>`).join('')}
+            </div>
+            <button type="button" class="btn btn-gold merchant-buy-cta" data-action="market-buy" data-id="${selBuyId}" data-qty="${buyQty}" ${!canAfford ? 'disabled' : ''}>BUY ${buyQty}× • 🪙 ${formatMoneyText(totalCost)}</button>
+          </div>
         </div>
       `;
-    }).join('');
+    }
+
+    const buyFilterBar = `<div class="filter-strip is-scrollable merchant-filter-strip">${BUY_FILTERS.map((f) => {
+      const cnt = uniqueBuyIds.filter((id) => matchBuyFilter(id, f.id)).length;
+      if (f.id !== 'all' && cnt === 0) return '';
+      return `<button type="button" class="filter-pill ${buyFilter === f.id ? 'active' : ''}" data-action="set-buy-filter" data-filter="${f.id}">${f.icon} ${f.label} (${cnt})</button>`;
+    }).filter(Boolean).join('')}</div>`;
+
+    const buyGridHtml = filteredBuyIds.length > 0
+      ? `<div class="merchant-buy-grid">${filteredBuyIds.map((id) => {
+          const it = DH.Data.ITEMS[id];
+          const owned = state.bank[id] || 0;
+          const cost = Math.round(it.price * buyQty);
+          const isSel = id === selBuyId;
+          const cantAfford = state.gold < cost;
+          return `
+            <button type="button" class="merchant-buy-tile ${isSel ? 'selected' : ''} ${cantAfford ? 'unaffordable' : ''}" data-action="select-buy-item" data-id="${id}" title="${esc(it.name)} — ${formatMoneyText(cost)} (${buyQty}×)">
+              <span class="merchant-tile-stock">×${owned > 999 ? Math.floor(owned / 1000) + 'k' : owned}</span>
+              <span class="merchant-tile-ic">${itemIcon(id)}</span>
+              <span class="merchant-tile-price">${formatMoneyText(cost)}</span>
+            </button>
+          `;
+        }).join('')}</div>`
+      : `<div class="empty-state">No supplies match this filter.</div>`;
 
     const allSellIds = Object.keys(state.bank).filter((id) => state.bank[id] > 0 && DH.Data.ITEMS[id]);
     const merchantTaggedSellIds = allSellIds.filter((id) => id !== 'soul_heart' && !DH.State.isTrashItem(id) && DH.State.getItemTag(id) === 'sell' && !DH.State.isManualSellOnly(id));
@@ -3571,13 +3636,14 @@ window.Eldervale = window.Eldervale || {};
     return `
       <div class="split-pane">
         <div class="split-left">
-          <div class="card card-themed">
-            <div class="card-header">
+          <div class="card card-themed merchant-buy-card">
+            <div class="card-header merchant-buy-header">
               <div class="card-title">⚖️ Merchant — Buy Supplies</div>
-              <span class="chip chip-gold">🪙 ${formatMoney(state.gold)}</span>
             </div>
-            <div class="card-sub" style="margin-bottom:8px">100c = 1s • 10s = 1g. Stocks materials up to <strong>T${maxMatTier}</strong> (2 tiers below unlocked); gather higher tiers, Gem Shards &amp; Seeds in Dungeons!</div>
-            <div class="list-stack">${buyRows}</div>
+            <div class="card-sub merchant-buy-sub">Stock up to <strong>T${maxMatTier}</strong> • 100c = 1s • 10s = 1g</div>
+            ${buyInspectHtml}
+            ${buyFilterBar}
+            ${buyGridHtml}
           </div>
         </div>
         <div class="split-right">
@@ -6576,6 +6642,18 @@ window.Eldervale = window.Eldervale || {};
         break;
       case 'set-swap-filter':
         state.ui.swapFilter = target.dataset.filter || 'all';
+        render();
+        break;
+      case 'set-buy-filter':
+        state.ui.buyFilter = target.dataset.filter || 'all';
+        render();
+        break;
+      case 'select-buy-item':
+        state.ui.selectedBuyId = target.dataset.id;
+        render();
+        break;
+      case 'set-buy-qty':
+        state.ui.buyQty = Number(target.dataset.qty || 1);
         render();
         break;
       case 'set-sell-filter':
