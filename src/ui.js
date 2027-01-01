@@ -47,6 +47,24 @@ window.Eldervale = window.Eldervale || {};
     return new URLSearchParams(location.search || '').get('debug') === '1';
   }
 
+  const QUALITY_SHORT_LABELS = {
+    worn: 'WORN',
+    novice: 'NOV',
+    apprentice: 'APP',
+    master: '★ MW',
+  };
+  function qualityShortLabel(id) {
+    if (!id || !DH.Data.isQualityEligible || !DH.Data.isQualityEligible(id)) return '';
+    const q = DH.Data.getQualityKey(id);
+    return QUALITY_SHORT_LABELS[q] || 'NOV';
+  }
+  function qualityBadgeHtml(id, extraCls = '') {
+    if (!id || !DH.Data.isQualityEligible || !DH.Data.isQualityEligible(id)) return '';
+    const q = DH.Data.getQualityKey(id);
+    const lbl = QUALITY_SHORT_LABELS[q] || 'NOV';
+    return `<span class="q-badge q-${q}${extraCls ? ' ' + extraCls : ''}">${lbl}</span>`;
+  }
+
   function triggerSkillLevelUp(skillId) {
     if (!skillId) return;
     skillLevelUpUntil[skillId] = Date.now() + 1350;
@@ -2803,7 +2821,8 @@ window.Eldervale = window.Eldervale || {};
         <div class="inline-inspect-bar stash-inspect-card">
           <div class="stash-inspect-head">
             <div class="stash-inspect-title-wrap">
-              <span class="stash-inspect-name">${selMw ? '★ ' : ''}${selItem.name}</span>
+              <span class="stash-inspect-name">${selItem.name}</span>
+              ${qualityBadgeHtml(selId)}
               <span class="badge">${tagBadge}</span>
               ${selTrash ? '<span class="badge badge-trash-tag">🗑️ Trash</span>' : ''}
             </div>
@@ -2834,7 +2853,7 @@ window.Eldervale = window.Eldervale || {};
           const tag = DH.State.getItemTag(id);
           const isTrash = DH.State.isTrashItem(id);
           const isUpg = isGearUpgrade(id, eqNow, state.toolbelt);
-          const topBadge = mw ? '★' : (it.tier ? `T${it.tier}` : '');
+          const topBadge = it.tier ? `T${it.tier}` : '';
           const tagCorner = tag === 'keep'
             ? `<span class="stash-tile-lock" title="Tagged Keep">🔒</span>`
             : (tag === 'sell'
@@ -2846,6 +2865,7 @@ window.Eldervale = window.Eldervale || {};
               ${topBadge ? `<span class="stash-tile-tier ${mw ? 'mw' : ''}">${topBadge}</span>` : ''}
               ${isUpg ? `<span class="stash-tile-upg" title="Upgrade over equipped">↑</span>` : ''}
               <span class="stash-tile-ic">${itemIcon(id)}</span>
+              ${qualityBadgeHtml(id, 'stash-tile-qual')}
               <span class="stash-tile-qty">${qty > 999 ? Math.floor(qty / 1000) + 'k' : qty}</span>
             </button>
           `;
@@ -2945,10 +2965,11 @@ window.Eldervale = window.Eldervale || {};
       const isMw = DH.Data.isMasterworkId(id);
       const badgeTxt = m.key === 'ammo'
         ? `×${inv[id] || 0}`
-        : `${isMw ? '★' : ''}T${it.tier || 1}`;
+        : `T${it.tier || 1}`;
 
       return `
         <button class="pd-slot filled ${isMw ? 'masterwork' : ''} ${m.cls} ${isSelected ? 'selected' : ''}" data-action="select-slot" data-slot="${m.key}" title="${esc(it.name)}">
+          ${qualityBadgeHtml(id, 'pd-qual')}
           <span class="pd-item-ic">${itemIcon(id)}</span>
           <span class="pd-tier">${badgeTxt}</span>
         </button>
@@ -2990,9 +3011,10 @@ window.Eldervale = window.Eldervale || {};
         : `+${Math.round(stats.yieldBonus * 100)}% yld`;
       return `
         <button class="tool-slot ${it ? 'filled' : ''} ${stats.isMasterwork ? 'masterwork' : ''} ${isSelected ? 'selected' : ''}" data-action="select-slot" data-slot="tool:${ts.key}" title="${it ? esc(it.name) : 'Empty ' + ts.name}">
+          ${it ? qualityBadgeHtml(id, 'tool-slot-qual') : ''}
           <span class="tool-slot-ic">${it ? itemIcon(id) : ts.icon}</span>
           <span class="tool-slot-name">${ts.name}</span>
-          <span class="tool-slot-meta">${it ? `${stats.isMasterwork ? '★' : ''}T${it.tier} • +${spdPct}%` : 'Empty'}</span>
+          <span class="tool-slot-meta">${it ? `T${it.tier} • +${spdPct}%` : 'Empty'}</span>
           ${it ? `<span class="card-sub" style="font-size:8px">${secTxt}</span>` : ''}
         </button>
       `;
@@ -3065,7 +3087,7 @@ window.Eldervale = window.Eldervale || {};
           <div class="item-left">
             <div class="item-ic">${itemIcon(toolId)}</div>
             <div style="min-width:0">
-              <div class="item-title">${stats.isMasterwork ? '★ ' : ''}${it.name} <span class="badge">T${it.tier}</span></div>
+              <div class="item-title">${it.name} ${qualityBadgeHtml(toolId)} <span class="badge">T${it.tier}</span></div>
               <div class="item-meta">${ts ? ts.activity : 'Tool'} • Req ${isArt ? 'Art' : 'Gath'} Lv.${it.req || 1}</div>
               <div class="item-meta" style="color:var(--accent)">${bonusLine}</div>
             </div>
@@ -3101,13 +3123,13 @@ window.Eldervale = window.Eldervale || {};
     const es = DH.Combat.getItemEffectiveStats(id);
     const removeAct = inRun ? 'run-unequip' : 'stash-unequip';
 
-    const qualBadge = (slotKey !== 'ammo' && es.artQual > 0) ? ` <span class="badge badge-clear">+${Math.round(es.artQual * 100)}%</span>` : '';
+    const qualBadge = qualityBadgeHtml(id);
     return `
       <div class="item-row" style="border-color:var(--accent-glow)">
         <div class="item-left">
           <div class="item-ic">${itemIcon(id)}</div>
           <div style="min-width:0">
-            <div class="item-title">${es.isMasterwork ? '★ ' : ''}${it.name}${slotKey === 'ammo' ? ` ×${inv[id] || 0}` : ` <span class="badge">T${it.tier}</span>${qualBadge}`}</div>
+            <div class="item-title">${it.name}${slotKey === 'ammo' ? ` ×${inv[id] || 0}` : ` ${qualBadge} <span class="badge">T${it.tier}</span>`}</div>
             <div class="item-meta">${slotKey === 'ammo' ? it.guide : `Pwr ${es.power} • Arm ${es.armour}${es.hpBonus ? ' • +' + es.hpBonus + ' HP' : ''}`}</div>
             ${slotKey !== 'ammo' ? `<div class="item-meta" style="color:var(--accent)">${it.ringEffect ? formatRingEffectText(it) : formatGearBonusText(id)}</div>` : ''}
           </div>
@@ -3317,7 +3339,8 @@ window.Eldervale = window.Eldervale || {};
               <div class="loadout-swap-preview-ic">${itemIcon(selSwapId)}</div>
               <div class="loadout-swap-preview-meta">
                 <div class="loadout-swap-preview-title">
-                  ${ts.isMasterwork ? '★ ' : ''}${esc(it.name)}${qty > 1 ? ` ×${qty}` : ''}
+                  ${esc(it.name)}${qty > 1 ? ` ×${qty}` : ''}
+                  ${qualityBadgeHtml(selSwapId)}
                   <span class="badge">T${it.tier}</span>
                   ${bisInfo ? '<span class="badge loadout-bis-badge">★ BiS</span>' : ''}
                 </div>
@@ -3337,16 +3360,16 @@ window.Eldervale = window.Eldervale || {};
           ? [esc(it.guide || '')]
           : [fmtD('Pwr', es.power - curEs.power), fmtD('Arm', es.armour - curEs.armour), fmtD('HP', es.hpBonus - curEs.hpBonus)].filter(Boolean);
         const cmpLine = diffs.length > 0 ? diffs.join(' • ') : `Same stats (Pwr ${es.power} • Arm ${es.armour})`;
-        const qualBadge = (it.slot !== 'ammo' && es.artQual > 0) ? `<span class="badge badge-clear">+${Math.round(es.artQual * 100)}%</span>` : '';
+        const qualBadge = qualityBadgeHtml(selSwapId);
         swapCompareHtml = `
           <div class="loadout-swap-preview">
             <div class="loadout-swap-preview-left">
               <div class="loadout-swap-preview-ic">${itemIcon(selSwapId)}</div>
               <div class="loadout-swap-preview-meta">
                 <div class="loadout-swap-preview-title">
-                  ${es.isMasterwork ? '★ ' : ''}${esc(it.name)}${qty > 1 ? ` ×${qty}` : ''}
-                  <span class="badge">${it.slot.toUpperCase()}${it.tier ? ' T' + it.tier : ''}</span>
+                  ${esc(it.name)}${qty > 1 ? ` ×${qty}` : ''}
                   ${qualBadge}
+                  <span class="badge">${it.slot.toUpperCase()}${it.tier ? ' T' + it.tier : ''}</span>
                   ${bisInfo ? '<span class="badge loadout-bis-badge">★ BiS</span>' : ''}
                 </div>
                 <div class="loadout-swap-preview-sub">vs Equipped: ${cmpLine} • Req Cbt Lv.${it.req || 1}</div>
@@ -3366,7 +3389,6 @@ window.Eldervale = window.Eldervale || {};
           const bisInfo = isBisAny ? bisMap.get(id) : null;
           let canEquip = true;
           let isMw = false;
-          let qualPct = 0;
           if (it.toolType) {
             const ts = DH.State.getToolEffectiveStats(id);
             canEquip = (ts.kind === 'artisan' ? artLvl : gatherLvl) >= (it.req || 1);
@@ -3375,18 +3397,19 @@ window.Eldervale = window.Eldervale || {};
             const es = DH.Combat.getItemEffectiveStats(id);
             canEquip = combatLvl >= (it.req || 1);
             isMw = !!es.isMasterwork;
-            qualPct = it.slot !== 'ammo' && es.artQual > 0 ? Math.round(es.artQual * 100) : 0;
           }
           const tierLabel = it.tier ? `T${it.tier}` : '';
-          const bottomLabel = qualPct > 0
-            ? `+${qualPct}%`
-            : (qty > 1 ? `×${qty > 999 ? Math.floor(qty / 1000) + 'k' : qty}` : (it.toolType ? 'TOOL' : (it.slot ? it.slot.slice(0, 5).toUpperCase() : '')));
+          const qLbl = qualityShortLabel(id);
+          const qKey = qLbl ? DH.Data.getQualityKey(id) : '';
+          const bottomStripHtml = qLbl
+            ? `<span class="merchant-tile-price q-badge q-${qKey}">${qLbl}</span>`
+            : `<span class="merchant-tile-price">${qty > 1 ? `×${qty > 999 ? Math.floor(qty / 1000) + 'k' : qty}` : (it.slot ? it.slot.slice(0, 5).toUpperCase() : '')}</span>`;
           return `
             <button type="button" class="merchant-buy-tile loadout-swap-tile ${isSel ? 'selected' : ''} ${isMw ? 'is-mw' : ''} ${!canEquip ? 'is-locked' : ''}" data-action="select-swap-item" data-id="${id}" title="${esc(it.name)}${qty > 1 ? ' (×' + qty + ')' : ''}">
-              ${tierLabel ? `<span class="loadout-tile-tier ${isMw ? 'mw' : ''}">${isMw ? '★' : ''}${tierLabel}</span>` : ''}
+              ${tierLabel ? `<span class="loadout-tile-tier ${isMw ? 'mw' : ''}">${tierLabel}</span>` : ''}
               ${bisInfo ? `<span class="loadout-tile-bis" title="${bisInfo.isUpg ? 'Best in Slot (Upgrade)' : 'Best in Slot'}">★</span>` : ''}
               <span class="merchant-tile-ic">${itemIcon(id)}</span>
-              ${bottomLabel ? `<span class="merchant-tile-price ${qualPct > 0 ? 'is-qual' : ''}">${bottomLabel}</span>` : ''}
+              ${bottomStripHtml}
             </button>
           `;
         }).join('')}</div>`
@@ -3649,6 +3672,7 @@ window.Eldervale = window.Eldervale || {};
             <div class="merchant-inspect-meta">
               <div class="merchant-inspect-head">
                 <span class="merchant-inspect-name">${esc(it.name)}</span>
+                ${qualityBadgeHtml(selBuyId)}
                 <span class="badge merchant-stock-badge">In Strongbox: ${ownedQty}</span>
               </div>
               <div class="merchant-inspect-desc">${esc(it.guide || '')}</div>
@@ -3679,6 +3703,7 @@ window.Eldervale = window.Eldervale || {};
           const cantAfford = state.gold < cost;
           return `
             <button type="button" class="merchant-buy-tile ${isSel ? 'selected' : ''} ${cantAfford ? 'unaffordable' : ''}" data-action="select-buy-item" data-id="${id}" title="${esc(it.name)} — ${formatMoneyText(cost)} (${buyQty}×)">
+              ${qualityBadgeHtml(id, 'merchant-tile-qual')}
               <span class="merchant-tile-stock">×${owned > 999 ? Math.floor(owned / 1000) + 'k' : owned}</span>
               <span class="merchant-tile-ic">${itemIcon(id)}</span>
               <span class="merchant-tile-price">${formatMoneyText(cost)}</span>
@@ -3701,7 +3726,6 @@ window.Eldervale = window.Eldervale || {};
     if (selSellId) {
       const it = DH.Data.ITEMS[selSellId];
       const qty = state.bank[selSellId] || 0;
-      const mw = DH.Data.isMasterworkId(selSellId);
       const val = DH.Dungeon.getBankSellUnitPrice(selSellId);
       const sTag = DH.State.getItemTag(selSellId);
       const sKeep = sTag === 'keep';
@@ -3715,7 +3739,7 @@ window.Eldervale = window.Eldervale || {};
           <div class="stash-info-top" style="margin-bottom:6px">
             <div class="stash-info-ic">${it.icon}</div>
             <div style="min-width:0;flex:1">
-              <div class="item-title">${mw ? '★ ' : ''}${it.name} <span class="badge">×${qty}</span>${sBadge}</div>
+              <div class="item-title">${it.name} ${qualityBadgeHtml(selSellId)} <span class="badge">×${qty}</span>${sBadge}</div>
               <div class="item-meta">Sell value: ${formatMoney(val)} each${qty > 1 ? ` • Stack: ${formatMoney(val * qty)}` : ''}${sManual ? ' • Manual sell only' : ''}</div>
             </div>
           </div>
@@ -3736,7 +3760,7 @@ window.Eldervale = window.Eldervale || {};
           const isSel = id === selSellId;
           const tag = DH.State.getItemTag(id);
           const isTrash = DH.State.isTrashItem(id);
-          const topBadge = mw ? '★' : (it.tier ? `T${it.tier}` : '');
+          const topBadge = it.tier ? `T${it.tier}` : '';
           const tagCorner = tag === 'keep'
             ? `<span class="stash-tile-lock" title="Tagged Keep">🔒</span>`
             : (tag === 'sell'
@@ -3747,6 +3771,7 @@ window.Eldervale = window.Eldervale || {};
               ${tagCorner}
               ${topBadge ? `<span class="stash-tile-tier ${mw ? 'mw' : ''}">${topBadge}</span>` : ''}
               <span class="stash-tile-ic">${itemIcon(id)}</span>
+              ${qualityBadgeHtml(id, 'stash-tile-qual')}
               <span class="stash-tile-qty">${qty > 999 ? Math.floor(qty / 1000) + 'k' : qty}</span>
             </button>
           `;
@@ -5494,7 +5519,6 @@ window.Eldervale = window.Eldervale || {};
     if (selBagId) {
       const it = DH.Data.ITEMS[selBagId];
       const qty = run.bag[selBagId] || 0;
-      const mw = DH.Data.isMasterworkId(selBagId);
       const locked = DH.State.isItemLocked(selBagId);
       const actions = [];
       if (it.toolType) actions.push(`<button class="btn btn-xs btn-success" data-action="run-equip-tool" data-id="${selBagId}">🧰 Toolbelt</button>`);
@@ -5510,7 +5534,7 @@ window.Eldervale = window.Eldervale || {};
           <div class="stash-info-top" style="margin-bottom:${(actions.length > 0 || bagCompareHtml) ? '6px' : '0'}">
             <div class="stash-info-ic">${itemIcon(selBagId)}</div>
             <div style="min-width:0;flex:1">
-              <div class="item-title">${mw ? '★ ' : ''}${it.name}${qty > 1 ? ` <span class="badge">×${qty}</span>` : ''}${locked ? ' <span class="badge">🔒 Locked</span>' : ''}</div>
+              <div class="item-title">${it.name} ${qualityBadgeHtml(selBagId)}${qty > 1 ? ` <span class="badge">×${qty}</span>` : ''}${locked ? ' <span class="badge">🔒 Locked</span>' : ''}</div>
               <div class="item-meta">${it.guide || ''}</div>
             </div>
           </div>
@@ -5528,13 +5552,14 @@ window.Eldervale = window.Eldervale || {};
           const isSel = id === selBagId;
           const isLocked = DH.State.isItemLocked(id);
           const isUpg = isGearUpgrade(id, run.equipment, state.toolbelt);
-          const topBadge = mw ? '★' : (it.tier ? `T${it.tier}` : '');
+          const topBadge = it.tier ? `T${it.tier}` : '';
           return `
             <button class="stash-tile ${isSel ? 'selected' : ''} ${mw ? 'is-mw' : ''}" data-action="select-bag-item" data-id="${id}" title="${esc(it.name)} (×${qty})">
               ${isLocked ? `<span class="stash-tile-lock" title="Locked">🔒</span>` : ''}
               ${topBadge ? `<span class="stash-tile-tier ${mw ? 'mw' : ''}">${topBadge}</span>` : ''}
               ${isUpg ? `<span class="stash-tile-upg" title="Upgrade over equipped">↑</span>` : ''}
               <span class="stash-tile-ic">${itemIcon(id)}</span>
+              ${qualityBadgeHtml(id, 'stash-tile-qual')}
               <span class="stash-tile-qty">${qty > 999 ? Math.floor(qty / 1000) + 'k' : qty}</span>
             </button>
           `;
