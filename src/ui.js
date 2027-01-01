@@ -4648,6 +4648,8 @@ window.Eldervale = window.Eldervale || {};
 
   const ELITE_MONSTER_TOKEN_IDS = new Set([
     'forgotten_ranger', 'frost_dragon', 'lesser_demon', 'ice_warrior', 'frost_spider',
+    'icefiend', 'thrower_troll', 'forgotten_warrior', 'zombie', 'forgotten_mage',
+    'giant_skeleton', 'shade', 'anim_book',
   ]);
 
   function renderMonsterAvatar(m) {
