@@ -1775,7 +1775,7 @@ window.Eldervale = window.Eldervale || {};
     if (hasLoaded && state && !isFreshUntouched(state)) {
       recordSaveSnapshot('Pre-Reset Backup', true);
     }
-    localStorage.removeItem(SAVE_KEY);
+    try { localStorage.removeItem(SAVE_KEY); } catch (_) {}
     idbClearBackup();
     state = createInitialState();
     hasLoaded = true;
@@ -1864,9 +1864,17 @@ window.Eldervale = window.Eldervale || {};
     if (hasLoaded && state && !isFreshUntouched(state)) {
       recordSaveSnapshot('Pre-Import Backup', true);
     }
-    localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
+    let stored = false;
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
+      stored = true;
+    } catch (_) {}
     idbMirrorSave(JSON.stringify(parsed), parsed.lastSavedAt || Date.now());
-    load();
+    if (stored) {
+      load();
+    } else {
+      applyParsedSave(parsed, false);
+    }
     save({ force: true });
     recordSaveSnapshot('Imported Save', true);
     return preview;

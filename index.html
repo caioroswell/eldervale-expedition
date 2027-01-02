@@ -62,7 +62,8 @@
   <script defer src="src/main.js?v=0.8.1"></script>
   <script>
     if ('serviceWorker' in navigator) {
-      if (location.protocol === 'https:') {
+      const isEmbedded = window.self !== window.top || /(^|\.)itch\.zone$/i.test(location.hostname);
+      if (location.protocol === 'https:' && !isEmbedded) {
         const hadController = !!navigator.serviceWorker.controller;
         let refreshing = false;
 
