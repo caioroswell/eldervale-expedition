@@ -23,14 +23,14 @@
 
 | Tier | Req Lv | Materials (Metal / Wood / Cloth / Fish / Herb / Crop) | `rareReq` | Base `value` | `atkP` / `armP` / `hp` | `M/S/A` | Gather / Artisan XP |
 | :---: | :---: | :--- | :--- | :---: | :---: | :---: | :---: |
-| **T1** | `1` | Copper / Ashwood / Linen / Cave Perch / Silverleaf / Sunroot | — | `40` | `33 / 26 / 32` | `5/3/3` | `28 / 48` |
-| **T2** | `10` | Iron / Frostpine / Woolweave / Glacier Trout / Frostmint / Rimeberry | `frost_shard` | `95` | `60 / 47 / 64` | `9/5/4` | `97 / 166` |
-| **T3** | `22` | Steel / Redoak / Duskcloth / Cavern Eel / Emberroot / Ember Squash | `frost_shard` | `185` | `94 / 73 / 96` | `12/7/6` | `333 / 571` |
-| **T4** | `36` | Cobalt / Ironbark / Shadowsilk / Deep Flounder / Gloompetal / Mire Truffle | `dungeon_core` | `330` | `134 / 103 / 128` | `16/9/7` | `1,150 / 1,971` |
-| **T5** | `50` | Mythril / Crimsonwood / Spellweave / Abyssal Pike / Starbloom / Moonmelon | `dungeon_core` | `580` | `180 / 138 / 160` | `19/12/9` | `3,967 / 6,800` |
-| **T6** | `65` | Orichalcum / Gloomwood / Astralweave / Magma Carp / Nightshade / Shadowyam | `occult_essence` | `980` | `232 / 177 / 192` | `22/14/10` | `13,685 / 23,460` |
-| **T7** | `80` | Wardensteel / Ancientwood / Celestia / Phantom Ray / Sunspire / Warden Plum | `warped_crystal` | `1,750` | `290 / 221 / 224` | `26/16/12` | `47,214 / 80,939` |
-| **T8** | `95` | Grimsteel / Hollowwood / Voidweave / Leviathan Fin / Grimbloom / Hollow Fig | `warped_crystal` | `3,000` | `354 / 269 / 256` | `29/18/13` | `162,889 / 279,238` |
+| **T1** | `1` | Copper / Ashwood / Linen / Cave Perch / Silverleaf / Sunroot | — | `40` | `33 / 26 / 32` | `5/3/3` | `24 / 40` |
+| **T2** | `10` | Iron / Frostpine / Woolweave / Glacier Trout / Frostmint / Rimeberry | `frost_shard` | `95` | `60 / 47 / 64` | `9/5/4` | `24 / 40` |
+| **T3** | `22` | Steel / Redoak / Duskcloth / Cavern Eel / Emberroot / Ember Squash | `frost_shard` | `185` | `94 / 73 / 96` | `12/7/6` | `48 / 83` |
+| **T4** | `36` | Cobalt / Ironbark / Shadowsilk / Deep Flounder / Gloompetal / Mire Truffle | `dungeon_core` | `330` | `134 / 103 / 128` | `16/9/7` | `190 / 332` |
+| **T5** | `50` | Mythril / Crimsonwood / Spellweave / Abyssal Pike / Starbloom / Moonmelon | `dungeon_core` | `580` | `180 / 138 / 160` | `19/12/9` | `758 / 1,327` |
+| **T6** | `65` | Orichalcum / Gloomwood / Astralweave / Magma Carp / Nightshade / Shadowyam | `occult_essence` | `980` | `232 / 177 / 192` | `22/14/10` | `3,345 / 5,853` |
+| **T7** | `80` | Wardensteel / Ancientwood / Celestia / Phantom Ray / Sunspire / Warden Plum | `warped_crystal` | `1,750` | `290 / 221 / 224` | `26/16/12` | `14,768 / 25,844` |
+| **T8** | `95` | Grimsteel / Hollowwood / Voidweave / Leviathan Fin / Grimbloom / Hollow Fig | `warped_crystal` | `3,000` | `354 / 269 / 256` | `29/18/13` | `65,216 / 114,127` |
 
 - **Non-Standard Level Reqs:**
   - **Potions (`artisanReq`, `data.js:1541-1558`):** `heal_pot_1` (`1`), `pot_mana` (`5`), `heal_pot_2` (`10`), `pot_combat` (`12`), `pot_gatherer`/`pot_artisan` (`14`), `heal_pot_t3`/`pot_rejuv` (`25`), `pot_mana_2` (`28`), `heal_pot_3` (`36`), `pot_mana_3` (`52`), `heal_pot_t5` (`55`), `heal_pot_4` (`65`), `pot_mana_4` (`80`), `heal_pot_t7` (`82`), `heal_pot_t8` (`95`).

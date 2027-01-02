@@ -66,10 +66,9 @@ window.Eldervale = window.Eldervale || {};
       combatCurveExp: 2.05,
       combatCurveLinear: 45,
 
-      // Gathering & Artisan Tier XP (8 impactful tiers across Lv.1-99!)
-      gatherBaseXp: 28,
-      artisanBaseXp: 48,
-      tierXpGrowth: 3.45,
+      // Gathering & Artisan Tier XP (8 impactful tiers across Lv.1-99, anchored to RS3 lvlXp)
+      tierGatherXp:  [24, 24, 48, 190, 758, 3345, 14768, 65216],
+      tierArtisanXp: [40, 40, 83, 332, 1327, 5853, 25844, 114127],
       gearXpMult: 1.0,
       armourXpMult: 1.12,
       ammoXpMult: 0.65,
@@ -560,10 +559,14 @@ window.Eldervale = window.Eldervale || {};
       return 8;
     },
     getTierGatherXp(tier) {
-      return Math.round(this.xp.gatherBaseXp * Math.pow(this.xp.tierXpGrowth, Math.max(0, tier - 1)));
+      const tbl = this.xp.tierGatherXp;
+      const idx = Math.max(0, Math.min(tbl.length - 1, Math.floor(Number(tier) || 1) - 1));
+      return tbl[idx];
     },
     getTierArtisanXp(tier, mult = 1.0) {
-      return Math.round(this.xp.artisanBaseXp * Math.pow(this.xp.tierXpGrowth, Math.max(0, tier - 1)) * mult);
+      const tbl = this.xp.tierArtisanXp;
+      const idx = Math.max(0, Math.min(tbl.length - 1, Math.floor(Number(tier) || 1) - 1));
+      return Math.round(tbl[idx] * mult);
     },
   };
 })(window.Eldervale);
