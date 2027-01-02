@@ -605,7 +605,7 @@ window.Eldervale = window.Eldervale || {};
     }
     // UI Icons (65)
     for (const id of [
-      'armour', 'artisan', 'atk', 'blazer', 'combat', 'con', 'expedition',
+      'armour', 'artisan', 'atk', 'blazer', 'combat', 'stat_con', 'expedition',
       'fishing_rod', 'gathering', 'grip', 'hatchet', 'herb_sickle', 'int',
       'loadout_presets', 'per', 'pickaxe', 'set_bonus', 'smithing_hammer',
       'str', 'toolbelt',
@@ -622,6 +622,7 @@ window.Eldervale = window.Eldervale || {};
       map[id] = `assets/icons/ui_icons/${id}.png`;
     }
     // High-tier Boost Potion & UI Key Aliases
+    map.con = 'assets/icons/ui_icons/stat_con.png';
     map.pot_gatherer_high = 'assets/icons/ui_icons/boost_gather_high.png';
     map.pot_artisan_high = 'assets/icons/ui_icons/boost_artisan_high.png';
     map.pot_combat_high = 'assets/icons/ui_icons/boost_combat_high.png';
