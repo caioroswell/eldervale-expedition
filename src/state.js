@@ -17,6 +17,7 @@ window.Eldervale = window.Eldervale || {};
   let lastSavedTs = 0;
   let lastAutoSnapshotAt = 0;
   let lastSnapshotSig = '';
+  let storageBlocked = false;
 
   function openBackupDb() {
     return new Promise((resolve, reject) => {
@@ -1377,6 +1378,7 @@ window.Eldervale = window.Eldervale || {};
         recordSaveSnapshot('Auto Checkpoint', false);
       }
     } catch (err) {
+      storageBlocked = true;
       console.warn('Save failed:', err);
     }
   }
@@ -1654,6 +1656,7 @@ window.Eldervale = window.Eldervale || {};
       lastSavedTs = Number(state.lastSavedAt) || Date.now();
       lastSnapshotSig = getSnapshotSig(state);
     } catch (err) {
+      storageBlocked = true;
       console.warn('Load failed, checking backup:', err);
       needsIdbRecovery = true;
       idbRecoveryPending = true;
@@ -1775,7 +1778,7 @@ window.Eldervale = window.Eldervale || {};
     if (hasLoaded && state && !isFreshUntouched(state)) {
       recordSaveSnapshot('Pre-Reset Backup', true);
     }
-    try { localStorage.removeItem(SAVE_KEY); } catch (_) {}
+    try { localStorage.removeItem(SAVE_KEY); } catch (_) { storageBlocked = true; }
     idbClearBackup();
     state = createInitialState();
     hasLoaded = true;
@@ -1868,7 +1871,9 @@ window.Eldervale = window.Eldervale || {};
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
       stored = true;
-    } catch (_) {}
+    } catch (_) {
+      storageBlocked = true;
+    }
     idbMirrorSave(JSON.stringify(parsed), parsed.lastSavedAt || Date.now());
     if (stored) {
       load();
@@ -2031,5 +2036,6 @@ window.Eldervale = window.Eldervale || {};
     exportSave,
     previewImportSave,
     importSave,
+    isStorageBlocked: () => storageBlocked,
   };
 })(window.Eldervale);

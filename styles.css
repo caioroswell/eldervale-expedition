@@ -10252,6 +10252,24 @@ body:not([data-mode="day"]) .map-cell.current {
   opacity: 0.36;
 }
 
+.settings-warn-note {
+  margin-bottom: 6px;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  border: 1px solid rgba(224, 178, 98, 0.45);
+  background: rgba(224, 178, 98, 0.12);
+  color: #F5D491;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+body[data-mode="day"] .settings-warn-note {
+  border-color: rgba(156, 106, 32, 0.45);
+  background: rgba(156, 106, 32, 0.12);
+  color: #6E4712;
+}
+
+
 
 
 

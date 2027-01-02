@@ -6125,6 +6125,9 @@ window.Eldervale = window.Eldervale || {};
             <div class="card-title">💾 Save & Data</div>
             <span class="card-sub">${state.lastSavedAt ? `Last saved: ${new Date(state.lastSavedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : 'Not saved yet'}</span>
           </div>
+          ${(DH.State.isStorageBlocked && DH.State.isStorageBlocked()) ? `
+            <div class="settings-warn-note">⚠️ Browser storage is blocked in this iframe. Copy your Base64 save string before closing so you don't lose progress.</div>
+          ` : ''}
           <div class="seg-row" style="margin-bottom:6px">
             <button class="btn btn-xs" data-action="export-save">📋 Copy Save</button>
             <button class="btn btn-xs" data-action="import-save">📥 Import Save</button>
